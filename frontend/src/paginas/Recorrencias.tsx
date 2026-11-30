@@ -14,7 +14,7 @@ import { Recorrencias as ListaRecorrencias } from '../ui/Recorrencias'
 import { CompromissosFuturos } from '../ui/CompromissosFuturos'
 import { GraficoCompromissos } from '../ui/graficos/GraficoCompromissos'
 import { projecaoFutura } from '../domain/agrupar'
-import { calendarioDoProximoMes } from '../domain/calendario'
+import { calendarioDoProximoMes, conferenciaDoCalendario } from '../domain/calendario'
 import { CalendarioProximoMes } from '../ui/CalendarioProximoMes'
 
 /** Séries que se repetem e os alertas sobre elas.
@@ -25,8 +25,8 @@ import { CalendarioProximoMes } from '../ui/CalendarioProximoMes'
  *  mês" exige mais de um mês, e o recorte de período esconderia justamente
  *  a evidência. */
 export function Recorrencias() {
-  const { visiveis, carregando, erro } = useRecorte()
-  const { recarregar, docsSaldo } = useDados()
+  const { visiveis, filtros, carregando, erro } = useRecorte()
+  const { recarregar, docsSaldo, errosParciais } = useDados()
   const { t } = useT()
 
   const recorrencias = useMemo(
@@ -38,9 +38,17 @@ export function Recorrencias() {
     [recorrencias, visiveis],
   )
   const futuros = useMemo(() => (visiveis ? projecaoFutura(visiveis) : []), [visiveis])
+  const docsDoRecorte = useMemo(
+    () => filtros.banco === 'geral' ? docsSaldo : docsSaldo.filter((doc) => doc.bank === filtros.banco),
+    [docsSaldo, filtros.banco],
+  )
   const calendario = useMemo(
-    () => (visiveis ? calendarioDoProximoMes(visiveis, docsSaldo) : null),
-    [visiveis, docsSaldo],
+    () => (visiveis ? calendarioDoProximoMes(visiveis, docsDoRecorte) : null),
+    [visiveis, docsDoRecorte],
+  )
+  const conferencia = useMemo(
+    () => (visiveis && !errosParciais.saldos ? conferenciaDoCalendario(visiveis, docsDoRecorte) : null),
+    [visiveis, docsDoRecorte, errosParciais.saldos],
   )
   // Um estado só para as duas peças: clicar numa barra do gráfico abre
   // aquele mês na lista ao lado. Com o estado dentro da lista, as duas
@@ -65,6 +73,7 @@ export function Recorrencias() {
       {carregando ? <CarregandoPainel /> : erro ? <ErroCarregar mensagem={t(erro)} onTentar={recarregar} /> : <div className="mx-auto max-w-6xl space-y-6">
         <ListaRecorrencias recorrencias={recorrencias} alertas={alertas} />
         {calendario && <CalendarioProximoMes calendario={calendario} />}
+        {conferencia && <CalendarioProximoMes calendario={conferencia} />}
         {futuros.length > 0 && (
           <div className="grid gap-6 lg:grid-cols-2">
             <CompromissosFuturos

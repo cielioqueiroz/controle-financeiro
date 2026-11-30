@@ -60,9 +60,10 @@ describe('Recorrências — calendário do próximo mês', () => {
     abrir()
     const calendario = await screen.findByRole('region', { name: 'O que deve cair em julho de 2026' })
     expect(within(calendario).getByText('Aluguel Apto')).toBeInTheDocument()
+    expect(within(calendario).getAllByText('Previsto')).toHaveLength(2)
     expect(within(calendario).getByText('Salario Empresa')).toBeInTheDocument()
     expect(within(calendario).getByText('Deve sair').nextElementSibling).toHaveTextContent('R$ 2.000,00')
-    expect(within(calendario).getByText('Deve entrar').nextElementSibling).toHaveTextContent('R$ 6.000,00')
+    expect(within(calendario).getByText('Deve entrar', { selector: 'dt' }).nextElementSibling).toHaveTextContent('R$ 6.000,00')
     expect(within(calendario).getByText('05')).toBeInTheDocument()
   })
 
@@ -88,6 +89,24 @@ describe('Recorrências — calendário do próximo mês', () => {
     const calendario = await screen.findByRole('region', { name: 'O que deve cair em agosto de 2026' })
     expect(within(calendario).getByText('Valor novo do último mês; antes era R$ 2.000,00.')).toBeInTheDocument()
     expect(within(calendario).getByText('Deve sair').nextElementSibling).toHaveTextContent('R$ 2.200,00')
+  })
+
+  it('confere o valor do mês importado e oferece acesso à prova', async () => {
+    const historico = ALUGUEL.map((ocorrencia) => ({ ...ocorrencia, account_id: 'conta-aluguel' }))
+    const julho = tx({
+      date: '2026-07-05', competencia: '2026-07', amount_cents: 220000,
+      account_id: 'conta-aluguel', document_id: 'julho',
+    })
+    vi.mocked(puxarTudo).mockResolvedValue([...historico, julho] as never)
+    vi.mocked(puxarSaldos).mockResolvedValue([])
+    abrir()
+
+    const conferencia = await screen.findByRole('region', { name: 'Conferência de julho de 2026' })
+    expect(within(conferencia).getByText('Valor diferente')).toBeVisible()
+    expect(within(conferencia).getByText(/R\$ 2\.200,00/)).toBeVisible()
+    expect(within(conferencia).getByRole('link', { name: /ver documento/i })).toHaveAttribute(
+      'href', expect.stringContaining('documento=julho'),
+    )
   })
 
   it('a recorrência que sumiu fica na lista e fora do calendário', async () => {

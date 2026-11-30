@@ -67,6 +67,11 @@ export function Folego({ saldos, abertos, documentos, txs }: Props) {
                 })}{' '}
                 {t('folego.dataBase', { data: dataLongaDe(new Date(`${estimativa.referencia}T00:00:00`)) })}
               </p>
+              {estimativa.reservaCartoesCents !== null && (
+                <p className="mt-1 text-xs text-tinta-tenue">
+                  {t('folego.reservaCartoes', { valor: dinheiro(estimativa.reservaCartoesCents) })}
+                </p>
+              )}
             </>
           ) : (
             <>

@@ -10,7 +10,7 @@ import {
   projecaoFutura,
   maioresSaidas,
   porEstabelecimento,
-  variacaoPct,
+  variacaoDoPeriodo,
   doMesCalendario,
   isoLocal,
   composicaoDoNumero,
@@ -265,6 +265,12 @@ describe('projecaoFutura', () => {
     expect(projecaoFutura([parcela({ installment: { current: 6, total: 6 } })])).toEqual([])
   })
 
+  it('não repete um estorno numerado nos meses seguintes', () => {
+    const estorno = parcela({ amount_cents: -10000 })
+    expect(projecaoFutura([estorno])).toEqual([])
+    expect(projecaoFutura([parcela({}), estorno]).map((m) => m.totalCents)).toEqual([10000, 10000, 10000])
+  })
+
   // O gráfico dos compromissos pinta cada mês pelas cores dos cartões que o
   // compõem, então a divisão por banco precisa vir pronta do agrupamento —
   // e ordenada, senão a pilha trocaria de ordem de mês para mês e a leitura
@@ -319,6 +325,55 @@ describe('projecaoFutura', () => {
     ])
     expect(f[0].competencia).toBe('2026-10')
     expect(f[0].totalCents).toBe(13000)
+  })
+
+  it('preserva a outra compra da mesma origem quando só uma avança', () => {
+    const origem = { date: '2026-06-01', document_id: 'fatura-jun', installment: { current: 1, total: 4 } }
+    const f = projecaoFutura([
+      parcela({ ...origem, amount_cents: 5000 }),
+      parcela({ ...origem, amount_cents: 8003 }),
+      parcela({
+        date: origem.date,
+        document_id: 'fatura-jul',
+        competencia: '2026-07',
+        amount_cents: 8000,
+        installment: { current: 2, total: 4 },
+      }),
+    ])
+    expect(f.filter((m) => m.competencia > '2026-07').map((m) => m.itens.map((it) => it.amountCents)))
+      .toEqual([[8000, 5000], [8000, 5000]])
+  })
+
+  it('usa a data da compra para associar parcelas de mesmo valor', () => {
+    const f = projecaoFutura([
+      parcela({ date: '2026-03-15', document_id: 'fatura-jun', label: 'Segunda compra' }),
+      parcela({ date: '2026-03-03', document_id: 'fatura-jun', label: 'Primeira compra' }),
+      parcela({
+        date: '2026-03-15',
+        document_id: 'fatura-jul',
+        competencia: '2026-07',
+        label: 'Segunda compra atualizada',
+        installment: { current: 4, total: 6 },
+      }),
+    ])
+    expect(f.find((m) => m.competencia === '2026-08')?.itens.map((it) => it.descricao).sort())
+      .toEqual(['Primeira compra', 'Segunda compra atualizada'])
+  })
+
+  it('associa parcelas consecutivas com diferença de um centavo', () => {
+    const f = projecaoFutura([
+      parcela({ date: '2026-03-15', document_id: 'fatura-jul', competencia: '2026-07', installment: { current: 4, total: 6 } }),
+      parcela({ date: '2026-03-15', document_id: 'fatura-jun', amount_cents: 10001 }),
+    ])
+    expect(f.map((m) => [m.competencia, m.totalCents])).toEqual([['2026-08', 10000], ['2026-09', 10000]])
+  })
+
+  it('associa parcelas quando a fatura registra a data da cobrança', () => {
+    const f = projecaoFutura([
+      parcela({ date: '2026-04-20', document_id: 'fatura-jun' }),
+      parcela({ date: '2026-05-20', document_id: 'fatura-jul', competencia: '2026-07', installment: { current: 4, total: 6 } }),
+    ])
+    expect(f.map((m) => [m.competencia, m.totalCents])).toEqual([['2026-08', 10000], ['2026-09', 10000]])
   })
 
   it('duas compras iguais no mesmo dia continuam sendo duas', () => {
@@ -483,29 +538,21 @@ describe('porEstabelecimento', () => {
   })
 })
 
-// Bloco 1 do spec: "variação percentual contra o período anterior".
-describe('variacaoPct', () => {
-  it('calcula a variação como fração com sinal', () => {
-    expect(variacaoPct(12200, 10000)).toBeCloseTo(0.22)
-    expect(variacaoPct(8000, 10000)).toBeCloseTo(-0.2)
+describe('variacaoDoPeriodo', () => {
+  it('usa uma fração com sinal quando a base é positiva', () => {
+    expect(variacaoDoPeriodo(12200, 10000)).toEqual({ tipo: 'percentual', fracao: 0.22 })
+    expect(variacaoDoPeriodo(8000, 10000)).toEqual({ tipo: 'percentual', fracao: -0.2 })
   })
 
-  // O caso que decide se o número informa ou engana. Sem período anterior
-  // (primeira importação, ou mês sem dado) não existe variação: qualquer
-  // gasto seria "+∞%". `null` é o que faz a UI esconder em vez de mostrar
-  // um número inventado — a regra de "estado vazio, nunca zero".
-  it('devolve null quando não há período anterior com que comparar', () => {
-    expect(variacaoPct(5000, 0)).toBeNull()
+  it.each([
+    [5000, 0, 5000], [10000, -10000, 20000], [-3000, -2000, -1000], [0, 0, 0],
+  ])('usa centavos para comparar %i com a base %i', (atual, anterior, diferencaCents) => {
+    expect(variacaoDoPeriodo(atual, anterior)).toEqual({ tipo: 'valor', diferencaCents })
   })
 
-  it('devolve 0 quando os dois períodos empatam', () => {
-    expect(variacaoPct(5000, 5000)).toBe(0)
-  })
-
-  // Período anterior COM dado e atual zerado é comparação legítima: gastou
-  // tudo antes e nada agora, ou seja -100%.
-  it('trata o período atual zerado como queda de 100%', () => {
-    expect(variacaoPct(0, 5000)).toBe(-1)
+  it('preserva igualdade e queda de 100% com base positiva', () => {
+    expect(variacaoDoPeriodo(5000, 5000)).toEqual({ tipo: 'percentual', fracao: 0 })
+    expect(variacaoDoPeriodo(0, 5000)).toEqual({ tipo: 'percentual', fracao: -1 })
   })
 })
 

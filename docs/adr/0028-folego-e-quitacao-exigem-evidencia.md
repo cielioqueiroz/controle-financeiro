@@ -4,6 +4,9 @@ Data: 2026-11-30
 
 ## Dias de fôlego
 
+A [ADR-0030](./0030-cobertura-declarada-e-fechamento.md) amplia a estimativa
+para cartões quando os documentos comprovam a cobertura e o fechamento.
+
 A estimativa usa saldos da mesma data e extratos que cubram integralmente a
 janela de cada conta. O cartão explica o bloqueio ao encontrar cobertura
 parcial, datas diferentes ou falta de histórico. O cálculo observa o gasto

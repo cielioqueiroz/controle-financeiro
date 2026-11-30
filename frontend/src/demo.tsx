@@ -299,8 +299,14 @@ export function Folha() {
               { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-05-31' },
               { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-06-30' },
               { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-07-31' },
-              { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-08-31' },
-              { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-09-30' },
+              { bank: 'bradesco', doc_type: 'extrato', account_id: 'exemplo-1',
+                coverage_start: '2026-08-01', coverage_end: '2026-08-31', period_end: '2026-08-31',
+                end_balance_cents: 253400 },
+              { bank: 'bradesco', doc_type: 'extrato', account_id: 'exemplo-1',
+                coverage_start: '2026-09-01', coverage_end: '2026-09-30', period_end: '2026-09-30',
+                start_balance_cents: 252400, end_balance_cents: 525100 },
+              { bank: 'bradesco', doc_type: 'extrato', account_id: 'exemplo-2',
+                coverage_start: '2026-09-04', coverage_end: '2026-09-30', period_end: '2026-09-30' },
             ]}
           />
         </div>
@@ -630,7 +636,36 @@ const contaComparacao = (i: number) => amostraPrevia === 'fontes-diferentes' && 
 const competenciasPrevia = amostraPrevia === 'lacunas' ? ['2026-05']
   : amostraComparacao ? ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']
   : ['2026-05', '2026-06', '2026-07']
-const historicoPrevia = amostraPrevia === "grande" ? Array.from({ length: 10000 }, (_, i) => tx({ description: `MERCADO EXEMPLO ${i}`, amount_cents: 1000, document_id: "doc-demo" })) : telaPrevia ? [
+const caixaExemplo = {
+  id: 'extrato-caixa', account_id: 'conta-caixa', bank: 'nubank', doc_type: 'extrato',
+  period_start: '2026-07-01', period_end: '2026-07-31', start_balance_cents: 100000, end_balance_cents: 330000,
+  declared_total: null, total_open_balance: null, next_invoice_balance: null,
+  next_close_date: null, future_installments_total: null,
+}
+const faturaExemplo = {
+  ...caixaExemplo, id: 'fatura-caixa', account_id: 'cartao-caixa', bank: 'mercadopago', doc_type: 'fatura',
+  period_end: '2026-08-07', start_balance_cents: null, end_balance_cents: null, declared_total: 32000,
+  coverage_start: '2026-07-01', coverage_end: '2026-07-31', fechamento_conferido: true,
+}
+const historicoPrevia = amostraPrevia === 'caixa-com-cartao' ? [
+  tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-01',
+    bank: 'nubank', doc_type: 'extrato', competencia: '2026-07', kind: 'income', description: 'SALARIO', amount_cents: -300000 }),
+  tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-10',
+    bank: 'nubank', doc_type: 'extrato', competencia: '2026-07', kind: 'expense', description: 'ENERGIA', amount_cents: 70000 }),
+  tx({ account_id: faturaExemplo.account_id, document_id: faturaExemplo.id, date: '2026-07-20',
+    bank: 'mercadopago', doc_type: 'fatura', competencia: '2026-08', kind: 'expense', description: 'MERCADO', amount_cents: 32000 }),
+] : amostraPrevia === 'recorrencias-conferencia'
+  ? ['2026-04', '2026-05', '2026-06', '2026-07'].map((competencia, i) => tx({
+      competencia, date: competencia + '-08', description: 'INTERNET EXEMPLO', amount_cents: i < 3 ? 8990 : 9990,
+      doc_type: 'extrato', bank: 'nubank', account_id: 'conta-caixa',
+      document_id: i < 3 ? 'extrato-' + competencia : caixaExemplo.id,
+    }))
+  : amostraPrevia === "grande"  ? Array.from({ length: 10000 }, (_, i) => tx({ description: `MERCADO EXEMPLO ${i}`, amount_cents: 1000, document_id: "doc-demo" })) : amostraPrevia === 'variacao-estorno'
+  ? ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07'].map((competencia, i) => tx({
+    competencia, date: `${competencia}-10`, document_id: `demo-${competencia}`, account_id: 'cartao-variacao',
+    amount_cents: i < 3 ? -10000 : 10000,
+  }))
+  : telaPrevia ? [
   ...(amostraComparacao ? [] : TUDO),
   ...competenciasPrevia.flatMap((competencia, i) => {
     const extrato = { competencia, document_id: `demo-${competencia}`, doc_type: 'extrato', account_id: amostraComparacao ? contaComparacao(i) : null }
@@ -647,7 +682,9 @@ const historicoPrevia = amostraPrevia === "grande" ? Array.from({ length: 10000 
   ] : []),
 ] : TUDO
 
-const saldosPrevia = amostraComparacao ? competenciasPrevia.map((competencia, i) => {
+const saldosPrevia = amostraPrevia === 'caixa-com-cartao' ? [caixaExemplo, faturaExemplo]
+  : amostraPrevia === 'recorrencias-conferencia' ? [caixaExemplo]
+  : amostraComparacao ? competenciasPrevia.map((competencia, i) => {
   const [ano, mes] = competencia.split('-').map(Number)
   const fim = amostraPrevia === 'extrato-parcial' && i === competenciasPrevia.length - 1
     ? competencia + '-15' : new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10)

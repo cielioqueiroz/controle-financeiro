@@ -160,11 +160,23 @@ export function parseMercadoPagoFatura(lines: Line[]): ParseResult {
     })
   }
 
+  const dataFechamento = lines.map((l) => l.text).join('\n').match(/^Fechamento da fatura\s+(\d{2})\/(\d{2})\/(\d{4})$/im)
+  const fimConsumo = dataFechamento
+    ? new Date(Number(dataFechamento[3]), Number(dataFechamento[2]) - 1, Number(dataFechamento[1]))
+    : null
+  const coberturaDeclarada = venc && consumos && fimConsumo && fimConsumo <= venc
+    && fimConsumo.getDate() === Number(consumos[3]) && fimConsumo.getMonth() + 1 === Number(consumos[4])
+    ? { start: new Date(anoDe(Number(consumos[2]), fimConsumo.getMonth() + 1, fimConsumo.getFullYear()),
+        Number(consumos[2]) - 1, Number(consumos[1])), end: fimConsumo }
+    : null
+
   return {
     transactions,
     declaredTotal: totalApos(pagina1, /Resumo da fatura/i),
     declaredIncome: null,
     declaredExpense: null,
+    declaredCoverage: coberturaDeclarada && coberturaDeclarada.start.getDate() === Number(consumos?.[1])
+      ? coberturaDeclarada : null,
     period: venc
       ? {
           start: consumos

@@ -1,16 +1,43 @@
 import type { ComparacaoGabarito } from './checksum'
 
+export type EvidenciaDocumento = {
+  coverage_start?: string
+  coverage_end?: string
+  start_balance_cents?: number
+  fechamento_conferido?: boolean
+}
+
 export type ConferenciaSalva = {
   versao: 1
   status: 'confere' | 'sem-gabarito'
   contagem: number
   comparacoes: ComparacaoGabarito[]
+  evidencia?: EvidenciaDocumento
 }
 
 const objeto = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
 
 const inteiro = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v)
+
+function dataIso(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const t = Date.parse(v)
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v
+}
+
+function lerEvidencia(value: unknown): EvidenciaDocumento | undefined {
+  if (!objeto(value)) return undefined
+  const { coverage_start, coverage_end, start_balance_cents, fechamento_conferido } = value
+  const evidencia: EvidenciaDocumento = {}
+  if (dataIso(coverage_start) && dataIso(coverage_end) && coverage_start <= coverage_end) {
+    evidencia.coverage_start = coverage_start
+    evidencia.coverage_end = coverage_end
+    if (fechamento_conferido === true) evidencia.fechamento_conferido = true
+  }
+  if (inteiro(start_balance_cents)) evidencia.start_balance_cents = start_balance_cents
+  return Object.keys(evidencia).length ? evidencia : undefined
+}
 
 /** JSON do banco não é um tipo TypeScript. Só uma fotografia íntegra pode
  * sustentar o estado "confere"; legado ou versão desconhecida fica ausente. */
@@ -32,5 +59,9 @@ export function lerConferenciaSalva(valor: unknown): ConferenciaSalva | null {
       extraidoCents: c.extraidoCents, diferencaCents: c.diferencaCents })
   }
   if ((valor.status === 'confere') !== (comparacoes.length > 0)) return null
-  return { versao: 1, status: valor.status, contagem: valor.contagem, comparacoes }
+  const evidencia = lerEvidencia(valor.evidencia)
+  if (evidencia?.fechamento_conferido && !criterios.has('total-fatura')) {
+    delete evidencia.fechamento_conferido
+  }
+  return { versao: 1, status: valor.status, contagem: valor.contagem, comparacoes, ...(evidencia && { evidencia }) }
 }

@@ -88,7 +88,7 @@ describe('Folego', () => {
   })
 
   it('um dia é "1 dia"', () => {
-    render(<Folego saldos={[{ ...BB, balanceCents: 15000 }]} abertos={[]} documentos={[EXTRATO]} txs={NOVENTA_DIAS} />)
+    render(<Folego saldos={[{ ...BB, balanceCents: 15000 }]} abertos={[]} documentos={[{ ...EXTRATO, end_balance_cents: 15000 }]} txs={NOVENTA_DIAS} />)
     expect(screen.getByText('1 dia')).toBeInTheDocument()
   })
 

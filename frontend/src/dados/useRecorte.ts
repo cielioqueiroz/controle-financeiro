@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { filtrar, agregar, variacaoPct } from '../domain/agrupar'
+import { filtrar, agregar, variacaoDoPeriodo } from '../domain/agrupar'
 import { avaliarComparacao, compararAnos } from '../domain/relatorios'
 import { mover } from './periodo'
 import { useDados } from './DadosProvider'
@@ -61,8 +61,8 @@ export function useRecorte() {
       if (!comparacao) return semVariacao
       return {
         ...semVariacao,
-        gasto: variacaoPct(comparacao.atual.gastoCents, comparacao.anterior.gastoCents),
-        entradas: variacaoPct(comparacao.atual.entradasCents, comparacao.anterior.entradasCents),
+        gasto: variacaoDoPeriodo(comparacao.atual.gastoCents, comparacao.anterior.gastoCents),
+        entradas: variacaoDoPeriodo(comparacao.atual.entradasCents, comparacao.anterior.entradasCents),
         mesFinalAnual: comparacao.mesFinal,
       }
     }
@@ -77,12 +77,14 @@ export function useRecorte() {
       if (comparacao !== 'disponivel') {
         return { ...semVariacao, coberturaIncompleta: comparacao === 'cobertura-incompleta' }
       }
+    } else if (!txsAnteriores.length) {
+      return semVariacao
     }
     const anterior = agregar(txsAnteriores)
     return {
       ...semVariacao,
-      gasto: variacaoPct(resumo.gastoCents, anterior.gastoCents),
-      entradas: variacaoPct(resumo.entradasCents, anterior.entradasCents),
+      gasto: variacaoDoPeriodo(resumo.gastoCents, anterior.gastoCents),
+      entradas: variacaoDoPeriodo(resumo.entradasCents, anterior.entradasCents),
     }
   }, [visiveis, docsSaldo, txs, filtros.banco, filtros.periodo, filtros.ref, resumo.gastoCents, resumo.entradasCents])
 
@@ -93,9 +95,7 @@ export function useRecorte() {
     txs,
     /** Totais do recorte (gasto, entradas, saldo, contagem, por categoria). */
     resumo,
-    /** Variação de gasto e entradas contra o mesmo recorte um período atrás.
-     *  `null` em cada campo quando não há base de comparação — a UI esconde,
-     *  em vez de estampar um "+100%" que só significa "não havia nada antes". */
+    /** Variação de gasto e entradas, ou `null` quando falta base comparável. */
     variacao,
     /** Todo o histórico do banco escolhido, sem recorte de período. Séries
      *  temporais e recorrências precisam disto: detectar "se repete todo

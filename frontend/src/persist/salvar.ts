@@ -6,7 +6,8 @@ import { categoriaDe, REGRAS_GLOBAIS, type Regra } from '../domain/categorize/re
 import { mesclarRegras } from '../domain/categorize/aprendizado'
 import { vincular, paraVincular } from '../domain/link/vinculos'
 import { compararGabaritos, validar } from '../domain/validate/checksum'
-import type { ConferenciaSalva } from '../domain/validate/conferencia-salva'
+import type { ConferenciaSalva, EvidenciaDocumento } from '../domain/validate/conferencia-salva'
+import { isoLocal } from '../domain/agrupar'
 import { RecorteIncompletoError } from './puxar'
 
 export type ResultadoSalvar =
@@ -34,16 +35,31 @@ export async function salvarDocumento(
   const valores = [
     ...result.transactions.map((t) => t.amountCents), conf.somaExtraida,
     result.declaredTotal, result.declaredIncome, result.declaredExpense,
-    result.balance?.initial, result.balance?.final,
+    result.balance?.initial, result.balance?.final, result.declaredOpeningBalance,
     result.forward.nextInvoiceBalance, result.forward.totalOpenBalance,
     result.forward.futureInstallmentsTotal,
   ]
   if (valores.some((valor) => valor != null && !Number.isSafeInteger(valor))) {
     throw new Error('Valor fora do inteiro seguro de centavos')
   }
+  const cobertura = result.declaredCoverage !== undefined
+    ? result.declaredCoverage : kind.docType === 'extrato' ? result.period : null
+  const abertura = kind.docType === 'extrato'
+    ? (result.declaredOpeningBalance === undefined ? result.balance?.initial : result.declaredOpeningBalance)
+    : null
+  const evidencia: EvidenciaDocumento = {}
+  if (cobertura) {
+    evidencia.coverage_start = isoLocal(cobertura.start)
+    evidencia.coverage_end = isoLocal(cobertura.end)
+    if (kind.docType === 'fatura' && conf.status === 'confere' && result.declaredTotal != null) {
+      evidencia.fechamento_conferido = true
+    }
+  }
+  if (abertura != null) evidencia.start_balance_cents = abertura
   const conferencia: ConferenciaSalva = {
     versao: 1, status: conf.status, contagem: conf.contagem,
     comparacoes: compararGabaritos(result),
+    ...(Object.keys(evidencia).length > 0 && { evidencia }),
   }
   const { data: sess } = await neon.auth.getSession()
   if (!sess?.session) throw new Error('Faça login para salvar.')

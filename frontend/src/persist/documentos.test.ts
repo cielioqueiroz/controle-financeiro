@@ -105,6 +105,14 @@ describe('puxarSaldos', () => {
     expect(await puxarSaldos()).toEqual([])
   })
 
+  it('expõe o intervalo e o saldo inicial do documento para o domínio', async () => {
+    const evidencia = { coverage_start: '2026-06-01', coverage_end: '2026-06-30', start_balance_cents: 0 }
+    montar({ documentos: [doc({ doc_type: 'extrato', account_id: 'cc', end_balance_cents: 300,
+      conferencia: { versao: 1, status: 'sem-gabarito', contagem: 0, comparacoes: [], evidencia } })] })
+    expect((await puxarSaldos())[0]).toMatchObject({ ...evidencia, account_id: 'cc', end_balance_cents: 300 })
+    expect((await puxarDocumentos())[0]).toMatchObject({ ...evidencia, account_id: 'cc', end_balance_cents: 300 })
+  })
+
   it('pede as colunas de saldo e de fatura em aberto', async () => {
     montar({ documentos: [doc()] })
     await puxarSaldos()

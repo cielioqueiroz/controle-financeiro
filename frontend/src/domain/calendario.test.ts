@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calendarioDoProximoMes, type TxCalendario } from './calendario'
+import { calendarioDoProximoMes, conferenciaDoCalendario, type DocVencimento, type TxCalendario } from './calendario'
 
 function tx(over: Partial<TxCalendario> = {}): TxCalendario {
   return {
@@ -208,5 +208,64 @@ describe('calendarioDoProximoMes', () => {
   it('sem nada previsto, cala', () => {
     expect(calendarioDoProximoMes([], [])).toBeNull()
     expect(calendarioDoProximoMes([tx()], [])).toBeNull()
+  })
+})
+
+describe('conferência do calendário', () => {
+  const historico = mensal({ bank: 'nubank', account_id: 'cc', doc_type: 'extrato' })
+  const setembro = tx({
+    bank: 'nubank', account_id: 'cc', doc_type: 'extrato',
+    document_id: 'setembro', date: '2026-09-05', competencia: '2026-09', amount_cents: 220000,
+  })
+  const extrato: DocVencimento = {
+    id: 'setembro', bank: 'nubank', account_id: 'cc', doc_type: 'extrato', period_end: '2026-09-30',
+    coverage_start: '2026-09-01', coverage_end: '2026-09-30',
+  }
+
+  it('compara o valor encontrado com a projeção formada antes do mês', () => {
+    const cal = conferenciaDoCalendario([...historico, setembro], [extrato])!
+    expect(cal.competencia).toBe('2026-09')
+    expect(cal.dias[0].itens[0]).toMatchObject({
+      status: 'valor-diferente', valorCents: 200000, valorEncontradoCents: 220000, documentoIds: ['setembro'],
+    })
+  })
+
+  it('encontra o mesmo valor mediante prova compartilhada com um extrato que cobre a data', () => {
+    const observado = {
+      ...setembro, competencia: '2026-10', amount_cents: 200000,
+      document_id: 'outubro', document_ids: ['outubro', 'setembro'],
+    }
+    const cal = conferenciaDoCalendario([...historico, observado], [extrato], '2026-09')!
+    expect(cal.dias[0].itens[0]).toMatchObject({ status: 'encontrado', documentoIds: ['setembro'] })
+  })
+
+  it('separa a falta de documento da ausência em um extrato que cobre a data prevista', () => {
+    const outro = { ...extrato, account_id: 'outra-conta' }
+    const observado = { ...setembro, account_id: 'outra-conta' }
+    const comDocumento = conferenciaDoCalendario([...historico, observado], [extrato])!
+    const semDocumento = conferenciaDoCalendario([...historico, observado], [outro])!
+    const dataFora = conferenciaDoCalendario(historico, [{ ...extrato, coverage_start: '2026-09-06' }])!
+    expect(comDocumento.dias[0].itens[0]).toMatchObject({ status: 'nao-encontrado', documentoIds: ['setembro'] })
+    expect(semDocumento.dias[0].itens[0]).toMatchObject({ status: 'sem-documento' })
+    expect(dataFora.dias[0].itens[0]).toMatchObject({ status: 'sem-documento' })
+  })
+
+  it('confere o dia típico do mês da compra mesmo quando o mês do vencimento é mais curto', () => {
+    const dados = [
+      ['2025-11', '2025-10-31'], ['2025-12', '2025-11-30'], ['2026-01', '2025-12-31'],
+    ].map(([competencia, date]) => ({ ...historico[0], doc_type: 'fatura', competencia, date }))
+    const fatura = {
+      ...extrato, id: 'fevereiro', doc_type: 'fatura', period_end: '2026-02-10',
+      coverage_start: '2026-01-31', coverage_end: '2026-02-07',
+    }
+    const cal = conferenciaDoCalendario(dados, [fatura])!
+    expect(cal.dias[0].itens[0]).toMatchObject({ status: 'nao-encontrado', documentoIds: ['fevereiro'] })
+  })
+
+  it('o vencimento não comprova a data da cobrança sem um ciclo declarado', () => {
+    const cartao = { ...extrato, doc_type: 'fatura', period_end: '2026-09-10', coverage_start: null, coverage_end: null }
+    const dados = historico.map((t) => ({ ...t, doc_type: 'fatura' }))
+    const semCiclo = conferenciaDoCalendario(dados, [cartao])!
+    expect(semCiclo.dias[0].itens[0]).toMatchObject({ status: 'sem-documento' })
   })
 })

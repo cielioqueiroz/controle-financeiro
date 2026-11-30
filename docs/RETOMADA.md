@@ -76,13 +76,14 @@ O histórico completo, com o porquê de cada decisão, está em
   mentira).
 ## Fila de trabalho, em ordem
 
-1. Completar Dias de fôlego para cartões e extratos cujo período pode ser
-   inferido. A primeira correção condiciona a estimativa aos saldos alinhados
-   e à cobertura contínua por conta, conforme a
-   [ADR-0028](./adr/0028-folego-e-quitacao-exigem-evidencia.md).
-2. Ajustar a apresentação das variações quando o período-base tem gasto
-   líquido zero ou negativo. As janelas anuais e os extratos parciais
-   seguem a [ADR-0029](./adr/0029-comparativos-exigem-cobertura-do-periodo.md).
+- Na branch de revisão, a cobertura é por conta, com conferência entre
+  extratos consecutivos. Dias de fôlego usa cartões quando a cobertura e o
+  fechamento estão comprovados. Ver [ADR-0030](./adr/0030-cobertura-declarada-e-fechamento.md).
+- A projeção mantém a multiplicidade de compras parecidas e o estorno fica
+  restrito ao documento observado. Recorrências ganhou conferência mensal,
+  e Situação Financeira ganhou caixa semanal para os extratos com evidência.
+- Piloto de OFX segue opcional. Precisa de uma amostra real anonimizada e
+  prova de deduplicação ao importar também o PDF do mesmo extrato.
 
 ## Rotina de verificação
 

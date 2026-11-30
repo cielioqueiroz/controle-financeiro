@@ -5,6 +5,7 @@ import type { PontoMes } from '../../domain/agrupar'
 import { mesAbrev } from '../../domain/normalize/data'
 import { useDinheiro } from '../../dados/DiscretoProvider'
 import { useT } from '../../i18n/IdiomaProvider'
+import { DadosDoGrafico } from './DadosDoGrafico'
 
 type Props = {
   serie: PontoMes[]
@@ -27,9 +28,10 @@ function xDoIndice(indice: number, total: number): number {
   return ESQUERDA + (LARGURA - ESQUERDA - DIREITA) * (indice + 0.5) / total
 }
 
-function rotulo(comp: string): string {
+function rotulo(comp: string, anoCompleto = false): string {
   const [y, m] = comp.split('-').map(Number)
   const d = new Date(y, m - 1, 1)
+  if (anoCompleto) return mesAbrev(d) + ' ' + y
   return m === 1 ? `${mesAbrev(d)}/${String(y).slice(2)}` : mesAbrev(d)
 }
 
@@ -113,6 +115,7 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
   const resultadoLeitura = emLeitura.dados
     ? modo === 'acumulado' ? acumuladoLeitura : emLeitura.dados.entradasCents - emLeitura.dados.gastoCents
     : null
+  const titulo = t('fluxo.titulo')
   const rotuloModo = modo === 'acumulado' ? t('fluxo.modoAcumulado') : t('fluxo.modoPeriodo')
   const tituloResultado = modo === 'acumulado' ? t('fluxo.modoAcumulado') : t('fluxo.resultado')
   const larguraBarra = Math.min(18, LARGURA / pontos.length * 0.28)
@@ -122,7 +125,7 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="rotulo">{t('fluxo.titulo')}</p>
+          <p className="rotulo">{titulo}</p>
           <p className="mt-1 text-xs text-tinta-fraca">{t('fluxo.descricao')}</p>
         </div>
         <div className="flex flex-col items-start gap-1.5 sm:items-end">
@@ -289,6 +292,36 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
       <p className="mt-1 text-right text-[10px] text-tinta-tenue">
         {modo === 'acumulado' ? t('fluxo.rodapeAcumulado') : t('fluxo.rodapePeriodo')}
       </p>
+
+      <DadosDoGrafico titulo={titulo} prova="dados-fluxo">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {pontos.map(({ competencia }, i) => {
+            const resultado = linhaSecundaria[i]
+            const valores = modo === 'acumulado'
+              ? [[tituloResultado, resultado]] as const
+              : [[t('evolucao.entradas'), entradas[i]], [t('evolucao.saidas'), saidas[i]], [tituloResultado, resultado]] as const
+            return (
+              <li key={competencia} className="min-w-0 rounded-md bg-afundado px-3 py-2 text-sm">
+                <time dateTime={competencia} className="block font-medium capitalize text-tinta">
+                  {rotulo(competencia, true)}
+                </time>
+                {resultado === null ? (
+                  <p className="mt-1 text-xs text-tinta-fraca">{t('relatorios.mesSemDados')}</p>
+                ) : (
+                  <dl className="mt-1 space-y-1 text-xs">
+                    {valores.map(([nome, valor]) => valor !== null && (
+                      <div key={nome} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <dt className="text-tinta-fraca">{nome}</dt>
+                        <dd className="tabular whitespace-nowrap text-tinta">{formatBRL(valor)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </DadosDoGrafico>
     </div>
   )
 }

@@ -241,7 +241,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
         <p className="text-xs text-tinta-fraca">{t('docs.subtitulo')}</p>
       </header>
 
-      {!erro && docs !== null && <CoberturaDocumentos documentos={docs} />}
+      {!erro && docs !== null && <CoberturaDocumentos documentos={docs} onVerDocumento={onVerDocumento} />}
 
       {!erro && docs !== null && transacoes !== undefined && onVerDocumento && (
         <ConferenciaVinculos transacoes={transacoes} documentos={docs} onVerDocumento={onVerDocumento} />

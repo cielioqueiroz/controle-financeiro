@@ -205,6 +205,16 @@ describe('Relatórios — estados e navegação', () => {
     expect(screen.getByText(/as mesmas fontes de documentos/)).toBeVisible()
   })
 
+  it('mostra a diferença em reais quando o período anterior tem estorno líquido', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue(['02', '03', '04', '05', '06', '07'].map((mes, i) => ({
+      ...transacao, id: `tx-variacao-${mes}`, competencia: `2026-${mes}`,
+      date: `2026-${mes}-10`, amount_cents: i < 3 ? -10000 : 10000,
+    })))
+    abrir('?janela=3')
+
+    expect(await screen.findByText('R$ 600,00 acima do período anterior')).toBeVisible()
+  })
+
   it('explica fontes diferentes mesmo com transações em todos os meses', async () => {
     vi.mocked(puxarTudo).mockResolvedValue(['02', '03', '04', '05', '06', '07'].map((mes, i) => ({
       ...transacao, id: `tx-${i}`, document_id: `doc-${i}`, competencia: `2026-${mes}`,

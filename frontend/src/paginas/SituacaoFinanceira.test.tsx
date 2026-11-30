@@ -88,6 +88,48 @@ describe('Minha situação financeira — histórico por competência', () => {
     expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('mes=')
   })
 
+  it('mostra o caixa de contas correntes no mês escolhido e sinaliza semanas sem cobertura', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      tx('2026-07', 'cartao'),
+      { ...tx('2026-07', 'outro-extrato'), account_id: 'cc', doc_type: 'extrato' },
+      { ...tx('2026-06', 'entrada'), date: '2026-06-02', account_id: 'cc', doc_type: 'extrato',
+        document_id: 'extrato', kind: 'income', amount_cents: -5000 },
+      { ...tx('2026-06', 'pagamento'), date: '2026-06-03', account_id: 'cc', doc_type: 'extrato',
+        document_id: 'extrato', kind: 'card_payment', amount_cents: 2000 },
+    ])
+    vi.mocked(puxarSaldos).mockResolvedValueOnce([{
+      id: 'extrato', bank: 'nubank', account_id: 'cc', doc_type: 'extrato',
+      period_start: '2026-06-01', period_end: '2026-06-07',
+      coverage_start: '2026-06-01', coverage_end: '2026-06-07',
+      start_balance_cents: 10000, end_balance_cents: 13000,
+      declared_total: null, total_open_balance: null, next_invoice_balance: null,
+      next_close_date: null, future_installments_total: null,
+    }])
+    abrir('?janela=3')
+
+    const caixa = await screen.findByRole('region', { name: 'Caixa semanal observado' })
+    expect(within(caixa).queryByText('Abertura')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^jun 2026/ }))
+
+    const semana = within(caixa).getAllByText('Abertura')[0].closest('li')!
+    expect(within(semana).getByText('Abertura').nextElementSibling).toHaveTextContent('R$ 100,00')
+    expect(within(semana).getByText('Entradas').nextElementSibling).toHaveTextContent('R$ 50,00')
+    expect(within(semana).getByText('Saídas').nextElementSibling).toHaveTextContent('R$ 20,00')
+    expect(within(semana).getByText('Fechamento').nextElementSibling).toHaveTextContent('R$ 130,00')
+    expect(within(caixa).getAllByText('Sem cobertura para a semana')).toHaveLength(4)
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('mes=2026-06')
+  })
+
+  it('compara gastos em reais quando o intervalo anterior teve estorno líquido', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue(
+      ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']
+        .map((mes, i) => ({ ...tx(mes, `variacao-${mes}`), amount_cents: i < 3 ? -10000 : 10000 })),
+    )
+    abrir('?janela=3&comparar=1')
+
+    expect(await screen.findByText(/R\$ 600,00 acima do período anterior/)).toBeVisible()
+  })
+
   it('não preenche meses do banco selecionado com transações de outro banco', async () => {
     vi.mocked(puxarTudo).mockResolvedValue([
       tx('2026-07', 'nub'),

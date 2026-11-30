@@ -29,14 +29,14 @@ describe('Relatórios — janelas de calendário', () => {
     expect(r.atual.meses.map((mes) => mes.resumo?.gastoCents ?? null)).toEqual([10000, null, 10000])
     expect(r.atual.resumo?.gastoCents).toBe(20000)
     expect(r.comparavel).toBe(false)
-    expect(r.variacaoGastoPct).toBeNull()
+    expect(r.variacaoGasto).toBeNull()
   })
 
   it('não compara três meses contra só um mês anterior', () => {
     const r = analisarRelatorio(['2026-04', '2026-05', '2026-06', '2026-07'].map((m) => tx(m)), 3)!
     expect(r.atual.mesesComDados).toBe(3)
     expect(r.anterior.mesesComDados).toBe(1)
-    expect(r.variacaoGastoPct).toBeNull()
+    expect(r.variacaoGasto).toBeNull()
     expect(r.taxaEconomiaAnteriorPct).toBeNull()
   })
 
@@ -50,7 +50,7 @@ describe('Relatórios — janelas de calendário', () => {
     expect(r.anterior.fim).toBe('2025-11')
     expect(r.atual.inicio).toBe('2025-12')
     expect(r.comparavel).toBe(true)
-    expect(r.variacaoGastoPct).toBe(50)
+    expect(r.variacaoGasto).toEqual({ tipo: 'percentual', fracao: 0.5 })
     expect(r.taxaEconomiaAtualPct).toBe(50)
     expect(r.taxaEconomiaAnteriorPct).toBeNull()
   })
@@ -74,11 +74,11 @@ describe('Relatórios — janelas de calendário', () => {
     expect(r.taxaEconomiaAtualPct).toBeNull()
   })
 
-  it('não divide por zero quando o período anterior não tem gasto real', () => {
+  it('usa a diferença em reais quando o gasto anterior observado é zero', () => {
     const meses = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']
     const r = analisarRelatorio(meses.map((m) => tx(m, { kind: 'income', amount_cents: -10000 })), 3)!
     expect(r.comparavel).toBe(true)
-    expect(r.variacaoGastoPct).toBeNull()
+    expect(r.variacaoGasto).toEqual({ tipo: 'valor', diferencaCents: 0 })
     expect(r.taxaEconomiaAnteriorPct).toBe(100)
   })
 })
@@ -108,7 +108,7 @@ describe('Relatórios — mês final incompleto', () => {
     expect(r.atual.fim).toBe('2026-10')
     expect(r.atual.inicio).toBe('2026-08')
     expect(r.taxaEconomiaAtualPct).toBeCloseTo(33.33, 1)
-    expect(r.variacaoGastoPct).toBe(0)
+    expect(r.variacaoGasto).toEqual({ tipo: 'percentual', fracao: 0 })
     expect(r.foraDaJanela).toEqual([{ competencia: '2026-11', faltam: [{ bank: 'bb', docType: 'extrato' }] }])
   })
 
@@ -220,7 +220,7 @@ describe('Comparação entre janelas por conta', () => {
     expect(relatorio.atual.mesesComDados).toBe(3)
     expect(relatorio.anterior.mesesComDados).toBe(3)
     expect(relatorio.comparavel).toBe(false)
-    expect(relatorio.variacaoGastoPct).toBeNull()
+    expect(relatorio.variacaoGasto).toBeNull()
     expect(relatorio.taxaEconomiaAnteriorPct).toBeNull()
   })
 
@@ -235,7 +235,7 @@ describe('Comparação entre janelas por conta', () => {
     expect(relatorio.atual.fim).toBe('2026-06')
     expect(relatorio.atual.resumo?.gastoCents).toBe(30000)
     expect(relatorio.comparavel).toBe(false)
-    expect(relatorio.variacaoGastoPct).toBeNull()
+    expect(relatorio.variacaoGasto).toBeNull()
   })
 
   it('reúne extratos contíguos da mesma conta que atravessam os meses', () => {
@@ -253,7 +253,7 @@ describe('Comparação entre janelas por conta', () => {
     ], 3, meses.flatMap((mes) => [extratoDoMes(mes, conta), extratoDoMes(mes, outraConta)]))!
 
     expect(relatorio.comparavel).toBe(true)
-    expect(relatorio.variacaoGastoPct).toBe(20)
+    expect(relatorio.variacaoGasto).toEqual({ tipo: 'percentual', fracao: 0.2 })
   })
 
   it('o Painel distingue duas contas do mesmo banco no comparativo mensal', () => {
