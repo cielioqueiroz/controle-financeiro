@@ -26,6 +26,7 @@ const mensagemComparacao = {
   disponivel: 'relatorios.comparacaoDisponivel',
   'meses-insuficientes': 'relatorios.comparacaoBloqueada',
   'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
 } as const
 
 export function MesesRelatorio({ atual, anterior, comparacao, foraDaJanela = [], titulo }: Props) {
@@ -48,7 +49,7 @@ export function MesesRelatorio({ atual, anterior, comparacao, foraDaJanela = [],
             </p>
           ))}
         </div>
-        {(comparacao === 'meses-insuficientes' || foraDaJanela.length > 0) && <Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
+        {(comparacao === 'meses-insuficientes' || comparacao === 'cobertura-incompleta' || foraDaJanela.length > 0) && <Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {([{ titulo: 'relatorios.intervaloAtual', periodo: atual }, { titulo: 'relatorios.intervaloAnterior', periodo: anterior }] as const).map(({ titulo, periodo }) => (

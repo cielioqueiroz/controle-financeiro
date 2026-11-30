@@ -1,3 +1,4 @@
+import { extratosCobremPeriodo } from './cobertura'
 import type { TxAgrupavel } from './agrupar'
 import type { FaturaAberta } from './aberto'
 import { resumirSaldos, type DocParaSaldo, type SaldoConta } from './saldos'
@@ -59,26 +60,6 @@ type EstimativaFolego =
   | { referencia: string; folego: Folego }
   | { motivo: 'datas-diferentes' | 'cartoes' | 'cobertura' | 'historico' }
 
-// Bradesco pode preencher o período a partir da primeira e da última
-// transação. Os documentos antigos não distinguem esse caso do cabeçalho.
-const EXTRATOS_COM_PERIODO_DECLARADO = new Set(['bb', 'caixa', 'mercadopago', 'nubank', 'sicredi', 'sicoob'])
-
-function cobrePeriodo(documentos: DocParaSaldo[], inicio: number, fim: number): boolean {
-  const intervalos = documentos.flatMap((doc) =>
-    doc.period_start && doc.period_end && EXTRATOS_COM_PERIODO_DECLARADO.has(doc.bank)
-      ? [{ inicio: emDias(doc.period_start), fim: emDias(doc.period_end) }] : [],
-  ).sort((a, b) => a.inicio - b.inicio)
-
-  let proximoDia = inicio
-  for (const intervalo of intervalos) {
-    if (intervalo.fim < proximoDia) continue
-    if (intervalo.inicio > proximoDia) return false
-    proximoDia = intervalo.fim + 1
-    if (proximoDia > fim) return true
-  }
-  return false
-}
-
 export function estimarFolego(
   saldos: SaldoConta[], txs: TxFolego[], documentos: DocParaSaldo[],
 ): EstimativaFolego | null {
@@ -92,6 +73,7 @@ export function estimarFolego(
 
   const fim = emDias(referencia)
   const inicio = fim - folego.janelaDias + 1
+  const inicioIso = new Date(inicio * DIA_MS).toISOString().slice(0, 10)
   const txsDaJanela = txs.filter((tx) => {
     const dia = emDias(tx.date)
     return dia >= inicio && dia <= fim
@@ -113,7 +95,7 @@ export function estimarFolego(
   if (contasComSaldo.has(null)
     || txsDaJanela.some((tx) => tx.kind === 'expense' && !contasComSaldo.has(tx.account_id ?? null))
     || extratos.some((doc) => !contasComSaldo.has(doc.account_id))
-    || saldos.some((saldo) => !cobrePeriodo(extratos.filter((doc) => doc.account_id === saldo.accountId), inicio, fim))) {
+    || saldos.some((saldo) => !extratosCobremPeriodo(extratos.filter((doc) => doc.account_id === saldo.accountId), inicioIso, referencia))) {
     return { motivo: 'cobertura' }
   }
 

@@ -1,6 +1,33 @@
 import { BANCOS } from './banks'
 
-export type DocParaCobertura = { bank: string; doc_type: string; period_end: string | null }
+export type DocParaCobertura = {
+  bank: string
+  doc_type: string
+  period_start?: string | null
+  period_end: string | null
+}
+
+const DIA_MS = 86_400_000
+
+// O Bradesco pode gravar o intervalo da primeira à última transação
+// quando o extrato não declara o período. O histórico não distingue os dois.
+const EXTRATOS_COM_PERIODO_DECLARADO = new Set(['bb', 'caixa', 'mercadopago', 'nubank', 'sicredi', 'sicoob'])
+
+export function extratosCobremPeriodo(documentos: DocParaCobertura[], inicio: string, fim: string): boolean {
+  const intervalos = documentos.flatMap((doc) =>
+    doc.doc_type === 'extrato' && doc.period_start && doc.period_end && EXTRATOS_COM_PERIODO_DECLARADO.has(doc.bank)
+      ? [{ inicio: doc.period_start, fim: doc.period_end }] : [],
+  ).sort((a, b) => a.inicio.localeCompare(b.inicio))
+
+  let proximoDia = inicio
+  for (const intervalo of intervalos) {
+    if (intervalo.fim < proximoDia) continue
+    if (intervalo.inicio > proximoDia) return false
+    if (intervalo.fim >= fim) return true
+    proximoDia = new Date(Date.parse(`${intervalo.fim}T00:00:00Z`) + DIA_MS).toISOString().slice(0, 10)
+  }
+  return false
+}
 
 /** - `importado`: há documento da fonte nesta competência.
  *  - `faltando`: o mês já acabou, a fonte já tinha sido importada antes, e

@@ -622,7 +622,8 @@ function PreviaVinculos() {
 
 const telaPrevia = new URLSearchParams(window.location.search).get('tela')
 const amostraPrevia = new URLSearchParams(window.location.search).get('amostra')
-const amostraComparacao = amostraPrevia === 'comparavel' || amostraPrevia === 'fontes-diferentes'
+const amostraComparacao = ['comparavel', 'fontes-diferentes', 'extrato-parcial'].includes(amostraPrevia ?? '')
+const contaComparacao = (i: number) => amostraPrevia === 'fontes-diferentes' && i >= 3 ? 'conta-nova' : 'conta-original'
 // Julho tem fatura (vencimento) e por isso precisa do extrato também: sem
 // ele, o relatório deixa o mês final de fora da janela (#40), e a folha
 // perdia as compras de julho e os dois intervalos comparáveis.
@@ -632,8 +633,7 @@ const competenciasPrevia = amostraPrevia === 'lacunas' ? ['2026-05']
 const historicoPrevia = amostraPrevia === "grande" ? Array.from({ length: 10000 }, (_, i) => tx({ description: `MERCADO EXEMPLO ${i}`, amount_cents: 1000, document_id: "doc-demo" })) : telaPrevia ? [
   ...(amostraComparacao ? [] : TUDO),
   ...competenciasPrevia.flatMap((competencia, i) => {
-    const account_id = amostraPrevia === 'fontes-diferentes' && i >= 3 ? 'conta-nova' : 'conta-original'
-    const extrato = { competencia, document_id: `demo-${competencia}`, doc_type: 'extrato', account_id: amostraComparacao ? account_id : null }
+    const extrato = { competencia, document_id: `demo-${competencia}`, doc_type: 'extrato', account_id: amostraComparacao ? contaComparacao(i) : null }
     return [
       tx({ ...extrato, date: `${competencia}-10`, amount_cents: 185000 }),
       tx({ ...extrato, date: `${competencia}-05`, description: 'SALARIO', kind: 'income', amount_cents: -300000 }),
@@ -647,7 +647,16 @@ const historicoPrevia = amostraPrevia === "grande" ? Array.from({ length: 10000 
   ] : []),
 ] : TUDO
 
-const saldosPrevia = amostraPrevia === 'saldo' ? [
+const saldosPrevia = amostraComparacao ? competenciasPrevia.map((competencia, i) => {
+  const [ano, mes] = competencia.split('-').map(Number)
+  const fim = amostraPrevia === 'extrato-parcial' && i === competenciasPrevia.length - 1
+    ? competencia + '-15' : new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10)
+  return {
+    id: `demo-${competencia}`, account_id: contaComparacao(i), bank: 'nubank', doc_type: 'extrato',
+    period_start: competencia + '-01', period_end: fim, end_balance_cents: null, declared_total: null,
+    total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null,
+  }
+}) : amostraPrevia === 'saldo' ? [
   { id: 'doc-demo', account_id: 'conta-demo-1', bank: 'nubank', period_end: '2026-07-31', end_balance_cents: 125000 },
   { id: 'demo-2026-06', account_id: 'conta-demo-2', bank: 'bradesco', period_end: '2026-06-30', end_balance_cents: -2400000 },
   { id: 'demo-2026-05', account_id: 'conta-demo-3', bank: 'bb', period_end: '2026-05-31', end_balance_cents: 300334 },

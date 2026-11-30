@@ -80,7 +80,9 @@ O histórico completo, com o porquê de cada decisão, está em
    inferido. A primeira correção condiciona a estimativa aos saldos alinhados
    e à cobertura contínua por conta, conforme a
    [ADR-0028](./adr/0028-folego-e-quitacao-exigem-evidencia.md).
-2. Tratar extratos parciais nos comparativos e alinhar janelas anuais.
+2. Ajustar a apresentação das variações quando o período-base tem gasto
+   líquido zero ou negativo. As janelas anuais e os extratos parciais
+   seguem a [ADR-0029](./adr/0029-comparativos-exigem-cobertura-do-periodo.md).
 
 ## Rotina de verificação
 

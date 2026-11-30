@@ -364,6 +364,7 @@ export const pt = {
   // Variação contra o período anterior (tiles do resumo).
   'variacao.subiu': '{pct}% acima do período anterior',
   'variacao.caiu': '{pct}% abaixo do período anterior',
+  'variacao.baseAnual': 'Comparação anual de {inicio} a {fim} nos dois anos.',
   'variacao.igual': 'igual ao período anterior',
 
   // Recorrências detectadas
@@ -908,6 +909,7 @@ export const pt = {
   'situacao.comparacaoDisponivel': 'Comparação disponível',
   'situacao.comparacaoIndisponivel': 'Histórico insuficiente',
   'situacao.comparacaoFontesDiferentes': 'Fontes diferentes',
+  'situacao.comparacaoCoberturaIncompleta': 'Cobertura incompleta',
   'situacao.comparacaoAjuda': 'Importe mais meses para comparar sua trajetória com segurança.',
   'situacao.linhaTempoTitulo': 'Linha do tempo financeira',
   'situacao.linhaTempoDescricao': 'As barras mostram o resultado mensal. Selecione um mês para destacar a leitura no gráfico.',
@@ -932,6 +934,7 @@ export const pt = {
   'relatorios.mesesTitulo': 'Meses que sustentam o relatório',
   'relatorios.comparacaoDisponivel': 'Os intervalos têm a mesma duração, transações em todos os meses e as mesmas fontes de documentos.',
   'relatorios.comparacaoFontesDiferentes': 'A comparação fica indisponível quando as contas ou os tipos de documento variam entre os meses.',
+  'relatorios.comparacaoCoberturaIncompleta': 'A comparação precisa de extratos que comprovem a cobertura integral dos meses.',
   'relatorios.comparacaoBloqueada': 'A comparação fica indisponível enquanto houver meses sem transações em algum dos intervalos.',
   'relatorios.foraDaJanela': '{mes} ficou fora da janela: falta {fontes}, que o mês anterior tem. Importe o documento e ele volta.',
   'relatorios.fonteDocumento': '{tipo} ({banco})',

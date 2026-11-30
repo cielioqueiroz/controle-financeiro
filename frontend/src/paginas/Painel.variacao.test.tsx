@@ -13,6 +13,7 @@ vi.mock('../persist/documentos', () => ({ puxarSaldos: vi.fn(() => Promise.resol
 vi.mock('../lib/relatorio-pdf', () => ({ gerarRelatorioPdf: vi.fn() }))
 
 import { puxarTudo } from '../persist/puxar'
+import { puxarSaldos } from '../persist/documentos'
 
 function tx(over: Partial<Record<string, unknown>> = {}) {
   return {
@@ -39,10 +40,11 @@ function tx(over: Partial<Record<string, unknown>> = {}) {
  *  `periodo=mes`, que a URL ignorava em silêncio: o teste passava porque o
  *  PADRÃO já é mês, não porque tivesse pedido mês. Mudar o padrão trocaria o
  *  significado deste teste sem produzir uma linha vermelha. */
-function abrirEmJunho(lista: ReturnType<typeof tx>[]) {
+function abrirEmJunho(lista: ReturnType<typeof tx>[], periodo = 'mes', documentos: Record<string, unknown>[] = []) {
   vi.mocked(puxarTudo).mockResolvedValue(lista as never)
+  vi.mocked(puxarSaldos).mockResolvedValue(documentos as never)
   render(
-    <MemoryRouter initialEntries={['/?ref=2026-06-15&p=mes']}>
+    <MemoryRouter initialEntries={[`/?ref=2026-06-15&p=${periodo}`]}>
       <DadosProvider>
         <Painel />
       </DadosProvider>
@@ -62,6 +64,32 @@ describe('Painel — comparação com o período anterior', () => {
       tx({ competencia: '2026-06', amount_cents: 122000 }),
     ])
     expect(await screen.findByText('22% acima do período anterior')).toBeInTheDocument()
+  })
+
+  it('compara janeiro a junho com os mesmos meses do ano anterior', async () => {
+    const meses = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
+    abrirEmJunho([
+      ...meses.map((mes) => tx({ competencia: '2025-' + mes, date: '2025-' + mes + '-10', amount_cents: 100000 })),
+      ...meses.slice(0, 6).map((mes) => tx({ competencia: '2026-' + mes, date: '2026-' + mes + '-10', amount_cents: 120000 })),
+    ], 'ano')
+
+    expect(await screen.findByText('20% acima do período anterior')).toBeInTheDocument()
+    expect(screen.getByText('Comparação anual de jan a jun nos dois anos.')).toBeInTheDocument()
+  })
+
+  it('mantém o gasto observado e explica a ausência de variação com extrato parcial', async () => {
+    const conta = { bank: 'bb', account_id: 'conta', doc_type: 'extrato' }
+    abrirEmJunho([
+      tx({ ...conta, competencia: '2026-05', date: '2026-05-10', amount_cents: 100000, document_id: 'ext-mai' }),
+      tx({ ...conta, competencia: '2026-06', date: '2026-06-03', amount_cents: 80000, document_id: 'ext-jun' }),
+    ], 'mes', [
+      { ...conta, id: 'ext-mai', period_start: '2026-05-01', period_end: '2026-05-31' },
+      { ...conta, id: 'ext-jun', period_start: '2026-06-01', period_end: '2026-06-05' },
+    ])
+
+    expect(await screen.findByText(/extratos que comprovem a cobertura integral/)).toBeInTheDocument()
+    expect(screen.getAllByText('R$ 800,00').length).toBeGreaterThan(0)
+    expect(screen.queryByText('20% abaixo do período anterior')).not.toBeInTheDocument()
   })
 
   it('diz quanto caiu quando se gastou menos', async () => {
