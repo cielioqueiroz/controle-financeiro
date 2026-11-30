@@ -26,3 +26,16 @@ it.each([
 ])('não inventa conferência para fotografia ausente ou inválida: %j', (valor) => {
   expect(lerConferenciaSalva(valor)).toBeNull()
 })
+
+it('preserva zero como abertura declarada e recusa período impossível', () => {
+  const evidencia = { coverage_start: '2026-02-30', coverage_end: '2026-03-31', start_balance_cents: 0 }
+  expect(lerConferenciaSalva({ ...confere, evidencia })?.evidencia).toEqual({ start_balance_cents: 0 })
+})
+
+it('só aceita a prova de fechamento quando há conferência do gabarito da fatura', () => {
+  const periodo = { coverage_start: '2026-05-20', coverage_end: '2026-06-20' }
+  const evidencia = { ...periodo, fechamento_conferido: true }
+  expect(lerConferenciaSalva({ ...confere, evidencia })?.evidencia).toEqual(evidencia)
+  expect(lerConferenciaSalva({ ...confere, status: 'sem-gabarito', comparacoes: [], evidencia })?.evidencia)
+    .toEqual(periodo)
+})

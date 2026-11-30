@@ -11,8 +11,14 @@ export type DocParaSaldo = {
   bank: string
   account_id: string | null
   doc_type: string
+  period_start?: string | null
   period_end: string | null
   end_balance_cents: number | null
+  start_balance_cents?: number | null
+  coverage_start?: string | null
+  coverage_end?: string | null
+  fechamento_conferido?: boolean
+  declared_total?: number | null
 }
 
 /** Saldo atual por conta: para cada conta com ao menos um extrato que traga

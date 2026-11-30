@@ -184,6 +184,7 @@ export function parseBradescoExtrato(lines: Line[]): ParseResult {
     somaAteAqui += amountCents
     if (saldo != null && saldoInicialPelaColuna === null) saldoInicialPelaColuna = saldo + somaAteAqui
   }
+  const saldoInicialDeclarado = saldoInicialCents
   saldoInicialCents ??= saldoInicialPelaColuna
 
   const { income, expense } = totaisDeclarados(lines, fim + 1)
@@ -207,6 +208,8 @@ export function parseBradescoExtrato(lines: Line[]): ParseResult {
         ? { initial: saldoInicialCents, final: saldoDaContinuacao ?? saldoFinalCents! }
         : null,
     period: per,
+    declaredCoverage: declarado,
+    declaredOpeningBalance: saldoInicialDeclarado,
     account: {
       bank: 'bradesco',
       type: 'checking',

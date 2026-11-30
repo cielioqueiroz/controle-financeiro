@@ -2,7 +2,7 @@ import { obterNeon } from '../lib/neon'
 import type { DocParaSaldo } from '../domain/saldos'
 import type { DocParaAberto } from '../domain/aberto'
 import type { DocParaQuitacao } from '../domain/link/quitacao-parcial'
-import { lerConferenciaSalva, type ConferenciaSalva } from '../domain/validate/conferencia-salva'
+import { lerConferenciaSalva, type ConferenciaSalva, type EvidenciaDocumento } from '../domain/validate/conferencia-salva'
 import { RecorteIncompletoError } from './puxar'
 
 function exigirRespostaCompleta<T>(data: T[] | null, count: number | null): T[] {
@@ -21,6 +21,8 @@ function exigirRespostaCompleta<T>(data: T[] | null, count: number | null): T[] 
 export type DocumentoSalvo = {
   id: string
   bank: string
+  account_id?: string | null
+  end_balance_cents?: number | null
   doc_type: string
   period_start: string | null
   period_end: string | null
@@ -30,7 +32,7 @@ export type DocumentoSalvo = {
   declared_income: number | null
   declared_expense: number | null
   conferencia?: ConferenciaSalva | null
-}
+} & EvidenciaDocumento
 
 /** Lista os documentos importados do usuário (RLS escopa aos dele). */
 export async function puxarDocumentos(): Promise<DocumentoSalvo[]> {
@@ -38,11 +40,14 @@ export async function puxarDocumentos(): Promise<DocumentoSalvo[]> {
   if (!neon) return []
   const { data, error, count } = await neon
     .from('documents')
-    .select('id, bank, doc_type, period_start, period_end, filename, imported_at, declared_total, declared_income, declared_expense, conferencia', { count: 'exact' })
+    .select('id, bank, account_id, end_balance_cents, doc_type, period_start, period_end, filename, imported_at, declared_total, declared_income, declared_expense, conferencia', { count: 'exact' })
     .order('imported_at', { ascending: false })
   if (error) throw error
   const documentos = exigirRespostaCompleta(data, count) as Array<Omit<DocumentoSalvo, 'conferencia'> & { conferencia?: unknown }>
-  return documentos.map((d) => ({ ...d, conferencia: lerConferenciaSalva(d.conferencia) }))
+  return documentos.map((d) => {
+    const conferencia = lerConferenciaSalva(d.conferencia)
+    return { ...d, ...conferencia?.evidencia, conferencia }
+  })
 }
 
 /** Uma linha de `documents` com tudo que o painel deriva dela: o saldo final
@@ -58,11 +63,12 @@ export async function puxarSaldos(): Promise<DocDoPainel[]> {
   const { data, error, count } = await neon
       .from('documents')
       .select(
-        'id, bank, account_id, doc_type, period_end, declared_total, end_balance_cents, total_open_balance, next_invoice_balance, next_close_date, future_installments_total',
+        'id, bank, account_id, doc_type, period_start, period_end, declared_total, end_balance_cents, total_open_balance, next_invoice_balance, next_close_date, future_installments_total, conferencia',
         { count: 'exact' },
       )
   if (error) throw error
-  return exigirRespostaCompleta(data, count) as DocDoPainel[]
+  const documentos = exigirRespostaCompleta(data, count) as (DocDoPainel & { conferencia?: unknown })[]
+  return documentos.map(({ conferencia, ...d }) => ({ ...d, ...lerConferenciaSalva(conferencia)?.evidencia }))
 }
 
 /** Apaga um documento. As transações caem junto por ON DELETE CASCADE

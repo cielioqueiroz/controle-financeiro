@@ -9,6 +9,8 @@ import { useT } from '../../i18n/IdiomaProvider'
 import { MarcaCategoria } from '../MarcaCategoria'
 import { LogoBanco } from '../LogoBanco'
 import { corCategoria } from '../corCategoria'
+import { DadosDoGrafico } from './DadosDoGrafico'
+import { TabelaDoGrafico } from './TabelaDoGrafico'
 
 type Props = {
   fluxo: FluxoDoPeriodo
@@ -91,6 +93,7 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
   const [foco, setFoco] = useState<string | null>(null)
   const [fixada, setFixada] = useState<string | null>(null)
 
+  const titulo = t('fluxoPeriodo.titulo')
   const { origens, destinos, totalCents } = fluxo
   const maiorColuna = Math.max(origens.length, destinos.length)
   const escala = (ALTURA - VAO * (maiorColuna - 1)) / totalCents
@@ -168,7 +171,7 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
   return (
     <div className="min-w-0" data-prova="fluxo-periodo">
       <div className="mb-4">
-        <p className="rotulo">{t('fluxoPeriodo.titulo')}</p>
+        <p className="rotulo">{titulo}</p>
         <p className="mt-1 text-xs text-tinta-fraca">{t('fluxoPeriodo.descricao')}</p>
       </div>
 
@@ -218,6 +221,20 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
         </section>
       </div>
       <p className="tabular mt-3 text-xs text-tinta-tenue">{t('fluxoPeriodo.total', { total: formatBRL(totalCents) })}</p>
+      <DadosDoGrafico titulo={titulo} prova="dados-fluxo-periodo">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TabelaDoGrafico titulo={t('fluxoPeriodo.origens')}
+            linhas={origens.map((o) => ({
+              chave: chaveOrigem(o), nome: nomeOrigem(o), valorCents: o.valorCents, detalhe: pct(o.valorCents),
+            }))}
+          />
+          <TabelaDoGrafico titulo={t('fluxoPeriodo.destinos')}
+            linhas={destinos.map((d) => ({
+              chave: chaveDestino(d), nome: nomeDestino(d), valorCents: d.valorCents, detalhe: pct(d.valorCents),
+            }))}
+          />
+        </div>
+      </DadosDoGrafico>
     </div>
   )
 }

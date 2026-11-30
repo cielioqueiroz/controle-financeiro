@@ -76,7 +76,9 @@ describe('CompromissosFuturos', () => {
 
     expect(screen.queryByText('GELADEIRA BRASTEMP')).not.toBeInTheDocument()
 
-    await usuario.click(screen.getByRole('button', { name: /jul/i }))
+    const julho = screen.getByRole('button', { name: /jul/i, expanded: false })
+    await usuario.click(julho)
+    expect(julho).toHaveAttribute('aria-expanded', 'true')
 
     expect(await screen.findByText('GELADEIRA BRASTEMP')).toBeInTheDocument()
     expect(screen.getByText('3/10')).toBeInTheDocument()

@@ -72,7 +72,7 @@ describe('Recorrencias', () => {
       desdeCompetencia: '2026-05',
     }
     render(<Recorrencias recorrencias={[rec({})]} alertas={[a]} />)
-    expect(screen.getByText(/ACADEMIA SMART não veio neste mês/)).toBeInTheDocument()
+    expect(screen.getByText(/ACADEMIA SMART não aparece nas transações importadas do mês mais recente/)).toBeInTheDocument()
   })
 
   it('corta em 5 e expande com o botão', async () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GraficoFluxoPeriodo } from './GraficoFluxoPeriodo'
 import { fluxoDoPeriodo, type TxFluxo } from '../../domain/fluxo-periodo'
@@ -50,6 +50,16 @@ describe('GraficoFluxoPeriodo', () => {
     expect(screen.getByText('Cada lado soma R$ 8.150,00.')).toBeInTheDocument()
   })
 
+  it('abre as tabelas de origens e destinos do fluxo', async () => {
+    render(<GraficoFluxoPeriodo fluxo={FLUXO} onAbrir={vi.fn()} />)
+    await userEvent.click(screen.getByText('Ver dados', { selector: 'summary' }))
+
+    const origens = within(screen.getByRole('table', { name: 'De onde veio' }))
+    const destinos = within(screen.getByRole('table', { name: 'Para onde foi' }))
+    expect(origens.getByRole('rowheader', { name: 'Bradesco' }).parentElement).toHaveTextContent(/6\.000,00.*74%/)
+    expect(destinos.getByRole('rowheader', { name: 'Outras 2 categorias' }).parentElement).toHaveTextContent(/300,00.*4%/)
+  })
+
   it('o nome do botão começa pelo texto visível (WCAG 2.5.3)', () => {
     render(<GraficoFluxoPeriodo fluxo={FLUXO} onAbrir={vi.fn()} />)
     const botao = screen.getByRole('button', { name: /^Casa & Moradia/ })
@@ -85,6 +95,7 @@ describe('GraficoFluxoPeriodo', () => {
 
   it('mascara os valores no modo discreto', async () => {
     render(<DiscretoProvider><DiscretoToggle /><GraficoFluxoPeriodo fluxo={FLUXO} onAbrir={vi.fn()} /></DiscretoProvider>)
+    await userEvent.click(screen.getByText('Ver dados', { selector: 'summary' }))
     expect(screen.getAllByText(/6\.000,00/).length).toBeGreaterThan(0)
     await userEvent.click(screen.getByRole('button', { name: /[Ee]sconder/ }))
     expect(screen.queryByText(/6\.000,00/)).not.toBeInTheDocument()

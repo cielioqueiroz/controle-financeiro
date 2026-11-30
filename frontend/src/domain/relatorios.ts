@@ -1,7 +1,9 @@
+import { extratosCobremPeriodo, type DocParaCobertura } from './cobertura'
 import { taxasFinanceiras } from './trajetoria'
-import { agregar, type Resumo, type TxAgrupavel } from './agrupar'
+import { agregar, variacaoDoPeriodo, type Resumo, type TxAgrupavel } from './agrupar'
 
 export type JanelaRelatorio = 3 | 6 | 12
+export type ComparacaoRelatorio = 'disponivel' | 'meses-insuficientes' | 'fontes-diferentes' | 'cobertura-incompleta'
 
 export type MesRelatorio<T> = {
   competencia: string
@@ -53,32 +55,92 @@ export type FonteDocumento = { bank: string; docType: string }
 
 export type CompetenciaForaDaJanela = { competencia: string; faltam: FonteDocumento[] }
 
-type TxRelatorio = TxAgrupavel & { bank?: string; doc_type?: string }
+type OrigemDocumento = { bank?: string; doc_type?: string; account_id?: string | null }
+type TxRelatorio = TxAgrupavel & OrigemDocumento
 
-/** Um documento importado, pelo mês em que conta: o do `period_end` — que
- *  na fatura é o vencimento —, a mesma régua da competência da transação. */
-export type DocDaJanela = { bank: string; doc_type: string; period_end: string | null }
+/** A fatura pertence ao mês do vencimento. O extrato pode cobrir vários meses. */
+export type DocDaJanela = DocParaCobertura & { account_id?: string | null }
 
-const chaveFonte = (tx: { bank?: string; doc_type?: string }): string | null =>
-  tx.bank && tx.doc_type ? `${tx.bank}|${tx.doc_type}` : null
+type CompetenciaComparavel = { competencia: string; transacoes: TxRelatorio[] }
+
+function documentoNaCompetencia(doc: DocDaJanela, competencia: string): boolean {
+  const mesFinal = doc.period_end?.slice(0, 7)
+  return mesFinal === competencia || (doc.doc_type === 'extrato' && Boolean(
+    doc.period_start && mesFinal && doc.period_start.slice(0, 7) <= competencia && competencia < mesFinal,
+  ))
+}
+
+function chaveFonte({ bank, doc_type, account_id }: OrigemDocumento, porConta: boolean): string | null {
+  if (!bank || !doc_type) return null
+  return porConta && account_id ? `${bank}|${doc_type}|${account_id}` : `${bank}|${doc_type}`
+}
 
 function fontesDaCompetencia(
-  transacoes: TxRelatorio[], documentos: DocDaJanela[], competencia: string,
+  transacoes: TxRelatorio[], documentos: DocDaJanela[], competencia: string, porConta = true,
 ): Set<string> {
   return new Set([
     ...transacoes,
-    ...documentos.filter((d) => d.period_end?.slice(0, 7) === competencia),
-  ].map(chaveFonte).filter((f): f is string => f !== null))
+    ...documentos.filter((doc) => documentoNaCompetencia(doc, competencia)),
+  ].map((origem) => chaveFonte(origem, porConta)).filter((f): f is string => f !== null))
 }
 
-export function competenciasComMesmasFontes(
-  atual: { competencia: string; transacoes: TxRelatorio[] },
-  anterior: { competencia: string; transacoes: TxRelatorio[] },
-  documentos: DocDaJanela[],
-): boolean {
-  const atuais = fontesDaCompetencia(atual.transacoes, documentos, atual.competencia)
-  const anteriores = fontesDaCompetencia(anterior.transacoes, documentos, anterior.competencia)
+function mesmasFontes(atuais: Set<string>, anteriores: Set<string>): boolean {
   return atuais.size === anteriores.size && [...atuais].every((fonte) => anteriores.has(fonte))
+}
+
+export function avaliarComparacao(
+  meses: CompetenciaComparavel[], documentos: DocDaJanela[],
+): ComparacaoRelatorio {
+  if (!meses.length) return 'meses-insuficientes'
+  const fontes = meses.map((mes) => fontesDaCompetencia(mes.transacoes, documentos, mes.competencia))
+  if (meses.some((mes, i) => !mes.transacoes.length && !fontes[i].size)) return 'meses-insuficientes'
+  if (!fontes.slice(1).every((fonte) => mesmasFontes(fontes[0], fonte))) return 'fontes-diferentes'
+
+  const todosCobertos = meses.every((mes, i) => {
+    const extratos = [...fontes[i]].filter((fonte) => fonte.split('|')[1] === 'extrato')
+    if (!extratos.length) return true
+    const [ano, numeroMes] = mes.competencia.split('-').map(Number)
+    const inicio = `${mes.competencia}-01`
+    const fim = new Date(Date.UTC(ano, numeroMes, 0)).toISOString().slice(0, 10)
+    return extratos.every((fonte) => {
+      const docs = documentos.filter((doc) => chaveFonte(doc, true) === fonte)
+      return extratosCobremPeriodo(docs, inicio, fim)
+    })
+  })
+  return todosCobertos ? 'disponivel' : 'cobertura-incompleta'
+}
+
+function transacoesPorCompetencia<T extends TxRelatorio>(historico: T[]): Map<string, T[]> {
+  const porCompetencia = new Map<string, T[]>()
+  for (const tx of historico) {
+    const transacoes = porCompetencia.get(tx.competencia) ?? []
+    transacoes.push(tx)
+    porCompetencia.set(tx.competencia, transacoes)
+  }
+  return porCompetencia
+}
+
+/** Acumula de janeiro até o primeiro par de meses sem base comparável. */
+export function compararAnos<T extends TxRelatorio>(historico: T[], ano: number, documentos: DocDaJanela[]) {
+  const porCompetencia = transacoesPorCompetencia(historico)
+  const atuais: T[] = []
+  const anteriores: T[] = []
+  let mesFinal = 0
+  for (let mes = 1; mes <= 12; mes++) {
+    const sufixo = String(mes).padStart(2, '0')
+    const competenciaAtual = `${ano}-${sufixo}`
+    const competenciaAnterior = `${ano - 1}-${sufixo}`
+    const transacoesAtuais = porCompetencia.get(competenciaAtual) ?? []
+    const transacoesAnteriores = porCompetencia.get(competenciaAnterior) ?? []
+    if (avaliarComparacao([
+      { competencia: competenciaAtual, transacoes: transacoesAtuais },
+      { competencia: competenciaAnterior, transacoes: transacoesAnteriores },
+    ], documentos) !== 'disponivel') break
+    atuais.push(...transacoesAtuais)
+    anteriores.push(...transacoesAnteriores)
+    mesFinal = mes
+  }
+  return mesFinal ? { mesFinal, atual: agregar(atuais), anterior: agregar(anteriores) } : null
 }
 
 /** As competências do fim do histórico que não podem fechar a janela.
@@ -96,7 +158,9 @@ export function competenciasComMesmasFontes(
  *
  *  A fonte está presente quando há transação dela OU documento dela
  *  importado no mês: o extrato de uma conta parada não tem transação
- *  nenhuma, e em 03/11/2026 isso tirou outubro inteiro da janela. */
+ *  nenhuma, e em 03/11/2026 isso tirou outubro inteiro da janela. O fim da
+ *  janela continua olhando banco e tipo. Uma troca de conta dentro do mesmo
+ *  banco invalida a comparação sem tirar os dados do mês do relatório. */
 function competenciasForaDaJanela<T extends TxRelatorio>(
   porCompetencia: Map<string, T[]>, ordenadas: string[], documentos: DocDaJanela[],
 ): CompetenciaForaDaJanela[] {
@@ -105,8 +169,8 @@ function competenciasForaDaJanela<T extends TxRelatorio>(
     const competencia = ordenadas[i]
     const anterior = ordenadas[i - 1]
     if (anterior !== deslocarCompetencia(competencia, -1)) break
-    const presentes = fontesDaCompetencia(porCompetencia.get(competencia) ?? [], documentos, competencia)
-    const faltam = [...fontesDaCompetencia(porCompetencia.get(anterior) ?? [], documentos, anterior)].filter((f) => !presentes.has(f)).sort()
+    const presentes = fontesDaCompetencia(porCompetencia.get(competencia) ?? [], documentos, competencia, false)
+    const faltam = [...fontesDaCompetencia(porCompetencia.get(anterior) ?? [], documentos, anterior, false)].filter((f) => !presentes.has(f)).sort()
     if (faltam.length === 0) break
     fora.push({
       competencia,
@@ -125,26 +189,25 @@ function competenciasForaDaJanela<T extends TxRelatorio>(
  * volta em `foraDaJanela`, para a tela dizer o que falta importar. */
 export function analisarRelatorio<T extends TxRelatorio>(historico: T[], janela: JanelaRelatorio, documentos: DocDaJanela[] = []) {
   if (historico.length === 0) return null
-  const porCompetencia = new Map<string, T[]>()
-  for (const tx of historico) {
-    const transacoes = porCompetencia.get(tx.competencia) ?? []
-    transacoes.push(tx)
-    porCompetencia.set(tx.competencia, transacoes)
-  }
+  const porCompetencia = transacoesPorCompetencia(historico)
   const ordenadas = [...porCompetencia.keys()].sort()
   const foraDaJanela = competenciasForaDaJanela(porCompetencia, ordenadas, documentos)
   const fim = ordenadas[ordenadas.length - 1 - foraDaJanela.length]
   const atual = periodo(porCompetencia, fim, janela)
   const anterior = periodo(porCompetencia, deslocarCompetencia(fim, -janela), janela)
-  const comparavel = atual.mesesComDados === janela && anterior.mesesComDados === janela
-  const gastoAnterior = anterior.resumo?.gastoCents ?? null
+  const mesesSuficientes = atual.mesesComDados === janela && anterior.mesesComDados === janela
+  const comparacao: ComparacaoRelatorio = mesesSuficientes
+    ? avaliarComparacao([...anterior.meses, ...atual.meses], documentos)
+    : 'meses-insuficientes'
+  const comparavel = comparacao === 'disponivel'
   return {
     atual,
     anterior,
     foraDaJanela,
+    comparacao,
     comparavel,
-    variacaoGastoPct: comparavel && gastoAnterior !== null && gastoAnterior > 0
-      ? ((atual.resumo!.gastoCents - gastoAnterior) / gastoAnterior) * 100
+    variacaoGasto: comparavel && atual.resumo && anterior.resumo
+      ? variacaoDoPeriodo(atual.resumo.gastoCents, anterior.resumo.gastoCents)
       : null,
     taxaEconomiaAtualPct: taxaEconomia(atual.resumo),
     taxaEconomiaAnteriorPct: comparavel ? taxaEconomia(anterior.resumo) : null,

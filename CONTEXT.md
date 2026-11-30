@@ -93,10 +93,13 @@ _Em código_: `liquidoCurtoPrazo` (`domain/folego.ts`)
 _Evitar_: patrimônio, saldo líquido, disponível
 
 **Dias de fôlego**:
-Quantos dias o dinheiro de hoje dura no ritmo do **gasto real** médio dos
-últimos 90 dias, contados até a data do saldo mais recente. Parte do **líquido
-de curto prazo** quando ele existe; senão, do saldo. Com menos de 30 dias de
-histórico, cala.
+Estimativa de quantos dias duraria o **Saldo** ao ritmo do **gasto real**
+médio, sem novas entradas. A janela tem de 30 a 90 dias, cobertos por
+extratos da mesma conta de cada saldo. Os saldos precisam da mesma data-base.
+A presença de cartão exige cobertura contínua dos ciclos por conta e uma
+fatura conferida que fechou na data-base. O total a pagar do fechamento
+fica reservado antes de dividir pelo gasto real médio. Uma quitação sem
+vínculo ou na data do fechamento pode impedir a estimativa.
 _Em código_: `diasDeFolego` (`domain/folego.ts`)
 _Evitar_: autonomia, reserva, runway (em código)
 
@@ -330,9 +333,10 @@ _Em código_: `composicaoDoNumero`, `contribuicao` (`domain/agrupar.ts`)
 _Evitar_: origem, detalhamento, parcela (parcela é `installment`)
 
 **Cobertura**:
-A grade **fonte × competência** do histórico inteiro: para cada banco e tipo
-de documento, mês a mês, se o documento foi importado, falta, é do mês em curso
-(pode nem existir ainda) ou é anterior à primeira importação daquela fonte.
+A grade **conta e tipo de documento × competência** do histórico inteiro.
+Mostra o que foi importado, o que falta e quantos meses têm cobertura parcial
+ou datas de extrato sem comprovação. Documentos sem conta identificada ficam
+agrupados pelo banco e tipo.
 **Não é o mesmo que Procedência**: a procedência descreve o recorte na tela; a
 cobertura descreve o histórico e responde "o que eu ainda não importei?".
 _Em código_: `coberturaDocumentos` (`domain/cobertura.ts`), `CoberturaDocumentos`

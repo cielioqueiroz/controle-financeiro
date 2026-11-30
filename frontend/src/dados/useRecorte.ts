@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { filtrar, agregar, variacaoPct } from '../domain/agrupar'
-import { competenciasComMesmasFontes } from '../domain/relatorios'
+import { filtrar, agregar, variacaoDoPeriodo } from '../domain/agrupar'
+import { avaliarComparacao, compararAnos } from '../domain/relatorios'
 import { mover } from './periodo'
 import { useDados } from './DadosProvider'
 import { useFiltros } from './useFiltros'
@@ -52,23 +52,39 @@ export function useRecorte() {
    *  competência) — repetir essa lógica na página seria o caminho para as
    *  duas divergirem na primeira mudança. */
   const variacao = useMemo(() => {
-    if (!visiveis) return { gasto: null, entradas: null }
+    const semVariacao = { gasto: null, entradas: null, mesFinalAnual: null, coberturaIncompleta: false }
+    if (!visiveis) return semVariacao
+
+    const documentos = docsSaldo.filter((doc) => filtros.banco === 'geral' || doc.bank === filtros.banco)
+    if (filtros.periodo === 'ano') {
+      const comparacao = compararAnos(visiveis, filtros.ref.getFullYear(), documentos)
+      if (!comparacao) return semVariacao
+      return {
+        ...semVariacao,
+        gasto: variacaoDoPeriodo(comparacao.atual.gastoCents, comparacao.anterior.gastoCents),
+        entradas: variacaoDoPeriodo(comparacao.atual.entradasCents, comparacao.anterior.entradasCents),
+        mesFinalAnual: comparacao.mesFinal,
+      }
+    }
+
     const refAnterior = mover(filtros.periodo, filtros.ref, -1)
     const txsAnteriores = filtrar(visiveis, filtros.periodo, refAnterior)
     if (filtros.periodo === 'mes') {
-      const documentos = docsSaldo.filter((doc) => filtros.banco === 'geral' || doc.bank === filtros.banco)
-      if (!competenciasComMesmasFontes(
+      const comparacao = avaliarComparacao([
         { competencia: competencia(filtros.ref), transacoes: txs },
         { competencia: competencia(refAnterior), transacoes: txsAnteriores },
-        documentos,
-      )) {
-        return { gasto: null, entradas: null }
+      ], documentos)
+      if (comparacao !== 'disponivel') {
+        return { ...semVariacao, coberturaIncompleta: comparacao === 'cobertura-incompleta' }
       }
+    } else if (!txsAnteriores.length) {
+      return semVariacao
     }
     const anterior = agregar(txsAnteriores)
     return {
-      gasto: variacaoPct(resumo.gastoCents, anterior.gastoCents),
-      entradas: variacaoPct(resumo.entradasCents, anterior.entradasCents),
+      ...semVariacao,
+      gasto: variacaoDoPeriodo(resumo.gastoCents, anterior.gastoCents),
+      entradas: variacaoDoPeriodo(resumo.entradasCents, anterior.entradasCents),
     }
   }, [visiveis, docsSaldo, txs, filtros.banco, filtros.periodo, filtros.ref, resumo.gastoCents, resumo.entradasCents])
 
@@ -79,9 +95,7 @@ export function useRecorte() {
     txs,
     /** Totais do recorte (gasto, entradas, saldo, contagem, por categoria). */
     resumo,
-    /** Variação de gasto e entradas contra o mesmo recorte um período atrás.
-     *  `null` em cada campo quando não há base de comparação — a UI esconde,
-     *  em vez de estampar um "+100%" que só significa "não havia nada antes". */
+    /** Variação de gasto e entradas, ou `null` quando falta base comparável. */
     variacao,
     /** Todo o histórico do banco escolhido, sem recorte de período. Séries
      *  temporais e recorrências precisam disto: detectar "se repete todo

@@ -23,6 +23,7 @@ import { Procedencia } from '../ui/Procedencia'
 import { MesesRelatorio } from '../ui/MesesRelatorio'
 import { DetalheRelatorio } from '../ui/DetalheRelatorio'
 import { DetalheGasto } from '../ui/DetalheGasto'
+import { VariacaoEmReais } from '../ui/VariacaoEmReais'
 import { categoria, nomeCategoria } from '../domain/categorize/categorias'
 import { normalizeMerchant } from '../domain/normalize/merchant'
 import { caixaDeTitulo, nomeExibido } from '../domain/normalize/descricao'
@@ -121,7 +122,7 @@ export function Relatorios() {
   const intervalo = relatorio ? `${rotuloMes(relatorio.atual.inicio)} — ${rotuloMes(relatorio.atual.fim)}` : ''
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
-  const variacaoGasto = relatorio?.variacaoGastoPct ?? null
+  const variacaoGasto = relatorio?.variacaoGasto ?? null
   const transacoesDetalhe = txs.filter((tx) => tx.kind === 'expense' && detalhe && (
     detalhe.tipo === 'categoria' ? (tx.category_slug ?? 'outros') === detalhe.chave :
     detalhe.tipo === 'categorias' ? detalhe.chave.split(',').includes(tx.category_slug ?? 'outros') :
@@ -188,7 +189,7 @@ export function Relatorios() {
       ) : (
         <>
           <Procedencia txs={txs} periodo={intervalo} />
-          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparavel={relatorio.comparavel}
+          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
             foraDaJanela={relatorio.foraDaJanela} />
           <section aria-label={t('relatorios.resumoAria')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Cartao as="article">
@@ -200,7 +201,9 @@ export function Relatorios() {
               <p className="rotulo">{t('relatorios.despesas')}</p>
               <p className="tabular mt-3 text-2xl text-debito">{dinheiro(resumo.gastoCents)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">
-                {variacaoGasto === null ? t(relatorio.comparavel ? 'relatorios.semBaseGasto' : 'relatorios.semComparacao') : t('relatorios.variacao', { valor: percentual(variacaoGasto) })}
+                {variacaoGasto === null ? t('relatorios.semComparacao')
+                  : variacaoGasto.tipo === 'percentual' ? t('relatorios.variacao', { valor: percentual(variacaoGasto.fracao * 100) })
+                    : <VariacaoEmReais diferencaCents={variacaoGasto.diferencaCents} />}
               </p>
               <DetalheGasto consumoCents={resumo.consumoCents} dividasCents={resumo.dividasCents} />
             </Cartao>

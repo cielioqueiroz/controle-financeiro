@@ -76,6 +76,10 @@ export type ParseResult = {
    *  devedor < 0). Ausente/null quando o gabarito vem dos totais declarados. */
   balance?: { initial: number; final: number } | null
   period: { start: Date; end: Date } | null
+  /** A cobertura declarada é distinta da data usada na competência. */
+  declaredCoverage?: { start: Date; end: Date } | null
+  /** Substitui balance.initial quando o parser usa saldo inferido na conferência. */
+  declaredOpeningBalance?: number | null
   account: AccountHint
   forward: Forward
 }

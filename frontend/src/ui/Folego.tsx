@@ -2,41 +2,36 @@ import { useMemo } from 'react'
 
 import { BANCOS } from '../domain/banks'
 import type { Bank } from '../domain/pdf/detect'
-import type { TxAgrupavel } from '../domain/agrupar'
+import { dataLongaDe } from '../domain/normalize/data'
 import type { FaturaAberta } from '../domain/aberto'
-import { resumirSaldos, type SaldoConta } from '../domain/saldos'
-import { diasDeFolego, liquidoCurtoPrazo } from '../domain/folego'
+import type { DocParaSaldo, SaldoConta } from '../domain/saldos'
+import { estimarFolego, liquidoCurtoPrazo, type TxFolego } from '../domain/folego'
 import { useT } from '../i18n/IdiomaProvider'
 import { useDinheiro } from '../dados/DiscretoProvider'
 
 type Props = {
   saldos: SaldoConta[]
   abertos: FaturaAberta[]
+  documentos: DocParaSaldo[]
   /** O histórico inteiro, de todos os bancos: o ritmo de gasto não depende
    *  do filtro da tela. */
-  txs: TxAgrupavel[]
+  txs: TxFolego[]
 }
 
-/** O que o dinheiro de hoje cobre: o líquido de curto prazo e os dias de
- *  fôlego.
- *
- *  O fôlego parte do LÍQUIDO quando ele existe. A média de gasto inclui as
- *  compras no cartão, e o em aberto delas ainda vai sair das contas: partir do
- *  saldo cheio contaria esse dinheiro duas vezes, uma no saldo e outra no
- *  ritmo. */
-export function Folego({ saldos, abertos, txs }: Props) {
+const mensagemFolego = {
+  'datas-diferentes': 'folego.datasDiferentes',
+  cartoes: 'folego.cartoes',
+  cobertura: 'folego.cobertura',
+  historico: 'folego.historico',
+} as const
+
+export function Folego({ saldos, abertos, documentos, txs }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
-
   const liquido = useMemo(() => liquidoCurtoPrazo(saldos, abertos), [saldos, abertos])
-  const folego = useMemo(() => {
-    const { totalCents } = resumirSaldos(saldos)
-    if (totalCents === null) return null
-    const referencia = saldos.reduce((maior, s) => (s.date > maior ? s.date : maior), saldos[0].date)
-    return diasDeFolego(liquido?.liquidoCents ?? totalCents, referencia, txs)
-  }, [saldos, liquido, txs])
+  const estimativa = useMemo(() => estimarFolego(saldos, txs, documentos), [saldos, txs, documentos])
 
-  if (!liquido && !folego) return null
+  if (!liquido && !estimativa) return null
 
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -58,16 +53,32 @@ export function Folego({ saldos, abertos, txs }: Props) {
           )}
         </div>
       )}
-      {folego && (
+      {estimativa && (
         <div className="rounded-xl border border-carvao-700 bg-afundado px-4 py-3">
           <p className="text-xs uppercase tracking-widest text-tinta-tenue">{t('folego.titulo')}</p>
-          <p className={`tabular mt-1 text-lg ${folego.dias === 0 ? 'text-falha' : 'text-tinta'}`}>
-            {t(folego.dias === 1 ? 'folego.dia1' : 'folego.dias', { n: folego.dias })}
-          </p>
-          <p className="text-[11px] text-tinta-tenue">
-            {t('folego.detalhe', { valor: dinheiro(folego.gastoDiarioCents), n: folego.janelaDias })}{' '}
-            {t(liquido ? 'folego.baseLiquido' : 'folego.baseSaldo')}
-          </p>
+          {'folego' in estimativa ? (
+            <>
+              <p className={`tabular mt-1 text-lg ${estimativa.folego.dias === 0 ? 'text-falha' : 'text-tinta'}`}>
+                {t(estimativa.folego.dias === 1 ? 'folego.dia1' : 'folego.dias', { n: estimativa.folego.dias })}
+              </p>
+              <p className="text-xs text-tinta-tenue">
+                {t('folego.detalhe', {
+                  valor: dinheiro(estimativa.folego.gastoDiarioCents), n: estimativa.folego.janelaDias,
+                })}{' '}
+                {t('folego.dataBase', { data: dataLongaDe(new Date(`${estimativa.referencia}T00:00:00`)) })}
+              </p>
+              {estimativa.reservaCartoesCents !== null && (
+                <p className="mt-1 text-xs text-tinta-tenue">
+                  {t('folego.reservaCartoes', { valor: dinheiro(estimativa.reservaCartoesCents) })}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-sm font-medium text-tinta">{t('folego.indisponivel')}</p>
+              <p className="mt-1 text-xs text-tinta-fraca">{t(mensagemFolego[estimativa.motivo])}</p>
+            </>
+          )}
         </div>
       )}
     </div>

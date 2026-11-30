@@ -208,6 +208,9 @@ export function evolucaoMensal(txs: TxAgrupavel[]): PontoMes[] {
 }
 
 export type TxParcela = {
+  date?: string
+  document_id?: string | null
+  document_ids?: string[]
   competencia: string
   amount_cents: number
   kind: string
@@ -247,41 +250,69 @@ function somarMeses(comp: string, k: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-/** Projeta as parcelas que ainda vão cair, por mês futuro.
- *
- *  "Sem duplicar": a projeção NUNCA é salva no banco — é só cálculo. E, para
- *  cada série de parcelas (mesma compra em várias faturas), projetamos a
- *  partir da parcela MAIS RECENTE conhecida. Como a próxima parcela ainda
- *  não foi importada (se tivesse, ela seria a mais recente), a projeção
- *  nunca colide com um lançamento real que chegar. */
+type Parcela = TxParcela & {
+  installment: NonNullable<TxParcela['installment']>
+  documentos: string[]
+}
+
+function ultimasParcelas(origem: string, parcelas: Map<number, Parcela[]>): Set<Parcela> {
+  const recentes = new Set<Parcela>()
+  for (const [, atuais] of [...parcelas].sort(([a], [b]) => a - b)) {
+    const candidatas = atuais.flatMap((atual) => [...recentes].flatMap((anterior) => {
+      if (atual.documentos.some((id) => anterior.documentos.includes(id))) return []
+      const dataAtual = atual.date
+      const dataAnterior = anterior.date
+      // A data posterior à origem pode ser a da cobrança. Quando o PDF
+      // traz dia e mês da compra, o ano inferido pode mudar no aniversário.
+      const mesmoDia = dataAtual && dataAnterior && dataAtual.slice(5) === dataAnterior.slice(5)
+      if (!mesmoDia && dataAtual && dataAnterior && dataAtual.slice(0, 7) <= origem && dataAnterior.slice(0, 7) <= origem) {
+        return []
+      }
+      const prioridadeData = mesmoDia ? Number(dataAtual !== dataAnterior) : 2
+      const diferencaCents = Math.abs(atual.amount_cents - anterior.amount_cents)
+      // A primeira parcela pode carregar o arredondamento da divisão inteira.
+      const tolerancia = anterior.installment.current === 1 ? anterior.installment.total : 1
+      if (diferencaCents > tolerancia) return []
+      return [{ atual, anterior, prioridadeData, diferencaCents }]
+    }))
+    candidatas.sort((a, b) =>
+      a.prioridadeData - b.prioridadeData ||
+      a.diferencaCents - b.diferencaCents ||
+      b.anterior.installment.current - a.anterior.installment.current,
+    )
+    const vinculadas = new Set<Parcela>()
+    for (const { atual, anterior } of candidatas) {
+      if (!vinculadas.has(atual) && recentes.delete(anterior)) vinculadas.add(atual)
+    }
+    for (const atual of atuais) recentes.add(atual)
+  }
+  return recentes
+}
+
+/** Projeta a partir da parcela mais recente conhecida de cada compra. */
 export function projecaoFutura(txs: TxParcela[]): MesFuturo[] {
-  // A série é a mesma compra vista em várias faturas. A chave é o que não
-  // muda entre elas: banco, estabelecimento, número de parcelas e a
-  // competência da 1ª parcela. Fora dela ficam o rótulo, que nunca agrupa
-  // (CONTEXT.md), e o valor, porque a 1ª parcela costuma levar os centavos
-  // do arredondamento.
-  //
-  // Vence a parcela mais nova, e só ela projeta. Duas linhas com a mesma
-  // chave na mesma parcela são duas compras iguais, e as duas projetam. A
-  // série quitada (6/6) entra no agrupamento antes de ser descartada: se
-  // saísse antes, a 5/6 da fatura anterior projetaria de novo a 6/6.
-  const series = new Map<string, TxParcela[]>()
+  // A mesma origem pode reunir compras distintas. Cada parcela mais nova
+  // substitui no máximo uma anterior, inclusive quando encerra a série.
+  const grupos = new Map<string, { origem: string; parcelas: Map<number, Parcela[]> }>()
   for (const t of txs) {
-    if (t.kind !== 'expense' || !t.installment) continue
+    // O número no estorno descreve o crédito já registrado na fatura.
+    if (t.kind !== 'expense' || t.amount_cents < 0 || !t.installment) continue
     const { current, total } = t.installment
     const origem = somarMeses(t.competencia, 1 - current)
     const conta = t.account_id ?? `${t.bank}:sem-conta`
     const chave = `${conta}|${normalizeMerchant(t.description)}|${total}|${origem}`
-    const atual = series.get(chave)
-    const maisNova = atual?.[0].installment?.current ?? 0
-    if (current > maisNova) series.set(chave, [t])
-    else if (atual && current === maisNova) atual.push(t)
+    const grupo = grupos.get(chave) ?? { origem, parcelas: new Map<number, Parcela[]>() }
+    const parcelas = grupo.parcelas.get(current) ?? []
+    const documentos = t.document_id ? [t.document_id, ...(t.document_ids ?? [])] : t.document_ids ?? []
+    parcelas.push({ ...t, installment: t.installment, documentos })
+    grupo.parcelas.set(current, parcelas)
+    grupos.set(chave, grupo)
   }
 
   const meses = new Map<string, MesFuturo>()
-  for (const parcelas of series.values()) {
-    for (const t of parcelas) {
-      const { current, total } = t.installment!
+  for (const { origem, parcelas } of grupos.values()) {
+    for (const t of ultimasParcelas(origem, parcelas)) {
+      const { current, total } = t.installment
       for (let k = 1; k <= total - current; k++) {
         const comp = somarMeses(t.competencia, k)
         const mes = meses.get(comp) ?? { competencia: comp, totalCents: 0, itens: [], porBanco: [] }
@@ -395,17 +426,17 @@ export function porEstabelecimento<T extends TxComEstabelecimento>(
     }))
 }
 
-/** Variação do período contra o anterior, como fração com sinal
- *  (`0.22` = +22%).
- *
- *  `null` quando não há período anterior com que comparar. Esse retorno é o
- *  ponto do arquivo: sem base, qualquer gasto seria "+∞%", e um número
- *  inventado num tile é pior que tile nenhum — a UI esconde em vez de
- *  preencher. O contrário (atual zerado, anterior com dado) É comparável:
- *  gastou antes e não gastou agora é -100%, e isso informa. */
-export function variacaoPct(atualCents: number, anteriorCents: number): number | null {
-  if (anteriorCents === 0) return null
-  return (atualCents - anteriorCents) / anteriorCents
+export type VariacaoDoPeriodo =
+  | { tipo: 'percentual'; fracao: number }
+  | { tipo: 'valor'; diferencaCents: number }
+
+/** Com base zero ou negativa, o valor informa a direção da mudança sem
+ * dividir por zero nem inverter o sinal quando houve estorno líquido. */
+export function variacaoDoPeriodo(atualCents: number, anteriorCents: number): VariacaoDoPeriodo {
+  const diferencaCents = atualCents - anteriorCents
+  return anteriorCents > 0
+    ? { tipo: 'percentual', fracao: diferencaCents / anteriorCents }
+    : { tipo: 'valor', diferencaCents }
 }
 
 export type GrupoDia<T> = {

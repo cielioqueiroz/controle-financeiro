@@ -85,3 +85,36 @@ describe('coberturaDocumentos', () => {
       .toEqual(['nubank|fatura', 'nubank|extrato', 'bradesco|extrato'])
   })
 })
+
+it('separa contas do mesmo banco e confere somente extratos de dias consecutivos', () => {
+  const extrato = (id: string, conta: string, inicio: string, fim: string, abertura: number | null, fechamento: number) =>
+    ({ id, bank: 'bb', account_id: conta, doc_type: 'extrato', period_start: inicio, period_end: fim,
+      start_balance_cents: abertura, end_balance_cents: fechamento })
+  const c = coberturaDocumentos([
+    extrato('a-jun', 'a', '2026-06-01', '2026-06-30', 0, 10000),
+    extrato('a-jul', 'a', '2026-07-01', '2026-07-31', 9500, 20000),
+    extrato('a-ago', 'a', '2026-08-02', '2026-08-31', 20000, 10000),
+    extrato('b-jun', 'b', '2026-06-01', '2026-06-30', 5000, 8000),
+    extrato('b-ago', 'b', '2026-08-01', '2026-08-31', 8000, 4000),
+  ], '2026-09')!
+  expect(c.linhas.map((linha) => linha.conta)).toEqual(['a', 'b'])
+  expect(c.linhas[0].celulas[2]).toMatchObject({ estado: 'importado', dias: 'parcial' })
+  expect(c.linhas[1].celulas[1].estado).toBe('faltando')
+  expect(c.linhas[0].conferencias).toEqual([{
+    data: '2026-07-01', anteriorId: 'a-jun', seguinteId: 'a-jul', fechamentoCents: 10000,
+    aberturaCents: 9500, diferencaCents: -500,
+  }])
+  expect(c.linhas[1].conferencias).toEqual([])
+})
+
+it('considera a cobertura declarada quando um extrato atravessa competências', () => {
+  const c = coberturaDocumentos([
+    { ...doc('bradesco', 'extrato', '2026-08-15'), account_id: 'a',
+      coverage_start: '2026-07-01', coverage_end: '2026-08-15' },
+    doc('nubank', 'fatura', '2026-07-10'),
+  ], '2026-09')!
+  expect(c.linhas.find((linha) => linha.conta === 'a')?.celulas).toEqual([
+    { competencia: '2026-07', estado: 'importado', documentos: 1, dias: 'integral' },
+    { competencia: '2026-08', estado: 'importado', documentos: 1, dias: 'parcial' },
+  ])
+})

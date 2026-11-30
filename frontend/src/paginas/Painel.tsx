@@ -13,6 +13,7 @@ import {
   composicaoDoNumero,
   agregar,
   type NumeroDoResumo,
+  type VariacaoDoPeriodo,
 } from '../domain/agrupar'
 import { gastosAtipicos } from '../domain/atipicos'
 import { taxasFinanceiras } from '../domain/trajetoria'
@@ -23,7 +24,7 @@ import { ehDivida, nomeCategoria } from '../domain/categorize/categorias'
 import { comprometimentoDeRenda } from '../domain/comprometimento'
 import { faturasPagasAMenor } from '../domain/link/quitacao-parcial'
 import { temaDoBanco } from '../domain/banks'
-import { dataLongaDe } from '../domain/normalize/data'
+import { dataLongaDe, mesAbrev } from '../domain/normalize/data'
 import { formatarDecimal } from '../domain/normalize/percentual'
 import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { useDados } from '../dados/DadosProvider'
@@ -49,6 +50,7 @@ import { Cartao } from '../ui/Cartao'
 import { CarregandoPainel } from '../ui/CarregandoPainel'
 import { EstadoVazio } from '../ui/EstadoVazio'
 import { ValorAnimado } from '../ui/ValorAnimado'
+import { VariacaoEmReais } from '../ui/VariacaoEmReais'
 import { DetalheGasto } from '../ui/DetalheGasto'
 import { DetalheRelatorio } from '../ui/DetalheRelatorio'
 import { EditarCompra } from '../ui/EditarCompra'
@@ -523,6 +525,18 @@ export function Painel({ onAprendeu }: Props) {
                 </motion.div>
               </div>
 
+              {variacao.mesFinalAnual !== null && (
+                <p className="text-xs text-tinta-fraca">
+                  {t('variacao.baseAnual', {
+                    inicio: mesAbrev(new Date(filtros.ref.getFullYear(), 0, 1)),
+                    fim: mesAbrev(new Date(filtros.ref.getFullYear(), variacao.mesFinalAnual - 1, 1)),
+                  })}
+                </p>
+              )}
+              {variacao.coberturaIncompleta && (
+                <p className="text-xs text-tinta-fraca">{t('relatorios.comparacaoCoberturaIncompleta')}</p>
+              )}
+
               {numeroAberto && composicaoAberta && composicaoAberta.itens.length > 0 && (
                 <div className="screen-only">
                   <DetalheRelatorio
@@ -727,7 +741,7 @@ export function Painel({ onAprendeu }: Props) {
                 </div>
               </section>
             )}
-            <Folego saldos={saldos} abertos={abertos} txs={todas ?? []} />
+            <Folego saldos={saldos} abertos={abertos} documentos={docsSaldo} txs={todas ?? []} />
             <ProximosCompromissos meses={futuros} href={`/recorrencias${escreverFiltros(filtros)}`} />
           </SecaoExpansivel>
         </div>
@@ -798,7 +812,7 @@ function Tile({
   rotulo: string
   cor?: string
   destaque?: boolean
-  variacao?: number | null
+  variacao?: VariacaoDoPeriodo | null
   subirEhRuim?: boolean
   detalhe?: React.ReactNode
   /** O botão "de onde vem": abre as transações e os documentos do número. */
@@ -816,7 +830,7 @@ function Tile({
         {children}
       </p>
       {variacao !== undefined && variacao !== null && (
-        <ComparacaoPeriodo pct={variacao} subirEhRuim={subirEhRuim} />
+        <ComparacaoPeriodo variacao={variacao} subirEhRuim={subirEhRuim} />
       )}
       {detalhe}
       {composicao && (
@@ -838,36 +852,18 @@ function Tile({
   )
 }
 
-/** A linha "12% acima do período anterior" abaixo do número.
- *
- *  Só aparece quando HÁ período anterior com dado (`variacaoPct` devolve
- *  `null` caso contrário, e o `Tile` não renderiza). Sem essa guarda, o
- *  primeiro mês importado estamparia "+100%" em tudo — que não significa
- *  "gastou o dobro", significa "não havia nada antes".
- *
- *  A cor depende do que o tile mede: gastar 12% a mais é vermelho, receber
- *  12% a mais é verde. Um sinal único para "subiu" pintaria de vermelho um
- *  aumento de salário. */
-function ComparacaoPeriodo({ pct, subirEhRuim }: { pct: number; subirEhRuim?: boolean }) {
+function ComparacaoPeriodo({ variacao, subirEhRuim }: { variacao: VariacaoDoPeriodo; subirEhRuim?: boolean }) {
   const { t } = useT()
-  // Arredonda ANTES de decidir o texto: 0,4% viraria "0% acima", que soa a
-  // defeito. Abaixo de meio ponto o período empatou, e é isso que se diz.
-  const arredondado = Math.round(Math.abs(pct) * 100)
-  const subiu = pct > 0
-
-  const texto =
-    arredondado === 0
-      ? t('variacao.igual')
-      : t(subiu ? 'variacao.subiu' : 'variacao.caiu', { pct: arredondado })
-
-  const cor =
-    arredondado === 0
-      ? 'text-tinta-tenue'
-      : subiu === Boolean(subirEhRuim)
-        ? 'text-debito'
-        : 'text-credito'
-
-  return <p className={`mt-1 text-[11px] ${cor}`}>{texto}</p>
+  // Arredonda antes de decidir o texto para evitar exibir “0% acima”.
+  const valor = variacao.tipo === 'percentual' ? Math.round(Math.abs(variacao.fracao) * 100) : Math.abs(variacao.diferencaCents)
+  const subiu = variacao.tipo === 'percentual' ? variacao.fracao > 0 : variacao.diferencaCents > 0
+  const cor = valor === 0 ? 'text-tinta-tenue' : subiu === Boolean(subirEhRuim) ? 'text-debito' : 'text-credito'
+  return (
+    <p className={`mt-1 text-xs ${cor}`}>
+      {variacao.tipo === 'valor' ? <VariacaoEmReais diferencaCents={variacao.diferencaCents} />
+        : valor === 0 ? t('variacao.igual') : t(subiu ? 'variacao.subiu' : 'variacao.caiu', { pct: valor })}
+    </p>
+  )
 }
 
 /** A metade direita do painel quando não há ritmo nem histórico para desenhar.

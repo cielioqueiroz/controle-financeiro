@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GraficoFluxo } from './GraficoFluxo'
 import type { PontoMes } from '../../domain/agrupar'
@@ -47,8 +47,8 @@ describe('GraficoFluxo', () => {
       <GraficoFluxo serie={SERIE} ativo="2026-06" onSelecionar={vi.fn()} />,
     )
 
-    expect(screen.getByText('Entradas')).toBeInTheDocument()
-    expect(screen.getByText('Saídas')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Entradas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Saídas' })).toBeInTheDocument()
     expect(screen.getAllByText('Resultado do período').length).toBeGreaterThan(0)
     expect(screen.getByRole('img', { name: /fluxo financeiro/i })).toBeInTheDocument()
     expect(container.querySelector('path[data-serie="resultado"][stroke-dasharray="6 4"]')).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('GraficoFluxo', () => {
     const junho = screen.getByRole('button', { name: /jun: sem transações importadas/i })
     expect(junho).toHaveAttribute('aria-disabled', 'true')
     await userEvent.hover(junho)
-    expect(screen.getByText('Sem transações importadas')).toBeVisible()
+    expect(screen.getAllByText('Sem transações importadas').find((texto) => !texto.closest('details'))).toBeVisible()
     await userEvent.click(junho)
     expect(onSelecionar).not.toHaveBeenCalled()
     const linha = container.querySelector('path[data-serie="acumulado"]')!
@@ -107,6 +107,28 @@ describe('GraficoFluxo', () => {
     expect(container.querySelectorAll('circle')).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: /jul: entradas/i }))
     expect(onSelecionar).toHaveBeenCalledWith('2026-07')
+  })
+
+  it('abre os valores por mês e mantém a lacuna ao alternar a leitura', async () => {
+    render(<GraficoFluxo serie={[SERIE[0], SERIE[2]]} competencias={['2026-05', '2026-06', '2026-07']}
+      ativo="2026-07" onSelecionar={vi.fn()} />)
+    const resumo = screen.getByText('Ver dados', { selector: 'summary' })
+    const dados = resumo.nextElementSibling as HTMLElement
+    expect(dados).not.toBeVisible()
+
+    await userEvent.click(resumo)
+    expect(dados).toBeVisible()
+    const maio = within(dados).getByText('mai 2026').closest('li')
+    const junho = within(dados).getByText('jun 2026').closest('li')
+    const julho = within(dados).getByText('jul 2026').closest('li')
+    expect(maio).toHaveTextContent(/Entradas.*3\.000,00.*Saídas.*1\.200,00.*Resultado.*1\.800,00/)
+    expect(junho).toHaveTextContent('Sem transações importadas')
+    expect(junho).not.toHaveTextContent('R$')
+    expect(julho).toHaveTextContent(/Resultado.*900,00/)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resultado acumulado' }))
+    expect(julho).toHaveTextContent(/Resultado acumulado.*2\.700,00/)
+    expect(junho).toHaveTextContent('Sem transações importadas')
   })
 
   it('mantém os dois modos disponíveis quando todos os meses da janela têm dados', async () => {

@@ -1,5 +1,17 @@
 # Estado atual do projeto — retomada
 
+## Comparações financeiras por conta — 2026-11-30
+
+- O Painel, Relatórios e Situação financeira conferem se as competências
+  comparadas têm as mesmas contas e tipos de documento. O extrato de uma
+  conta parada conta quando foi importado. A variação desaparece se a
+  fonte mudar, e a Situação financeira explica o motivo.
+- Rótulos e valores da linha do tempo passaram de 9–11 para 12 px.
+- A [ADR-0027](./adr/0027-comparacao-exige-as-mesmas-fontes.md) registra a
+  diferença entre a cobertura da comparação e o fechamento da janela.
+- A revisão de Dias de fôlego depende de datas que provem o período real das
+  faturas. O vencimento, usado na competência, não prova cobertura diária.
+
 ## Cópia completa dos dados — 2026-11-06
 
 - A aba "Seus dados" do perfil agora baixa um JSON versionado com perfil,

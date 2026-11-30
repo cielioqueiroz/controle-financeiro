@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import type { CalendarioDoMes, ItemDoDia } from '../domain/calendario'
 import { temaDoBanco } from '../domain/banks'
@@ -9,6 +10,14 @@ import { useT } from '../i18n/IdiomaProvider'
 import { LogoBanco } from './LogoBanco'
 
 type Props = { calendario: CalendarioDoMes }
+
+const rotuloStatus = {
+  previsto: 'cal.statusPrevisto',
+  encontrado: 'cal.statusEncontrado',
+  'valor-diferente': 'cal.statusValorDiferente',
+  'nao-encontrado': 'cal.statusNaoEncontrado',
+  'sem-documento': 'cal.statusSemDocumento',
+} as const
 
 function mesPorExtenso(comp: string): string {
   const [y, m] = comp.split('-').map(Number)
@@ -24,17 +33,18 @@ export function CalendarioProximoMes({ calendario }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const titulo = useId()
+  const conferencia = calendario.modo === 'conferencia'
   const mes = mesPorExtenso(calendario.competencia)
   const [ano, mesNum] = calendario.competencia.split('-').map(Number)
 
   return (
-    <section aria-labelledby={titulo} className="cartao min-w-0" data-prova="calendario">
+    <section aria-labelledby={titulo} className="cartao min-w-0" data-prova={conferencia ? 'conferencia-calendario' : 'calendario'}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-carvao-800 px-5 py-4">
         <div className="min-w-0 basis-64 flex-1">
-          <h2 id={titulo} className="rotulo">{t('cal.titulo', { mes })}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-tinta-fraca">{t('cal.descricao')}</p>
+          <h2 id={titulo} className="rotulo">{t(conferencia ? 'cal.conferenciaMes' : 'cal.titulo', { mes })}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-tinta-fraca">{t(conferencia ? 'cal.conferenciaDescricao' : 'cal.descricao')}</p>
         </div>
-        <dl className="flex gap-6 text-right">
+        {!conferencia && <dl className="flex gap-6 text-right">
           <div>
             <dt className="text-xs text-tinta-tenue">{t('cal.sai')}</dt>
             <dd className="tabular text-lg text-debito">{dinheiro(calendario.saidaCents)}</dd>
@@ -45,7 +55,7 @@ export function CalendarioProximoMes({ calendario }: Props) {
               <dd className="tabular text-lg text-credito">{dinheiro(calendario.entradaCents)}</dd>
             </div>
           )}
-        </dl>
+        </dl>}
       </div>
 
       <ol className="divide-y divide-carvao-800">
@@ -85,15 +95,21 @@ function Item({ item, semDia }: { item: ItemDoDia; semDia: boolean }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
         <div className="min-w-0 basis-40 flex-1">
           <p className="break-words text-tinta">{item.descricao}</p>
+          <EstadoDoItem item={item} />
           {item.variacao === 'variavel' && <p className="text-xs text-tinta-tenue">{t('cal.variavel')}</p>}
           {item.valorAnteriorCents !== undefined && (
             <p className="text-xs text-tinta-tenue">{t('cal.valorMudou', { valor: dinheiro(item.valorAnteriorCents) })}</p>
           )}
         </div>
-        <span className={`tabular whitespace-nowrap ${entrada ? 'text-credito' : 'text-tinta'}`}>
-          {entrada && <span className="sr-only">{t('cal.entra')}: </span>}
-          {entrada ? '+' : ''}{dinheiro(item.valorCents)}
-        </span>
+        <div className="text-right">
+          {item.status && item.status !== 'encontrado' && (
+            <p className="text-xs text-tinta-fraca">{t('cal.statusPrevisto')}</p>
+          )}
+          <span className={`tabular whitespace-nowrap ${entrada ? 'text-credito' : 'text-tinta'}`}>
+            {entrada && <span className="sr-only">{t('cal.entra')} </span>}
+            {entrada ? '+' : ''}{dinheiro(item.valorCents)}
+          </span>
+        </div>
       </div>
     )
   }
@@ -109,6 +125,7 @@ function Item({ item, semDia }: { item: ItemDoDia; semDia: boolean }) {
             <span className="text-tinta-tenue">
               ({t(item.parcelas.length === 1 ? 'cal.nParcelas1' : 'cal.nParcelasN', { n: item.parcelas.length })})
             </span>
+            <span className="block text-xs text-tinta-fraca">{t('cal.statusPrevisto')}</span>
           </span>
         </span>
         <span className="tabular whitespace-nowrap text-tinta">{dinheiro(item.valorCents)}</span>
@@ -123,5 +140,35 @@ function Item({ item, semDia }: { item: ItemDoDia; semDia: boolean }) {
         ))}
       </ul>
     </details>
+  )
+}
+
+function EstadoDoItem({ item }: { item: Extract<ItemDoDia, { tipo: 'recorrencia' }> }) {
+  const { t } = useT()
+  const dinheiro = useDinheiro()
+  const [search] = useSearchParams()
+  const documentos = item.documentoIds ?? []
+  return (
+    <>
+      <p className="text-xs font-medium text-tinta-fraca">{t(rotuloStatus[item.status ?? 'previsto'])}</p>
+      {item.status === 'valor-diferente' && item.valorEncontradoCents !== undefined && (
+        <p className="text-xs text-tinta-fraca">{t('cal.valorEncontrado', { valor: dinheiro(item.valorEncontradoCents) })}</p>
+      )}
+      {documentos.length > 0 && (
+        <ul className="flex flex-wrap gap-x-3">
+          {documentos.map((id, i) => {
+            const params = new URLSearchParams(search)
+            params.set('documento', id)
+            return (
+              <li key={id}>
+                <Link to={`/faturas?${params.toString()}`} className="text-xs text-marca underline underline-offset-2">
+                  {documentos.length === 1 ? t('relatorios.verDocumento') : t('cal.verDocumentoN', { n: i + 1 })}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </>
   )
 }

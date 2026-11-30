@@ -198,6 +198,7 @@ export function parseNubankFatura(lines: Line[]): ParseResult {
     declaredIncome: null,
     declaredExpense: null,
     period: periodo(lines, vencimento),
+    declaredCoverage: coberturaDeclarada(lines, vencimento),
     account: {
       bank: 'nubank',
       type: 'credit_card',
@@ -208,6 +209,16 @@ export function parseNubankFatura(lines: Line[]): ParseResult {
     },
     forward,
   }
+}
+
+function coberturaDeclarada(lines: Line[], vencimento: Date) {
+  const cabecalho = /^Per[ií]odo vigente:\s*(?:De\s+)?(\d{2})\s+([A-Z]{3})\s+a\s+(\d{2})\s+([A-Z]{3})$/i
+  const partes = lines.find((l) => cabecalho.test(l.text))?.text.match(cabecalho)
+  if (!partes) return null
+  const end = inferYear(Number(partes[3]), parseMesAbreviado(partes[4]), vencimento)
+  const start = inferYear(Number(partes[1]), parseMesAbreviado(partes[2]), end)
+  return start.getDate() === Number(partes[1]) && end.getDate() === Number(partes[3])
+    ? { start, end } : null
 }
 
 function lerValorRotulado(lines: Line[], rotulo: RegExp): number | null {
