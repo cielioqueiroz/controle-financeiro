@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import '@testing-library/jest-dom/vitest'
 import { ListaTodos } from './ListaTodos'
 import type { TransacaoSalva } from '../../persist/puxar'
 
@@ -49,18 +48,30 @@ const lista = [
 ]
 
 describe('ListaTodos', () => {
+  it('pagina a exibição sem limitar totais e busca ao que está visível', async () => {
+    const usuario = userEvent.setup()
+    render(<Lista txs={Array.from({ length: 120 }, (_, i) => tx({ id: String(i), description: `COMPRA ${i}`, amount_cents: 100 }))} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(50)
+    expect(screen.getByText(/^120 lançamentos/)).toHaveTextContent('120,00')
+    await usuario.click(screen.getByRole('button', { name: 'Próxima' }))
+    expect(screen.getByRole('status')).toHaveTextContent('51–100 de 120')
+    await usuario.type(screen.getByRole('searchbox', { name: 'Procurar lançamento' }), 'COMPRA 119')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('Compra 119')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Próxima' })).not.toBeInTheDocument()
+  })
   it('lista tudo por padrão, mais recente primeiro', () => {
     render(<Lista txs={lista} onEditar={() => {}} />)
     expect(screen.getByText(/^3 lançamentos/)).toBeInTheDocument()
     const linhas = screen.getAllByRole('listitem')
-    expect(linhas[0]).toHaveTextContent('UBER TRIP')
+    expect(linhas[0]).toHaveTextContent('Uber Trip')
   })
 
   it('filtra pela busca de texto', async () => {
     render(<Lista txs={lista} onEditar={() => {}} />)
     await userEvent.type(screen.getByLabelText('Procurar lançamento'), 'droga')
     expect(screen.getByText(/^2 lançamentos/)).toBeInTheDocument()
-    expect(screen.queryByText('UBER TRIP')).not.toBeInTheDocument()
+    expect(screen.queryByText('Uber Trip')).not.toBeInTheDocument()
   })
 
   it('busca ignora acento e caixa', async () => {
@@ -74,7 +85,7 @@ describe('ListaTodos', () => {
     render(<Lista txs={lista} onEditar={() => {}} />)
     await userEvent.selectOptions(screen.getByLabelText('Filtrar por categoria'), 'transporte')
     expect(screen.getByText(/^1 lançamento/)).toBeInTheDocument()
-    expect(screen.getByText('UBER TRIP')).toBeInTheDocument()
+    expect(screen.getByText('Uber Trip')).toBeInTheDocument()
   })
 
   it('só oferece as categorias presentes nas transações', () => {
@@ -111,7 +122,7 @@ describe('ListaTodos', () => {
     rerender(<Lista txs={outroMes} onEditar={() => {}} />)
 
     expect(screen.getByText(/^1 lançamento/)).toBeInTheDocument()
-    expect(screen.getByText('DROGASIL')).toBeInTheDocument()
+    expect(screen.getByText('Drogasil')).toBeInTheDocument()
     expect(screen.getByLabelText('Filtrar por categoria')).toHaveValue('')
   })
 

@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { useT } from '../i18n/IdiomaProvider'
 import type { Recorrencia, Alerta } from '../domain/recorrencias'
 import { useDinheiro } from '../dados/DiscretoProvider'
+import { mesAbrev } from '../domain/normalize/data'
 
 type Props = {
   recorrencias: Recorrencia[]
@@ -30,9 +31,9 @@ export function Recorrencias({ recorrencias, alertas }: Props) {
   const sobram = recorrencias.length - VISIVEIS
 
   return (
-    <div className="screen-only overflow-hidden rounded-sm border border-carvao-700 bg-carvao-900">
+    <div className="screen-only cartao">
       <div className="border-b border-carvao-800 px-5 py-4">
-        <p className="tabular text-[10px] uppercase tracking-widest text-tinta-tenue">
+        <p className="tabular text-xs uppercase tracking-widest text-tinta-tenue">
           {t('rec.titulo')}
         </p>
         <p className="text-xs text-tinta-fraca">
@@ -81,8 +82,13 @@ export function Recorrencias({ recorrencias, alertas }: Props) {
               animate={{ opacity: 1 }}
               className="flex items-center gap-3 px-5 py-2.5"
             >
-              <span className="tabular w-11 shrink-0 text-[10px] uppercase tracking-wide text-tinta-tenue">
-                {t('rec.dia', { d: r.diaTipico })}
+              <span className={`${r.cadencia === 'anual' ? 'w-28' : 'w-14'} tabular shrink-0 text-xs uppercase tracking-wide text-tinta-tenue`}>
+                {r.cadencia === 'anual'
+                  ? t('rec.anual', {
+                      mes: mesAbrev(new Date(2026, (r.mesTipico ?? 1) - 1, 1)),
+                      d: r.diaTipico,
+                    })
+                  : t('rec.dia', { d: r.diaTipico })}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-tinta">{r.descricao}</span>

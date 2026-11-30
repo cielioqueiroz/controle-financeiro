@@ -16,6 +16,7 @@ um deploy exige *Instant Rollback* no painel.
 |---|---|
 | [`CONTEXT.md`](./CONTEXT.md) | Glossário do domínio. **Leia antes de nomear qualquer coisa.** |
 | [`docs/adr/`](./docs/adr/) | As decisões que um leitor acharia erradas sem contexto. |
+| [`docs/RETOMADA.md`](./docs/RETOMADA.md) | **Comece por aqui ao retomar:** regras do dono, estado, fila de trabalho e rotina. Versionado, para qualquer agente ler. |
 | [`docs/ESTADO-ATUAL.md`](./docs/ESTADO-ATUAL.md) | Diário de rodadas: o que foi feito, quando e por quê. |
 | [`docs/VALIDACAO-MANUAL.md`](./docs/VALIDACAO-MANUAL.md) | O que só o usuário, com conta real, consegue conferir. |
 | [`docs/SETUP-NEON.md`](./docs/SETUP-NEON.md) | Como o banco e o Auth foram configurados. |
@@ -31,11 +32,15 @@ um deploy exige *Instant Rollback* no painel.
 │   ├── index.html     ponto de entrada do Vite (NÃO fica na raiz)
 │   ├── demo.html      segunda entrada, só para gerar os prints do README
 │   ├── src/           fonte e teste lado a lado (~135 + ~90 arquivos)
-│   └── tests/fixtures/  um JSON por documento de referência — hoje 9,
-│                        dois por banco de cartão e um por banco de conta
+│   └── tests/fixtures/  um JSON por documento de referência — hoje 12,
+│                        incluindo duas amostras Caixa GovConta e uma BB layout A
 ├── backend/db/migrations/   0001 schema · 0002 saldo e bancos ·
 │                            0003 integridade · 0004 Mercado Pago · 0005 dedupe ·
-│                            0006 privilégios · 0007 falhas · 0008 importação atômica
+│                            0006 privilégios · 0007 falhas · 0008 importação atômica ·
+│                            0009 vínculos históricos · 0010 regras com consulta · 0011 Caixa ·
+│                            0012 estorno de fatura (dados) · 0013 preferências ·
+│                            0014 quitação por PIX ao emissor ·
+│                            0015 documentos e transações compartilhadas
 ├── scripts/           medidores em Python + ferramentas em tsx
 ├── docs/              ADRs, estado atual, imagens
 ├── vercel.json        headers, CSP e rewrites — só valem EM PRODUÇÃO
@@ -53,7 +58,7 @@ um deploy exige *Instant Rollback* no painel.
 | `paginas/` | As oito telas **roteadas e autenticadas**. |
 | `ui/acesso/` | As telas de **anônimo** (entrar, criar conta, recuperar, confirmar) e o que só elas usam — inclusive o `FundoAcesso`, a atmosfera em camada `fixed`. |
 | `ui/graficos/` | Os quatro gráficos e a escala robusta de barras. |
-| `ui/listas/` | Quem desenha linhas sobre transações: os dois rankings e as três listas. |
+| `ui/listas/` | Quem desenha linhas sobre transações: o ranking único (`RankingGastos`, com as duas visões) e as três listas. |
 | `ui/` (raiz) | O que não pertence a um grupo só — primitivos (`Portal`, `ValorAnimado`), marca (`Marca`, `MoedaLogo`), casco (`Cabecalho`, `Rodape`) e peças usadas por mais de um grupo (`MarcaCategoria`, `CarimboConferencia`). |
 | `lib/` | Cliente do Neon, perfil, erros, PDF de relatório e utilidades de plataforma. |
 | `i18n/`, `navegacao/` | Dicionários (pt, en, es) e rotas. `navegacao/` tem **duas** navegações sobre a mesma `ROTAS`: `NavLateral` (a calha, `lg`+) e `NavPrincipal` (a barra horizontal, abaixo de `lg`). |
@@ -124,13 +129,21 @@ persist/puxar.ts + documentos.ts + categoriasUsuario.ts
 
 ## 1.4 Modelo de dados (Neon Postgres)
 
-Seis tabelas, **todas com RLS por `user_id`**: `accounts`, `documents`,
-`categories`, `merchant_rules`, `transactions`, `client_errors`. As políticas comparam
+Oito tabelas, **todas com RLS por `user_id`**: `accounts`, `documents`,
+`document_transactions`, `categories`, `merchant_rules`, `transactions`, `client_errors` e
+`preferencias` (0013, uma linha por pessoa — ver
+[ADR-0023](./docs/adr/0023-preferencias-em-tabela-propria.md)). As políticas comparam
 `(select auth.user_id())::uuid = user_id`; `categories` é a exceção, porque lê
 também as globais (`user_id is null`).
 
 Três índices em `transactions`: `(user_id, date)`, `(document_id)` e
 `(user_id, category_slug)`.
+
+⚠️ **Uma transação pode ter mais de um documento como prova.**
+`transactions.document_id` é a procedência primária; a relação completa fica
+em `document_transactions` (0015). Cálculos percorrem `transactions` uma vez;
+contagens por documento usam a relação N:N. Apagar uma prova transfere a
+procedência primária quando outra existe. Ver ADR-0026.
 
 **RLS não é a única defesa.** A migração `0003` acrescentou uma função e dois
 gatilhos que recusam relação apontando para linha de OUTRO usuário — chave
@@ -138,7 +151,7 @@ estrangeira sozinha não garante isso. Ver
 [ADR-0010](./docs/adr/0010-cqrs-e-integridade-de-dados.md).
 
 ⚠️ **`accounts.bank` tem CHECK**, e ele é a razão de banco novo exigir migração
-(ver §2.3). Hoje aceita os seis do catálogo mais `desconhecido`.
+(ver §2.3). Hoje aceita os sete do catálogo mais `desconhecido`.
 
 O que protege o dado é **login + RLS + JWT**, não obscuridade: as `VITE_*` são
 URLs públicas por design.
@@ -155,9 +168,10 @@ URL desconhecida redireciona ao Painel.
 
 ## 1.6 Cobertura de bancos
 
-**Seis** bancos no catálogo (`nubank`, `bradesco`, `bb`, `sicredi`, `sicoob`,
-`mercadopago`) e **nove parsers**: fatura e extrato do Nubank, do Bradesco e do
-Mercado Pago, mais o extrato do BB, do Sicredi e do Sicoob. Ver
+**Sete** bancos no catálogo (`nubank`, `bradesco`, `bb`, `sicredi`, `sicoob`,
+`mercadopago`, `caixa`) e **dez parsers**: fatura e extrato do Nubank, do
+Bradesco e do Mercado Pago, mais extratos do BB (layouts 2023 e A), do Sicredi,
+do Sicoob e GovConta Caixa. Há 12 fixtures anonimizados. Ver
 [ADR-0006](./docs/adr/0006-detector-de-layout-e-um-parser-por-banco.md).
 
 ⚠️ **A migração `0004` precisa estar aplicada no Neon** antes do primeiro
@@ -165,7 +179,34 @@ documento do Mercado Pago — sem ela o insert bate no `accounts_bank_check` e a
 importação falha inteira, com uma mensagem de Postgres que não diz ao usuário o
 que aconteceu.
 
-**Duas coisas que só o Mercado Pago faz**, e que qualquer mexida nesses parsers
+⚠️ **A migração `0011` precisa estar aplicada antes do primeiro GovConta Caixa.**
+Ela amplia o CHECK de `accounts.bank`; escrever a migração no repositório não a
+aplica no Neon.
+
+⚠️ **A migração `0012` corrige dados, não esquema.** Converte em `expense` os
+estornos de fatura que o Bradesco e o Mercado Pago gravaram como `income`. O
+frontend novo já grava certo; sem ela, o histórico anterior segue inflando
+gasto real e entradas. Aplicar como proprietário das tabelas, como a `0009`.
+
+⚠️ **A migração `0013` cria a tabela `preferencias`, e o app NÃO depende
+dela.** Sem ela, o perfil grava no aparelho e diz "salvo só neste aparelho";
+com ela, apelido, cor, idioma, tema, discreto e período valem em todo
+aparelho. Aplicada na produção em 2026-11-02, depois do merge do #57.
+
+⚠️ **A migração `0014` muda a REGRA de quitação de fatura e recalcula o
+histórico de todo usuário.** O PIX ou boleto que cita o emissor do cartão
+(Mercado Pago, Nubank) também quita — antes só valia a palavra "fatura" na
+descrição. Aplicada na produção em 2026-11-03, em transação única, depois de
+ensaio em branch descartável do Neon (ADR-0021, emenda). Qualquer mudança
+nessa função passa pelo mesmo caminho: `create or replace` com o corpo
+inteiro da versão anterior, ensaio em branch, e o laço de recálculo no fim.
+
+⚠️ **Caixa aqui significa apenas GovConta comprovado.** Os fixtures cobrem duas
+numerações de conta e a continuação de período/layout testada; isso não autoriza
+outros extratos ou investimentos da Caixa. O BB antigo é o layout A; o parser
+identifica o cabeçalho e mantém também o layout 2023.
+
+**Três coisas que só o Mercado Pago faz**, e que qualquer mexida nesses parsers
 precisa preservar:
 
 - **No extrato, a descrição pode ficar ACIMA e ABAIXO da linha do valor ao
@@ -176,6 +217,11 @@ precisa preservar:
   com sentidos diferentes — o total da fatura (p. 1 e 2) e o dos lançamentos
   futuros (p. 4). Cada leitura é ancorada num título; confundi-las faria o
   gabarito conferir contra o número errado, que é pior que não conferir.
+- ⚠️ **Na fatura, o pagamento da fatura anterior vem POSITIVO**, num bloco
+  "Movimentações na fatura" acima do bloco do cartão. O sinal vem do BLOCO,
+  não do texto. O fixture é a primeira fatura, sem pagamento anterior, e por
+  isso o parser contou o pagamento como compra em setembro e outubro de 2026
+  — a fatura divergia exatamente pelo valor pago.
 
 ---
 
@@ -341,7 +387,8 @@ espalhado por cinquenta arquivos de componente deixa de ser reversível e vira
 reescrita.
 
 **Cor é medida, não opinada.** `python scripts/medir-contraste.py` depois de
-mexer em qualquer cor. Texto sobre GRADIENTE passa nas duas pontas, não na
+mexer em qualquer cor — inclusive banco novo em `domain/banks.ts`: o script
+mede a `tinta` sobre o `accent` de cada um (selo e botão de salvar da prévia). Texto sobre GRADIENTE passa nas duas pontas, não na
 média — o ciano da referência dava 3.94:1 no tema claro e foi recusado por isso.
 
 ---
@@ -389,6 +436,15 @@ de uma vez e as listas não têm como divergir. Reprova só `critical` e `seriou
 `moderate`/`minor` são impressos e não derrubam (axe classifica como `moderate`
 coisas que dependem de intenção de design, e transformá-las em erro treinaria
 qualquer um a ignorar a saída).
+
+⚠️ **Botão com texto visível não ganha `aria-label`.** Desde o axe-core 4.14
+o medidor cobra o WCAG 2.5.3 (`label-content-name-mismatch`): o nome tem de
+conter o que está escrito, porque quem aciona por voz fala o que vê. O que só
+o leitor de tela precisa ouvir ("do total. Ver lançamentos.") vai num
+`sr-only` DEPOIS do texto. Ponha `{' '}` entre as partes do botão e **fora**
+do `sr-only` — dentro dele o espaço some do nome, e sem ele o jsdom (que não
+tem CSS) cola tudo em "SupermercadoR$ 600,00". Em grid e flex esse espaço
+não aparece na tela.
 
 ⚠️ **O contexto roda com `reduced_motion='reduce'` e as animações são
 finalizadas antes da medição.** Sem isso a legenda do donut entra em cascata
@@ -592,6 +648,10 @@ o que vale é a diferença entre dois builds medidos na mesma.
 - **Editar arquivo versionado com `io.open(..., 'w')` no Python, no Windows,
   converte todo `\n` em `\r\n` em silêncio.** O README inteiro já virou CRLF assim,
   e o validador passou a achar zero blocos mermaid. Use `newline=''`.
+- **O `sed -i` do Git Bash faz o contrário: grava o arquivo inteiro em LF.**
+  Em 02/11 uma renomeação com `sed -i` virou sete arquivos de CRLF para LF
+  sem aviso. Confira com `git ls-files --eol -m` depois de qualquer edição
+  em lote, ou faça a troca em Python com `newline=''`.
 - **Nunca commitar PDF real** (`*.pdf` no `.gitignore`): contém CPF, conta e nomes
   de terceiros. `scripts/diagnostico.ts` também é local e git-ignored.
 
@@ -638,6 +698,16 @@ o que vale é a diferença entre dois builds medidos na mesma.
   tira** o que veio de graça — em tabela nova, `revoke` explicitamente o que
   não deve existir, e confira com
   `select privilege_type from information_schema.role_table_grants where table_name='…' and grantee='authenticated'`.
+- ⚠️ **Tabela nova é INVISÍVEL para a Data API até recarregar o cache.** A
+  Data API guarda o schema em cache, e criar tabela (ou mudar coluna) pelo
+  SQL não o invalida: a tabela existe no Postgres e a API responde como se
+  não existisse. Depois de aplicar migração que mexe em estrutura: *Console →
+  Postgres database → Data API → Refresh schema cache* (ou `neon data-api
+  refresh-schema --database neondb`). Pela API do Neon, o `PATCH` também
+  recarrega, mas um corpo com `settings` SUBSTITUI as configurações inteiras —
+  o que faltar volta ao padrão. Sem token, a Data API recusa antes de olhar a
+  tabela (400 "missing authentication credentials"), então uma sonda anônima
+  não diz se o cache já a enxerga. Apareceu com a `0013`, em 2026-11-02.
 - ⚠️ **O servidor do Neon Auth reflete QUALQUER `Origin` com
   `Access-Control-Allow-Credentials: true`.** Medido em 2026-09-06: um `Origin`
   inventado volta em `Access-Control-Allow-Origin`, na resposta real e no

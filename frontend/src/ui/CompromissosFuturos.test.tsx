@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import '@testing-library/jest-dom/vitest'
 import { CompromissosFuturos } from './CompromissosFuturos'
 import type { ItemFuturo, MesFuturo } from '../domain/agrupar'
 
@@ -77,7 +76,9 @@ describe('CompromissosFuturos', () => {
 
     expect(screen.queryByText('GELADEIRA BRASTEMP')).not.toBeInTheDocument()
 
-    await usuario.click(screen.getByRole('button', { name: /jul/i }))
+    const julho = screen.getByRole('button', { name: /jul/i, expanded: false })
+    await usuario.click(julho)
+    expect(julho).toHaveAttribute('aria-expanded', 'true')
 
     expect(await screen.findByText('GELADEIRA BRASTEMP')).toBeInTheDocument()
     expect(screen.getByText('3/10')).toBeInTheDocument()
@@ -110,6 +111,37 @@ describe('CompromissosFuturos', () => {
 
     expect(await screen.findByText('SOFÁ')).toBeInTheDocument()
     expect(screen.queryByText('GELADEIRA')).not.toBeInTheDocument()
+  })
+
+  // U5 da auditoria de 30/10: seis linhas "1× R$ 450,00" dizem a mesma coisa
+  // seis vezes. Meses seguidos com as mesmas parcelas viram uma linha só.
+  describe('meses iguais', () => {
+    const iguais = ['2026-11', '2026-12', '2027-01'].map((competencia, k) =>
+      mes({ competencia, totalCents: 45000, itens: [item({ parcela: 4 + k, amountCents: 45000 })] }))
+
+    it('recolhe numa linha com a faixa de meses e o valor por mês', () => {
+      render(<Card meses={iguais} />)
+      // `\s`: o Intl separa "R$" do valor com espaço não separável.
+      // O nome é o texto visível (WCAG 2.5.3): sem `aria-label` que diga outra coisa.
+      const linha = screen.getByRole('button', { name: /^nov 2026 – jan 2027 3 meses R\$\s450,00\/mês$/ })
+      expect(linha).not.toHaveAttribute('aria-label')
+      expect(linha).toHaveTextContent('3 meses')
+      expect(linha).toHaveTextContent('/mês')
+      // O total do cartão continua sendo a soma de todos os meses.
+      expect(screen.getByText('R$ 1.350,00')).toBeInTheDocument()
+    })
+
+    it('aberto, mostra a faixa de parcelas da série', async () => {
+      const usuario = userEvent.setup()
+      render(<Card meses={iguais} />)
+      await usuario.click(screen.getByRole('button', { name: /3 meses/ }))
+      expect(await screen.findByText('4–6/10')).toBeInTheDocument()
+    })
+
+    it('abre quando o gráfico ao lado escolhe um mês do meio do grupo', () => {
+      render(<CompromissosFuturos meses={iguais} aberto="2026-12" onAlternar={() => {}} />)
+      expect(screen.getByText('GELADEIRA BRASTEMP')).toBeInTheDocument()
+    })
   })
 
   it('conta quantas parcelas caem em cada mês', () => {

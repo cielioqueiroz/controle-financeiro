@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest'
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Procedencia } from './Procedencia'
@@ -56,6 +55,16 @@ describe('Procedencia', () => {
     expect(screen.getByText(/1 extrato/)).toBeInTheDocument()
   })
 
+  it('conta todos os documentos que comprovam uma transação sobreposta', () => {
+    render(
+      <Procedencia
+        txs={[tx({ document_id: 'f1', document_ids: ['f1', 'f2'] })]}
+        periodo="junho de 2026"
+      />,
+    )
+    expect(screen.getByText(/2 faturas/)).toBeInTheDocument()
+  })
+
   // "4 documentos" não diz se a fatura do mês entrou — e é a fatura que traz
   // o detalhe das compras. Por isso a contagem é por tipo, não um total só.
   it('some com o tipo que não aparece, em vez de escrever zero', () => {
@@ -98,6 +107,39 @@ describe('Procedencia', () => {
   it('mostra o período do recorte', () => {
     render(<Procedencia txs={[tx()]} periodo="junho de 2026" />)
     expect(screen.getByText('junho de 2026')).toBeInTheDocument()
+  })
+
+  // Auditoria de 30/10, item 1.5: a quitação sai do gasto real para não
+  // contar duas vezes, e sem a fatura as compras dela também não estão lá.
+  it('avisa a quitação de fatura sem a fatura correspondente', () => {
+    render(
+      <Procedencia
+        txs={[
+          tx({ doc_type: 'extrato', bank: 'bradesco', document_id: 'e1' }),
+          tx({
+            doc_type: 'extrato', bank: 'bradesco', document_id: 'e1',
+            kind: 'card_payment', amount_cents: 150000, description: 'PAGTO FATURA',
+          }),
+        ]}
+        periodo="junho de 2026"
+      />,
+    )
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'R$ 1.500,00 em pagamentos sem vínculo confirmado com uma fatura',
+    )
+  })
+
+  it('cala quando a quitação achou a fatura', () => {
+    render(
+      <Procedencia
+        txs={[tx({
+          doc_type: 'extrato', document_id: 'e1', kind: 'card_payment',
+          vinculo_document_id: 'f1',
+        })]}
+        periodo="junho de 2026"
+      />,
+    )
+    expect(screen.queryByRole('note')).toBeNull()
   })
 
   // Recorte vazio já tem tela própria no Painel; uma linha de procedência

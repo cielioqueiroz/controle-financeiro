@@ -33,6 +33,7 @@ function linha(over: Record<string, unknown> = {}): Record<string, unknown> {
     category_slug: 'padaria',
     installment: null,
     document_id: 'doc-1',
+    account_id: 'conta-1',
     accounts: { bank: 'nubank' },
     documents: { doc_type: 'fatura', period_end: '2026-06-30' },
     ...over,
@@ -52,6 +53,13 @@ beforeEach(() => {
 })
 
 describe('puxarTudo — leitura do histórico', () => {
+  it('lê a evidência salva e desambigua a relação com o documento de origem', async () => {
+    montar({ transacoes: [linha({ vinculo_document_id: 'fatura-1', vinculo_criterio: 'quitacao-fatura' })] })
+    const [tx] = await puxarTudo()
+    expect(tx.vinculo_document_id).toBe('fatura-1')
+    expect(tx.vinculo_criterio).toBe('quitacao-fatura')
+    expect(falso.chamadas[0].colunas).toContain('documents!transactions_document_id_fkey(')
+  })
   it('sem cliente Neon devolve lista vazia', async () => {
     dublê.cliente = null
     expect(await puxarTudo()).toEqual([])
@@ -73,8 +81,24 @@ describe('puxarTudo — leitura do histórico', () => {
       bank: 'nubank',
       doc_type: 'fatura',
       document_id: 'doc-1',
+      document_ids: ['doc-1'],
+      account_id: 'conta-1',
       installment: null,
     })
+  })
+
+  it('preserva todos os documentos que comprovam uma transação sobreposta', async () => {
+    montar({
+      transacoes: [linha()],
+      linhas: {
+        document_transactions: [
+          { transaction_id: 'tx-1', document_id: 'doc-1' },
+          { transaction_id: 'tx-1', document_id: 'doc-2' },
+        ],
+      },
+    })
+
+    expect((await puxarTudo())[0].document_ids).toEqual(['doc-1', 'doc-2'])
   })
 
   it('aceita relação ausente sem quebrar, caindo em "desconhecido"', async () => {
@@ -98,6 +122,13 @@ describe('integridade do recorte', () => {
 
     const consulta = falso.chamadas.find((c) => c.tabela === 'transactions' && c.op === 'select')
     expect(consulta?.contagem).toBe('exact')
+    const relacoes = falso.chamadas.find((c) => c.tabela === 'document_transactions')
+    expect(relacoes?.contagem).toBe('exact')
+  })
+
+  it('recusa transação sem a relação com sua procedência primária', async () => {
+    montar({ transacoes: [linha()], linhas: { document_transactions: [] } })
+    await expect(puxarTudo()).rejects.toThrow(/procedência primária/i)
   })
 
   /** O modo de falha que este guarda existe para pegar: o servidor diz que

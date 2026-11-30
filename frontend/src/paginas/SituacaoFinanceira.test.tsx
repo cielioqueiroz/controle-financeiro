@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -81,12 +80,54 @@ describe('Minha situação financeira — histórico por competência', () => {
     expect(screen.getByText('out 2025 — dez 2025')).toBeVisible()
     expect(screen.getAllByText('jan 2026 — mar 2026').length).toBeGreaterThan(0)
     expect(screen.getByText('Comparação disponível')).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: /Selecionar fev 2026/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^fev 2026/ }))
     expect(screen.getByLabelText('Endereço')).toHaveTextContent('mes=2026-02')
     expect(screen.getByLabelText('Endereço')).toHaveTextContent('comparar=1')
     await userEvent.click(screen.getByRole('button', { name: '6 meses' }))
     expect(screen.getByLabelText('Endereço')).toHaveTextContent('janela=6')
     expect(screen.getByLabelText('Endereço')).not.toHaveTextContent('mes=')
+  })
+
+  it('mostra o caixa de contas correntes no mês escolhido e sinaliza semanas sem cobertura', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      tx('2026-07', 'cartao'),
+      { ...tx('2026-07', 'outro-extrato'), account_id: 'cc', doc_type: 'extrato' },
+      { ...tx('2026-06', 'entrada'), date: '2026-06-02', account_id: 'cc', doc_type: 'extrato',
+        document_id: 'extrato', kind: 'income', amount_cents: -5000 },
+      { ...tx('2026-06', 'pagamento'), date: '2026-06-03', account_id: 'cc', doc_type: 'extrato',
+        document_id: 'extrato', kind: 'card_payment', amount_cents: 2000 },
+    ])
+    vi.mocked(puxarSaldos).mockResolvedValueOnce([{
+      id: 'extrato', bank: 'nubank', account_id: 'cc', doc_type: 'extrato',
+      period_start: '2026-06-01', period_end: '2026-06-07',
+      coverage_start: '2026-06-01', coverage_end: '2026-06-07',
+      start_balance_cents: 10000, end_balance_cents: 13000,
+      declared_total: null, total_open_balance: null, next_invoice_balance: null,
+      next_close_date: null, future_installments_total: null,
+    }])
+    abrir('?janela=3')
+
+    const caixa = await screen.findByRole('region', { name: 'Caixa semanal observado' })
+    expect(within(caixa).queryByText('Abertura')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^jun 2026/ }))
+
+    const semana = within(caixa).getAllByText('Abertura')[0].closest('li')!
+    expect(within(semana).getByText('Abertura').nextElementSibling).toHaveTextContent('R$ 100,00')
+    expect(within(semana).getByText('Entradas').nextElementSibling).toHaveTextContent('R$ 50,00')
+    expect(within(semana).getByText('Saídas').nextElementSibling).toHaveTextContent('R$ 20,00')
+    expect(within(semana).getByText('Fechamento').nextElementSibling).toHaveTextContent('R$ 130,00')
+    expect(within(caixa).getAllByText('Sem cobertura para a semana')).toHaveLength(4)
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('mes=2026-06')
+  })
+
+  it('compara gastos em reais quando o intervalo anterior teve estorno líquido', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue(
+      ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']
+        .map((mes, i) => ({ ...tx(mes, `variacao-${mes}`), amount_cents: i < 3 ? -10000 : 10000 })),
+    )
+    abrir('?janela=3&comparar=1')
+
+    expect(await screen.findByText(/R\$ 600,00 acima do período anterior/)).toBeVisible()
   })
 
   it('não preenche meses do banco selecionado com transações de outro banco', async () => {
@@ -96,6 +137,7 @@ describe('Minha situação financeira — histórico por competência', () => {
         .map((mes, i) => tx(mes, `bra-${i}`, 'bradesco')),
     ])
     vi.mocked(puxarSaldos).mockResolvedValue(['nubank', 'bradesco'].map((bank, i) => ({
+      id: `doc-${i}`, declared_total: null,
       bank, account_id: `conta-${i}`, doc_type: 'extrato', period_end: '2026-07-31',
       end_balance_cents: i === 0 ? 12300 : 45600, total_open_balance: null,
       next_invoice_balance: null, next_close_date: null, future_installments_total: null,
@@ -105,7 +147,24 @@ describe('Minha situação financeira — histórico por competência', () => {
     expect(screen.getAllByText('mai 2026 — jul 2026').length).toBeGreaterThan(0)
     expect(screen.getByText('Histórico insuficiente')).toBeVisible()
     expect(screen.getAllByText('1 de 3 meses com transações').length).toBeGreaterThan(0)
-    expect(screen.getByText(/123,00/)).toBeVisible()
+    expect(screen.getAllByText(/123,00/)[0]).toBeVisible()
     expect(screen.queryByText(/456,00/)).not.toBeInTheDocument()
+  })
+})
+
+// Auditoria de 30/10, item 1.4: o comparativo de receitas e despesas
+// mostrava só o gasto real total.
+describe('Minha situação financeira — consumo e dívidas', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('abre as despesas do comparativo em consumo e dívidas', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      tx('2026-07', 'jul'),
+      { ...tx('2026-07', 'emp'), description: 'PAGAMENTO EMPRESTIMO', amount_cents: 4165385, category_slug: 'dividas' },
+    ])
+    abrir('?janela=3')
+    const consumo = await screen.findByText('Consumo')
+    expect(consumo.parentElement).toHaveTextContent('R$ 100,00')
+    expect(screen.getByText('Dívidas', { selector: 'dt' }).parentElement).toHaveTextContent('R$ 41.653,85')
   })
 })

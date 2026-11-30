@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import type { PeriodoRelatorio } from '../domain/relatorios'
+import type { ComparacaoRelatorio, CompetenciaForaDaJanela, PeriodoRelatorio } from '../domain/relatorios'
+import { temaDoBanco } from '../domain/banks'
 import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { mesAbrev } from '../domain/normalize/data'
 import { useDinheiro } from '../dados/DiscretoProvider'
@@ -9,7 +10,10 @@ import { Cartao } from './Cartao'
 type Props = {
   atual: PeriodoRelatorio<TransacaoSalva>
   anterior: PeriodoRelatorio<TransacaoSalva>
-  comparavel: boolean
+  comparacao: ComparacaoRelatorio
+  /** Competências do fim do histórico que ficaram fora porque falta nelas um
+   *  documento que o mês anterior tem. */
+  foraDaJanela?: CompetenciaForaDaJanela[]
   titulo?: string
 }
 
@@ -18,17 +22,34 @@ function rotuloMes(competencia: string) {
   return `${mesAbrev(new Date(ano, mes - 1, 1))} ${ano}`
 }
 
-export function MesesRelatorio({ atual, anterior, comparavel, titulo }: Props) {
+const mensagemComparacao = {
+  disponivel: 'relatorios.comparacaoDisponivel',
+  'meses-insuficientes': 'relatorios.comparacaoBloqueada',
+  'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
+} as const
+
+export function MesesRelatorio({ atual, anterior, comparacao, foraDaJanela = [], titulo }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
+  const fonte = ({ bank, docType }: { bank: string; docType: string }) =>
+    t('relatorios.fonteDocumento', {
+      tipo: t(docType === 'fatura' ? 'doc.fatura' : 'doc.extrato'),
+      banco: temaDoBanco(bank).nome,
+    })
   return (
     <Cartao>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl text-tinta">{titulo ?? t('relatorios.mesesTitulo')}</h3>
-          <p className="mt-2 text-sm text-tinta-fraca">{t(comparavel ? 'relatorios.comparacaoDisponivel' : 'relatorios.comparacaoBloqueada')}</p>
+          <p className="mt-2 text-sm text-tinta-fraca">{t(mensagemComparacao[comparacao])}</p>
+          {foraDaJanela.map((mes) => (
+            <p key={mes.competencia} className="mt-2 text-sm text-tinta-fraca">
+              {t('relatorios.foraDaJanela', { mes: rotuloMes(mes.competencia), fontes: mes.faltam.map(fonte).join(', ') })}
+            </p>
+          ))}
         </div>
-        {!comparavel && <Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
+        {(comparacao === 'meses-insuficientes' || comparacao === 'cobertura-incompleta' || foraDaJanela.length > 0) && <Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {([{ titulo: 'relatorios.intervaloAtual', periodo: atual }, { titulo: 'relatorios.intervaloAnterior', periodo: anterior }] as const).map(({ titulo, periodo }) => (
@@ -51,7 +72,9 @@ export function MesesRelatorio({ atual, anterior, comparavel, titulo }: Props) {
                   <div>
                     <span className="text-tinta">{rotuloMes(mes.competencia)}</span>
                     <p className="mt-1 text-xs text-tinta-fraca">{mes.resumo
-                      ? t('relatorios.documentosMes', { n: new Set(mes.transacoes.map((tx) => tx.document_id)).size })
+                      ? t('relatorios.documentosMes', {
+                        n: new Set(mes.transacoes.flatMap((tx) => tx.document_ids ?? [tx.document_id])).size,
+                      })
                       : t('relatorios.mesSemDados')}</p>
                   </div>
                   <span className="tabular text-xs text-tinta">{mes.resumo

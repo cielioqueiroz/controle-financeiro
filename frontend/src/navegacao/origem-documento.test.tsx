@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -7,6 +6,7 @@ import { DadosProvider } from '../dados/DadosProvider'
 import { Relatorios } from '../paginas/Relatorios'
 import { Lancamentos } from '../paginas/Lancamentos'
 import { Faturas } from '../paginas/Faturas'
+import { SituacaoFinanceira } from '../paginas/SituacaoFinanceira'
 
 vi.mock('../aplicacao/consultas/historico', () => ({
   puxarTudo: vi.fn(async () => [{
@@ -35,6 +35,27 @@ function Navegador() {
 }
 
 describe('procedência entre Relatórios e Faturas', () => {
+  it('vai do mês no gráfico às transações, ao documento e volta à seleção original', async () => {
+    const usuario = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/minha-situacao-financeira?janela=6&comparar=1&banco=nubank&ref=2026-07']}>
+      <DadosProvider><Routes>
+        <Route path="/minha-situacao-financeira" element={<SituacaoFinanceira />} />
+        <Route path="/lancamentos" element={<Lancamentos />} />
+        <Route path="/faturas" element={<Faturas />} />
+      </Routes><Navegador /></DadosProvider>
+    </MemoryRouter>)
+    await usuario.click(await screen.findByRole('button', { name: /^jul 2026/ }))
+    await usuario.click(screen.getAllByRole('link', { name: 'Ver lançamentos de jul 2026' })[0])
+    expect(screen.getByLabelText('Local')).toHaveTextContent('banco=nubank')
+    expect(screen.getByLabelText('Local')).toHaveTextContent('ref=2026-07')
+    await usuario.click(await screen.findByRole('button', { name: 'Ver documento importado' }))
+    expect(await screen.findByText('fatura-origem.pdf')).toBeVisible()
+    await usuario.click(screen.getByRole('button', { name: 'Voltar no navegador' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Voltar no navegador' }))
+    expect(await screen.findByRole('button', { name: /^jul 2026/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Local')).toHaveTextContent('janela=6')
+    expect(screen.getByLabelText('Local')).toHaveTextContent('comparar=1')
+  })
   it('abre o documento e volta ao mesmo detalhe com período, banco e janela', async () => {
     const usuario = userEvent.setup()
     render(<MemoryRouter initialEntries={['/relatorios?janela=3&banco=nubank&ref=2026-07']}>
@@ -43,9 +64,9 @@ describe('procedência entre Relatórios e Faturas', () => {
         <Route path="/faturas" element={<Faturas />} />
       </Routes><Navegador /></DadosProvider>
     </MemoryRouter>)
-    await usuario.click(await screen.findByRole('button', { name: /Supermercado.*100,00.*Ver lançamentos/ }))
+    await usuario.click(await screen.findByRole('button', { name: /Supermercado.*100,00.*do total\. Ver lançamentos/ }))
     const detalhe = screen.getByRole('region', { name: 'Supermercado' })
-    await usuario.click(within(detalhe).getByText(/Nubank.*2026-07/))
+    await usuario.click(within(detalhe).getByText((_, el) => el?.tagName === 'SUMMARY' && /Nubank.*2026-07/.test(el.textContent ?? '')))
     await usuario.click(within(detalhe).getByRole('button', { name: 'Ver documento importado' }))
     expect(await screen.findByText('fatura-origem.pdf')).toBeVisible()
     expect(screen.getByText('Conferência original')).toBeVisible()

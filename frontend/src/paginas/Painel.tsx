@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { toast } from 'sonner'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   maioresSaidas,
   porEstabelecimento,
@@ -10,11 +10,22 @@ import {
   porDia,
   doMesCalendario,
   isoLocal,
+  composicaoDoNumero,
+  agregar,
+  type NumeroDoResumo,
+  type VariacaoDoPeriodo,
 } from '../domain/agrupar'
+import { gastosAtipicos } from '../domain/atipicos'
+import { taxasFinanceiras } from '../domain/trajetoria'
+import { TransacoesDoMes } from '../ui/TransacoesDoMes'
 import { saldosPorConta } from '../domain/saldos'
 import { faturasAbertas } from '../domain/aberto'
-import { nomeCategoria } from '../domain/categorize/categorias'
-import { dataLongaDe } from '../domain/normalize/data'
+import { ehDivida, nomeCategoria } from '../domain/categorize/categorias'
+import { comprometimentoDeRenda } from '../domain/comprometimento'
+import { faturasPagasAMenor } from '../domain/link/quitacao-parcial'
+import { temaDoBanco } from '../domain/banks'
+import { dataLongaDe, mesAbrev } from '../domain/normalize/data'
+import { formatarDecimal } from '../domain/normalize/percentual'
 import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { useDados } from '../dados/DadosProvider'
 import { useRecorte } from '../dados/useRecorte'
@@ -28,17 +39,20 @@ import { ComparativoFinanceiro } from '../ui/graficos/ComparativoFinanceiro'
 import { LeiturasFinanceiras, type LeituraFinanceira } from '../ui/LeiturasFinanceiras'
 import { ProximosCompromissos } from '../ui/ProximosCompromissos'
 import { GraficoDiario } from '../ui/graficos/GraficoDiario'
-import { MaioresSaidas } from '../ui/listas/MaioresSaidas'
-import { TopEstabelecimentos } from '../ui/listas/TopEstabelecimentos'
+import { RankingGastos } from '../ui/listas/RankingGastos'
 import { Diagnosticos } from '../ui/Diagnosticos'
 import { diagnosticar } from '../domain/diagnosticos'
 import { SaldoConta } from '../ui/SaldoConta'
 import { SaldoAberto } from '../ui/SaldoAberto'
+import { Folego } from '../ui/Folego'
 import { ErroCarregar } from '../ui/ErroCarregar'
 import { Cartao } from '../ui/Cartao'
 import { CarregandoPainel } from '../ui/CarregandoPainel'
 import { EstadoVazio } from '../ui/EstadoVazio'
 import { ValorAnimado } from '../ui/ValorAnimado'
+import { VariacaoEmReais } from '../ui/VariacaoEmReais'
+import { DetalheGasto } from '../ui/DetalheGasto'
+import { DetalheRelatorio } from '../ui/DetalheRelatorio'
 import { EditarCompra } from '../ui/EditarCompra'
 // Estático, e os três juntos. Havia `await import('../lib/compartilhar')`
 // dentro das funções, mas `podeCompartilharArquivo` já era importado aqui de
@@ -75,7 +89,7 @@ export function Painel({ onAprendeu }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const navigate = useNavigate()
-  const { docsSaldo, recarregar, aplicarEdicao } = useDados()
+  const { todas, docsSaldo, recarregar, aplicarEdicao } = useDados()
   const { txs, resumo, variacao, visiveis, filtros, setFiltros, compAtiva, carregando, erro, vazio } =
     useRecorte()
   const [editando, setEditando] = useState<TransacaoSalva | null>(null)
@@ -85,6 +99,23 @@ export function Painel({ onAprendeu }: Props) {
   const [podeCompartilhar] = useState(podeCompartilharArquivo)
   const semMovimento = useReducedMotion()
 
+  /** O número do cabeçalho com a composição aberta mora na URL
+   *  (`composicao`), como o detalhe dos Relatórios: recarregar mantém e
+   *  Voltar desfaz. Trocar o recorte com ela aberta mostra a composição do
+   *  número novo. */
+  const [search, setSearch] = useSearchParams()
+  const parametroComposicao = search.get('composicao')
+  const numeroAberto: NumeroDoResumo | null =
+    parametroComposicao === 'entradas' || parametroComposicao === 'gasto' || parametroComposicao === 'resultado'
+      ? parametroComposicao : null
+  const composicoes = useMemo(() => ({
+    entradas: composicaoDoNumero(txs, 'entradas'),
+    gasto: composicaoDoNumero(txs, 'gasto'),
+    resultado: composicaoDoNumero(txs, 'resultado'),
+  }), [txs])
+  const composicaoAberta = numeroAberto ? composicoes[numeroAberto] : null
+  const gatilhoComposicao = useRef<HTMLElement | null>(null)
+
   const saldos = useMemo(() => saldosPorConta(docsSaldo), [docsSaldo])
   const abertos = useMemo(() => faturasAbertas(docsSaldo), [docsSaldo])
   const maiores = useMemo(() => maioresSaidas(txs, 5), [txs])
@@ -92,6 +123,22 @@ export function Painel({ onAprendeu }: Props) {
   const diagnosticos = useMemo(() => diagnosticar(txs), [txs])
   const serie = useMemo(() => (visiveis ? evolucaoMensal(visiveis) : []), [visiveis])
   const futuros = useMemo(() => (visiveis ? projecaoFutura(visiveis) : []), [visiveis])
+
+  /** Comprometimento e fatura paga a menor são perguntas de mês: numa
+   *  semana, o salário ter caído ou não decide a fração inteira, e a fatura
+   *  vence uma vez por mês. */
+  const porMes = filtros.periodo === 'mes' || filtros.periodo === 'ano'
+  const comprometimento = useMemo(() => (porMes ? comprometimentoDeRenda(txs) : null), [porMes, txs])
+  // O histórico INTEIRO, e não o do banco escolhido: a fatura do Nubank pode
+  // ter sido paga pela conta do Bradesco. O filtro de banco vale para a
+  // fatura acusada, não para o pagamento.
+  const pagasAMenor = useMemo(() => {
+    if (!porMes || !todas) return []
+    const ref = isoLocal(filtros.ref)
+    return faturasPagasAMenor(todas, docsSaldo).filter((f) =>
+      (filtros.banco === 'geral' || f.bank === filtros.banco)
+      && (filtros.periodo === 'mes' ? f.competencia === ref.slice(0, 7) : f.competencia.startsWith(ref.slice(0, 4))))
+  }, [porMes, todas, docsSaldo, filtros.banco, filtros.periodo, filtros.ref])
 
   /** O ritmo diário desenha o MÊS quando o recorte é Dia ou Semana.
    *
@@ -110,7 +157,25 @@ export function Painel({ onAprendeu }: Props) {
     () => porDia(ampliado && visiveis ? doMesCalendario(visiveis, filtros.ref) : txs),
     [ampliado, visiveis, filtros.ref, txs],
   )
-  const temRitmo = dias.some((d) => d.gastoCents > 0)
+  /** Gasto atípico (2.2 da auditoria de 30/10): a régua é o histórico
+   *  inteiro, e a alternância "Sem atípicos" tira as compras atípicas só dos
+   *  dois gráficos do período. O gasto real do topo, os diagnósticos e o pico
+   *  das leituras continuam com elas: atípico é leitura, não exclusão. */
+  const atipicos = useMemo(() => gastosAtipicos(visiveis ?? [], todas ?? []), [visiveis, todas])
+  const idsAtipicos = useMemo(() => new Set(atipicos.map((tx) => tx.id)), [atipicos])
+  const atipicosNoRecorte = useMemo(() => txs.filter((tx) => idsAtipicos.has(tx.id)), [txs, idsAtipicos])
+  const semAtipicos = search.get('atipicos') === 'fora' && atipicosNoRecorte.length > 0
+  const resumoDoGrafico = useMemo(
+    () => (semAtipicos ? agregar(txs.filter((tx) => !idsAtipicos.has(tx.id))) : resumo),
+    [semAtipicos, txs, idsAtipicos, resumo],
+  )
+  const diasDoGrafico = useMemo(
+    () => (semAtipicos
+      ? porDia((ampliado && visiveis ? doMesCalendario(visiveis, filtros.ref) : txs).filter((tx) => !idsAtipicos.has(tx.id)))
+      : dias),
+    [semAtipicos, ampliado, visiveis, filtros.ref, txs, idsAtipicos, dias],
+  )
+
   const pico = useMemo(
     () =>
       dias.reduce<(typeof dias)[number] | null>(
@@ -121,20 +186,62 @@ export function Painel({ onAprendeu }: Props) {
   )
 
   const leituras: LeituraFinanceira[] = (() => {
-    const maiorCategoria = resumo.porCategoria[0]
+    // A maior categoria de CONSUMO: a parcela de um empréstimo ganharia
+    // todo mês e não diria nada sobre onde o dinheiro do dia a dia foi.
+    const maiorCategoria = resumo.porCategoria.find((c) => !ehDivida(c.cat.slug))
     const maiorEstabelecimento = estabelecimentos[0]
     const itens: LeituraFinanceira[] = []
 
-    if (maiorCategoria && resumo.gastoCents > 0) {
+    for (const f of pagasAMenor) {
+      const [ano, mes, dia] = f.vencimento.split('-').map(Number)
+      itens.push({
+        id: `paga-a-menor-${f.faturaId}`,
+        titulo: t('leituras.pagaAMenor'),
+        texto: t('leituras.pagaAMenorTexto', {
+          banco: temaDoBanco(f.bank).nome,
+          vencimento: dataLongaDe(new Date(ano, mes - 1, dia)),
+          total: dinheiro(f.totalCents),
+          pago: dinheiro(f.pagoCents),
+          restante: dinheiro(f.restanteCents),
+        }),
+        tom: 'alerta',
+        rotuloAcao: t('leituras.verFaturas'),
+        onAbrir: () => navigate('/faturas'),
+      })
+    }
+
+    // Só com parcela ou dívida no recorte: "0% comprometido" num mês sem
+    // nenhuma das duas é verdade que não informa nada.
+    if (comprometimento && comprometimento.parcelasCents + comprometimento.dividasCents > 0) {
+      const faixa = {
+        saudavel: t('leituras.faixaSaudavel'),
+        atencao: t('leituras.faixaAtencao'),
+        elevado: t('leituras.faixaElevado'),
+      }[comprometimento.faixa]
+      itens.push({
+        id: 'comprometimento',
+        titulo: t('leituras.comprometimento'),
+        texto: `${t('leituras.comprometimentoTexto', {
+          parcelas: dinheiro(comprometimento.parcelasCents),
+          dividas: dinheiro(comprometimento.dividasCents),
+          pct: Math.round(comprometimento.pct * 100),
+          entradas: dinheiro(comprometimento.entradasCents),
+          faixa,
+        })} ${t('leituras.comprometimentoNota')}`,
+        tom: comprometimento.faixa === 'saudavel' ? 'positivo' : 'alerta',
+      })
+    }
+
+    if (maiorCategoria && resumo.consumoCents > 0) {
       itens.push({
         id: 'maior-categoria',
         titulo: t('leituras.maiorCategoria'),
         texto: t('leituras.maiorCategoriaTexto', {
           categoria: nomeCategoria(maiorCategoria.cat),
           valor: dinheiro(maiorCategoria.totalCents),
-          pct: Math.round((maiorCategoria.totalCents / resumo.gastoCents) * 100),
+          pct: Math.round((maiorCategoria.totalCents / resumo.consumoCents) * 100),
         }),
-        tom: 'alerta',
+        tom: 'neutro',
         rotuloAcao: t('leituras.verLancamentos'),
         onAbrir: () => irParaCategoria(maiorCategoria.cat.slug),
       })
@@ -164,20 +271,22 @@ export function Painel({ onAprendeu }: Props) {
           data: dataLongaDe(new Date(ano, mes - 1, dia)),
           valor: dinheiro(pico.gastoCents),
         }),
-        tom: 'alerta',
+        tom: 'neutro',
         rotuloAcao: t('leituras.verDia'),
         onAbrir: () => irParaDia(pico.dia),
       })
     }
 
     if (resumo.entradasCents > 0) {
-      const pct = (resumo.saldoCents / resumo.entradasCents) * 100
+      const pct = taxasFinanceiras(resumo.entradasCents, resumo.gastoCents).economiaPct!
       itens.push({
         id: 'taxa-economia',
         titulo: t('leituras.economia'),
-        texto: t('leituras.economiaTexto', {
-          pct: pct.toFixed(1).replace('.', ','),
-          valor: dinheiro(resumo.saldoCents),
+        // "Sobrou -R$ 500,00" é contradição: no vermelho, a frase diz o que
+        // faltou, com os dois números positivos.
+        texto: t(pct >= 0 ? 'leituras.economiaTexto' : 'leituras.faltouTexto', {
+          pct: formatarDecimal(Math.abs(pct)),
+          valor: dinheiro(Math.abs(resumo.saldoCents)),
         }),
         tom: pct >= 0 ? 'positivo' : 'alerta',
       })
@@ -200,6 +309,40 @@ export function Painel({ onAprendeu }: Props) {
           animate: { opacity: 1, y: 0 },
           transition: { duration: 0.45, delay, ease: suave },
         }
+
+  function semComposicao() {
+    const proxima = new URLSearchParams(search)
+    proxima.delete('composicao')
+    return proxima
+  }
+
+  /** O mesmo botão abre e fecha. Ao fechar pelo botão, o foco já está nele. */
+  function alternarComposicao(numero: NumeroDoResumo) {
+    const proxima = semComposicao()
+    if (numeroAberto !== numero) {
+      gatilhoComposicao.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      proxima.set('composicao', numero)
+    }
+    setSearch(proxima, { replace: true })
+  }
+
+  function fecharComposicao() {
+    setSearch(semComposicao(), { replace: true })
+    if (gatilhoComposicao.current?.isConnected) gatilhoComposicao.current.focus()
+  }
+
+  function alternarAtipicos() {
+    const proxima = new URLSearchParams(search)
+    if (semAtipicos) proxima.delete('atipicos')
+    else proxima.set('atipicos', 'fora')
+    setSearch(proxima, { replace: true })
+  }
+
+  function abrirDocumento(id: string) {
+    const proxima = semComposicao()
+    proxima.set('documento', id)
+    navigate(`/faturas?${proxima.toString()}`)
+  }
 
   function irParaMes(competencia: string) {
     const [y, m] = competencia.split('-').map(Number)
@@ -257,6 +400,7 @@ export function Painel({ onAprendeu }: Props) {
       agrupamento: t(agrupamentoDe(filtros.periodo)),
       resumo: {
         gastoCents: resumo.gastoCents,
+        dividasCents: resumo.dividasCents,
         entradasCents: resumo.entradasCents,
         porCategoria: resumo.porCategoria.map((c) => ({
           cat: { nome: nomeCategoria(c.cat) },
@@ -319,7 +463,7 @@ export function Painel({ onAprendeu }: Props) {
 
       {/* Cabeçalho que só aparece no PDF impresso */}
       <div className="somente-impressao mb-6">
-        <p className="tabular text-[11px] uppercase tracking-[0.3em] text-tinta-tenue">
+        <p className="tabular text-xs uppercase tracking-[0.3em] text-tinta-tenue">
           Capital Financeiro
         </p>
         <h1 className="font-display text-3xl text-tinta">
@@ -347,12 +491,24 @@ export function Painel({ onAprendeu }: Props) {
             <div className="pilha-paineis">
               <div role="group" aria-label={t('relatorios.resumoAria')} className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
                 <motion.div {...entra(0.05)} className="cartao overflow-hidden">
-                  <Tile rotulo={t('dash.entradas')} variacao={variacao.entradas}>
+                  <Tile
+                    rotulo={t('dash.entradas')}
+                    variacao={variacao.entradas}
+                    composicao={composicoes.entradas.itens.length > 0
+                      ? { aberta: numeroAberto === 'entradas', onAlternar: () => alternarComposicao('entradas') } : undefined}
+                  >
                     <ValorAnimado valor={resumo.entradasCents} />
                   </Tile>
                 </motion.div>
                 <motion.div {...entra(0.12)} className="cartao overflow-hidden">
-                  <Tile rotulo={t('dash.gastoRealTitulo')} variacao={variacao.gasto} subirEhRuim>
+                  <Tile
+                    rotulo={t('dash.gastoRealTitulo')}
+                    variacao={variacao.gasto}
+                    subirEhRuim
+                    detalhe={<DetalheGasto consumoCents={resumo.consumoCents} dividasCents={resumo.dividasCents} />}
+                    composicao={composicoes.gasto.itens.length > 0
+                      ? { aberta: numeroAberto === 'gasto', onAlternar: () => alternarComposicao('gasto') } : undefined}
+                  >
                     <ValorAnimado valor={resumo.gastoCents} />
                   </Tile>
                 </motion.div>
@@ -361,11 +517,41 @@ export function Painel({ onAprendeu }: Props) {
                     rotulo={t('dash.resultado')}
                     destaque
                     cor={resumo.saldoCents < 0 ? 'var(--color-falha)' : undefined}
+                    composicao={composicoes.resultado.itens.length > 0
+                      ? { aberta: numeroAberto === 'resultado', onAlternar: () => alternarComposicao('resultado') } : undefined}
                   >
                     <ValorAnimado valor={resumo.saldoCents} />
                   </Tile>
                 </motion.div>
               </div>
+
+              {variacao.mesFinalAnual !== null && (
+                <p className="text-xs text-tinta-fraca">
+                  {t('variacao.baseAnual', {
+                    inicio: mesAbrev(new Date(filtros.ref.getFullYear(), 0, 1)),
+                    fim: mesAbrev(new Date(filtros.ref.getFullYear(), variacao.mesFinalAnual - 1, 1)),
+                  })}
+                </p>
+              )}
+              {variacao.coberturaIncompleta && (
+                <p className="text-xs text-tinta-fraca">{t('relatorios.comparacaoCoberturaIncompleta')}</p>
+              )}
+
+              {numeroAberto && composicaoAberta && composicaoAberta.itens.length > 0 && (
+                <div className="screen-only">
+                  <DetalheRelatorio
+                    key={numeroAberto}
+                    titulo={t(({ entradas: 'dash.entradas', gasto: 'dash.gastoRealTitulo', resultado: 'dash.resultado' } as const)[numeroAberto])}
+                    txs={composicaoAberta.itens}
+                    periodo={rotuloPeriodo(filtros.periodo, filtros.ref)}
+                    contribuicao={composicaoAberta.contribuicao}
+                    descricao={t(({ entradas: 'dash.composicaoEntradas', gasto: 'dash.composicaoGasto', resultado: 'dash.composicaoResultado' } as const)[numeroAberto])}
+                    rotuloFechar={t('geral.fechar')}
+                    onFechar={fecharComposicao}
+                    onVerDocumento={abrirDocumento}
+                  />
+                </div>
+              )}
 
               <Diagnosticos itens={diagnosticos} onVerSemCategoria={irParaSemCategoria} />
 
@@ -431,20 +617,48 @@ export function Painel({ onAprendeu }: Props) {
                     próxima de uma leitura analítica, e um gráfico não parece
                     continuação acidental do outro. O conteúdo continua sendo
                     alimentado pelos mesmos agregadores puros do domínio. */}
+                {atipicosNoRecorte.length > 0 && (
+                  <div className="screen-only flex flex-wrap items-center gap-x-4 gap-y-2" data-prova="atipicos">
+                    <button
+                      type="button"
+                      aria-pressed={semAtipicos}
+                      onClick={alternarAtipicos}
+                      className={`acao-painel gap-2 border px-4 text-sm text-tinta ${semAtipicos ? 'border-tinta bg-carvao-850' : 'border-carvao-700'}`}
+                    >
+                      {semAtipicos && <span aria-hidden>✓</span>}
+                      {t('atipicos.sem')}
+                    </button>
+                    <p className="min-w-0 basis-60 flex-1 text-xs leading-relaxed text-tinta-fraca">
+                      {t(
+                        semAtipicos
+                          ? atipicosNoRecorte.length === 1 ? 'atipicos.fora1' : 'atipicos.foraN'
+                          : atipicosNoRecorte.length === 1 ? 'atipicos.dentro1' : 'atipicos.dentroN',
+                        {
+                          n: atipicosNoRecorte.length,
+                          valor: dinheiro(atipicosNoRecorte.reduce((soma, tx) => soma + tx.amount_cents, 0)),
+                        },
+                      )}{' '}
+                      {t('atipicos.criterio')}
+                    </p>
+                  </div>
+                )}
+
                 <motion.div {...entra(0.28)} className="screen-only grid gap-4 lg:grid-cols-2">
                   <Cartao>
-                    {resumo.porCategoria.length > 0 && (
+                    {resumoDoGrafico.porCategoria.length > 0 && (
                       <GraficoCategorias
-                        categorias={resumo.porCategoria}
-                        totalCents={resumo.gastoCents}
+                        formato="barras"
+                        categorias={resumoDoGrafico.porCategoria}
+                        totalCents={resumoDoGrafico.gastoCents}
+                        rotuloTotal={semAtipicos ? t('atipicos.rotina') : undefined}
                       />
                     )}
                   </Cartao>
 
                   <Cartao>
-                    {temRitmo ? (
+                    {diasDoGrafico.some((d) => d.gastoCents > 0) ? (
                       <GraficoDiario
-                        dias={dias}
+                        dias={diasDoGrafico}
                         onSelecionar={irParaDia}
                         destaque={filtros.periodo === 'dia' ? isoLocal(filtros.ref) : null}
                         contexto={ampliado ? rotuloPeriodo('mes', filtros.ref) : null}
@@ -461,21 +675,18 @@ export function Painel({ onAprendeu }: Props) {
                     className="cartao screen-only p-5 sm:p-6"
                   >
                     <GraficoFluxo serie={serie} ativo={compAtiva} onSelecionar={irParaMes} />
+                    {serie.some((ponto) => ponto.competencia === compAtiva) && <TransacoesDoMes competencia={compAtiva} />}
                   </motion.section>
                 )}
 
-                <motion.div {...entra(0.36)} className="grid gap-4 lg:grid-cols-2">
+                <motion.div {...entra(0.36)}>
                   <Cartao>
-                    <MaioresSaidas itens={maiores} onEditar={setEditando} />
-                    <Link
-                      to={{ pathname: '/lancamentos', search: escreverFiltros(filtros) }}
-                      className="mt-4 inline-block text-sm text-tinta-tenue transition-colors hover:text-tinta"
-                    >
-                      {t('dash.lancamentos')} →
-                    </Link>
-                  </Cartao>
-                  <Cartao>
-                    <TopEstabelecimentos itens={estabelecimentos} onAbrir={irParaEstabelecimento} />
+                    <RankingGastos
+                      maiores={maiores}
+                      estabelecimentos={estabelecimentos}
+                      onEditar={setEditando}
+                      onAbrirEstabelecimento={irParaEstabelecimento}
+                    />
                     <Link
                       to={{ pathname: '/lancamentos', search: escreverFiltros(filtros) }}
                       className="mt-4 inline-block text-sm text-tinta-tenue transition-colors hover:text-tinta"
@@ -495,27 +706,42 @@ export function Painel({ onAprendeu }: Props) {
       {!carregando && !erro && (saldos.length > 0 || abertos.length > 0 || futuros.length > 0) && (
         <div className="mt-4">
           <SecaoExpansivel titulo={t('dash.contasCompromissos')}>
-            {(saldos.length > 0 || abertos.length > 0) && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {saldos.map((s) => (
-                  <SaldoConta
-                    key={`saldo-${s.bank}-${s.accountId ?? 'sem-conta'}`}
-                    bank={s.bank}
-                    balanceCents={s.balanceCents}
-                    date={s.date}
-                  />
-                ))}
-                {abertos.map((a) => (
-                  <SaldoAberto
-                    key={`aberto-${a.bank}-${a.accountId ?? 'sem-conta'}`}
-                    bank={a.bank}
-                    abertoCents={a.abertoCents}
-                    futurasCents={a.futurasCents}
-                    proximoFechamento={a.proximoFechamento}
-                  />
-                ))}
-              </div>
+            {/* Saldo e fatura em grupos separados: na mesma fileira, com o
+                mesmo peso, o que é seu e o que você deve se liam como uma
+                coisa só. Uma coluna abaixo de 420px: em 375px o cartão tinha
+                143px e "R$ 4.180,00" quebrava no meio do número. */}
+            {saldos.length > 0 && (
+              <section aria-labelledby="contas-seu">
+                <p id="contas-seu" className="rotulo">{t('contas.seu')}</p>
+                <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {saldos.map((s) => (
+                    <SaldoConta
+                      key={`saldo-${s.bank}-${s.accountId ?? 'sem-conta'}`}
+                      bank={s.bank}
+                      balanceCents={s.balanceCents}
+                      date={s.date}
+                    />
+                  ))}
+                </div>
+              </section>
             )}
+            {abertos.length > 0 && (
+              <section aria-labelledby="contas-deve">
+                <p id="contas-deve" className="rotulo">{t('contas.deve')}</p>
+                <div className="mt-2 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {abertos.map((a) => (
+                    <SaldoAberto
+                      key={`aberto-${a.bank}-${a.accountId ?? 'sem-conta'}`}
+                      bank={a.bank}
+                      abertoCents={a.abertoCents}
+                      futurasCents={a.futurasCents}
+                      proximoFechamento={a.proximoFechamento}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            <Folego saldos={saldos} abertos={abertos} documentos={docsSaldo} txs={todas ?? []} />
             <ProximosCompromissos meses={futuros} href={`/recorrencias${escreverFiltros(filtros)}`} />
           </SecaoExpansivel>
         </div>
@@ -579,18 +805,24 @@ function Tile({
   variacao,
   /** `true` quando subir é RUIM (gasto). Entradas invertem: subir é bom. */
   subirEhRuim,
+  detalhe,
+  composicao,
   children,
 }: {
   rotulo: string
   cor?: string
   destaque?: boolean
-  variacao?: number | null
+  variacao?: VariacaoDoPeriodo | null
   subirEhRuim?: boolean
+  detalhe?: React.ReactNode
+  /** O botão "de onde vem": abre as transações e os documentos do número. */
+  composicao?: { aberta: boolean; onAlternar: () => void }
   children: React.ReactNode
 }) {
+  const { t } = useT()
   return (
     <div className="bg-carvao-900 px-6 py-5">
-      <p className="tabular text-[10px] uppercase tracking-widest text-tinta-tenue">{rotulo}</p>
+      <p className="tabular text-xs uppercase tracking-widest text-tinta-tenue">{rotulo}</p>
       <p
         className={`tabular mt-1.5 ${destaque ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl'} text-tinta`}
         style={cor ? { color: cor } : undefined}
@@ -598,42 +830,40 @@ function Tile({
         {children}
       </p>
       {variacao !== undefined && variacao !== null && (
-        <ComparacaoPeriodo pct={variacao} subirEhRuim={subirEhRuim} />
+        <ComparacaoPeriodo variacao={variacao} subirEhRuim={subirEhRuim} />
+      )}
+      {detalhe}
+      {composicao && (
+        <button
+          type="button"
+          onClick={composicao.onAlternar}
+          aria-expanded={composicao.aberta}
+          aria-label={t('dash.deOndeVemAria', { numero: rotulo })}
+          data-prova="composicao-numero"
+          className="screen-only -ml-2 mt-1 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-tinta-tenue underline-offset-4 transition-colors hover:text-tinta hover:underline"
+        >
+          {t('dash.deOndeVem')}
+          <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition-transform ${composicao.aberta ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
       )}
     </div>
   )
 }
 
-/** A linha "12% acima do período anterior" abaixo do número.
- *
- *  Só aparece quando HÁ período anterior com dado (`variacaoPct` devolve
- *  `null` caso contrário, e o `Tile` não renderiza). Sem essa guarda, o
- *  primeiro mês importado estamparia "+100%" em tudo — que não significa
- *  "gastou o dobro", significa "não havia nada antes".
- *
- *  A cor depende do que o tile mede: gastar 12% a mais é vermelho, receber
- *  12% a mais é verde. Um sinal único para "subiu" pintaria de vermelho um
- *  aumento de salário. */
-function ComparacaoPeriodo({ pct, subirEhRuim }: { pct: number; subirEhRuim?: boolean }) {
+function ComparacaoPeriodo({ variacao, subirEhRuim }: { variacao: VariacaoDoPeriodo; subirEhRuim?: boolean }) {
   const { t } = useT()
-  // Arredonda ANTES de decidir o texto: 0,4% viraria "0% acima", que soa a
-  // defeito. Abaixo de meio ponto o período empatou, e é isso que se diz.
-  const arredondado = Math.round(Math.abs(pct) * 100)
-  const subiu = pct > 0
-
-  const texto =
-    arredondado === 0
-      ? t('variacao.igual')
-      : t(subiu ? 'variacao.subiu' : 'variacao.caiu', { pct: arredondado })
-
-  const cor =
-    arredondado === 0
-      ? 'text-tinta-tenue'
-      : subiu === Boolean(subirEhRuim)
-        ? 'text-debito'
-        : 'text-credito'
-
-  return <p className={`mt-1 text-[11px] ${cor}`}>{texto}</p>
+  // Arredonda antes de decidir o texto para evitar exibir “0% acima”.
+  const valor = variacao.tipo === 'percentual' ? Math.round(Math.abs(variacao.fracao) * 100) : Math.abs(variacao.diferencaCents)
+  const subiu = variacao.tipo === 'percentual' ? variacao.fracao > 0 : variacao.diferencaCents > 0
+  const cor = valor === 0 ? 'text-tinta-tenue' : subiu === Boolean(subirEhRuim) ? 'text-debito' : 'text-credito'
+  return (
+    <p className={`mt-1 text-xs ${cor}`}>
+      {variacao.tipo === 'valor' ? <VariacaoEmReais diferencaCents={variacao.diferencaCents} />
+        : valor === 0 ? t('variacao.igual') : t(subiu ? 'variacao.subiu' : 'variacao.caiu', { pct: valor })}
+    </p>
+  )
 }
 
 /** A metade direita do painel quando não há ritmo nem histórico para desenhar.

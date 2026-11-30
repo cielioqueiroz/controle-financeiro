@@ -1,4 +1,5 @@
 export type SaldoConta = {
+  documentId?: string
   accountId: string | null
   bank: string
   balanceCents: number
@@ -6,11 +7,18 @@ export type SaldoConta = {
 }
 
 export type DocParaSaldo = {
+  id?: string
   bank: string
   account_id: string | null
   doc_type: string
+  period_start?: string | null
   period_end: string | null
   end_balance_cents: number | null
+  start_balance_cents?: number | null
+  coverage_start?: string | null
+  coverage_end?: string | null
+  fechamento_conferido?: boolean
+  declared_total?: number | null
 }
 
 /** Saldo atual por conta: para cada conta com ao menos um extrato que traga
@@ -26,6 +34,7 @@ export function saldosPorConta(docs: DocParaSaldo[]): SaldoConta[] {
     const atual = porConta.get(chave)
     if (!atual || d.period_end > atual._pe) {
       porConta.set(chave, {
+        documentId: d.id,
         accountId: d.account_id,
         bank: d.bank,
         balanceCents: d.end_balance_cents,
@@ -35,4 +44,11 @@ export function saldosPorConta(docs: DocParaSaldo[]): SaldoConta[] {
     }
   }
   return [...porConta.values()].map(({ _pe, ...s }) => s)
+}
+
+export function resumirSaldos(saldos: SaldoConta[]) {
+  return {
+    totalCents: saldos.length ? saldos.reduce((total, conta) => total + conta.balanceCents, 0) : null,
+    datasDiferentes: new Set(saldos.map((conta) => conta.date)).size > 1,
+  }
 }

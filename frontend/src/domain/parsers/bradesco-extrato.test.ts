@@ -137,6 +137,48 @@ describe('parseBradescoExtrato — período de julho ignorado', () => {
   })
 })
 
+// O extrato de outubro/2026 do "Bradesco Celular" veio sem "Movimentação
+// entre: … e …" no cabeçalho, e foi salvo sem período: caiu no grupo "sem
+// período" da lista e fora da cobertura de outubro. O mesmo fixture, com o
+// cabeçalho como o de outubro, reproduz o caso.
+describe('parseBradescoExtrato — cabeçalho sem o período', () => {
+  const semPeriodo = parseBradescoExtrato(buildLines(itens.map((i) => (
+    /Movimenta[çc][ãa]o entre/.test(i.text) ? { ...i, text: 'Extrato de: Agência: 111 | Conta: 1234-5' } : i
+  ))))
+  const datas = semPeriodo.transactions.map((t) => t.date.getTime())
+
+  it('o período vai da primeira à última transação', () => {
+    expect(semPeriodo.period).toEqual({
+      start: new Date(Math.min(...datas)),
+      end: new Date(Math.max(...datas)),
+    })
+    expect(semPeriodo.period!.end.getMonth()).toBe(5) // junho
+  })
+
+  it('o resto da leitura não muda', () => {
+    expect(semPeriodo.transactions).toEqual(r.transactions)
+    expect(validar(semPeriodo).status).toBe('confere')
+  })
+})
+
+// O mesmo extrato de outubro/2026 também veio sem a linha "COD. LANC. 0" do
+// saldo inicial, e o parser descartava o saldo inteiro: a Situação seguiu
+// mostrando o saldo de 30/09. A coluna "Saldo" de cada linha basta.
+describe('parseBradescoExtrato — sem a linha do saldo inicial', () => {
+  const linhas = buildLines(itens)
+  const codLanc = linhas.find((l) => /COD\. LANC\./.test(l.text))!
+  const semCodLanc = parseBradescoExtrato(buildLines(itens.filter((i) =>
+    !(i.page === codLanc.page && Math.abs(i.y - codLanc.y) < 2))))
+
+  it('o saldo inicial sai da primeira linha com saldo', () => {
+    expect(semCodLanc.balance).toEqual(r.balance)
+  })
+
+  it('as transações não mudam', () => {
+    expect(semCodLanc.transactions).toEqual(r.transactions)
+  })
+})
+
 describe('parseBradescoExtrato — metadados', () => {
   it('lê agência e conta', () => {
     expect(r.account.agency).toBe('111')

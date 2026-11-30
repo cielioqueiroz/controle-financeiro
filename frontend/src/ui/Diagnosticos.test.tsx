@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import '@testing-library/jest-dom/vitest'
 import { Diagnosticos } from './Diagnosticos'
 import type { Diagnostico } from '../domain/diagnosticos'
 
@@ -27,7 +26,7 @@ describe('Diagnosticos', () => {
   it('escreve a frase do achado com o percentual e o valor', () => {
     render(<Diagnosticos itens={[concentracao]} />)
     expect(
-      screen.getByText(/Mercado concentra 42% do gasto do período \(R\$ 915,00\)/),
+      screen.getByText(/Mercado concentra 42% do consumo do período \(R\$ 915,00\)/),
     ).toBeInTheDocument()
   })
 
@@ -36,7 +35,13 @@ describe('Diagnosticos', () => {
   // aparece com o número errado.
   it('arredonda a fração para percentual inteiro', () => {
     render(<Diagnosticos itens={[outros]} />)
-    expect(screen.getByText(/^31% do gasto/)).toBeInTheDocument()
+    expect(screen.getByText(/^31% do consumo/)).toBeInTheDocument()
+  })
+
+  // Não tem percentual: o fato é a cobrança existir, não a fatia dela.
+  it('escreve os juros de atraso só com o valor', () => {
+    render(<Diagnosticos itens={[{ tipo: 'juros-atraso', totalCents: 4890, contagem: 1 }]} />)
+    expect(screen.getByText(/^R\$ 48,90 em juros e multa de atraso/)).toBeInTheDocument()
   })
 
   it('desenha uma linha por achado', () => {

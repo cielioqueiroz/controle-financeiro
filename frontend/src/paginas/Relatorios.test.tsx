@@ -1,10 +1,9 @@
-import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { DadosProvider } from '../dados/DadosProvider'
-import { puxarTudo } from '../aplicacao/consultas/historico'
+import { puxarSaldos, puxarTudo } from '../aplicacao/consultas/historico'
 import { Relatorios } from './Relatorios'
 
 vi.mock('../aplicacao/consultas/historico', () => ({
@@ -31,6 +30,28 @@ function abrir(search = '') {
     </MemoryRouter>,
   )
 }
+
+// 03/11/2026: o extrato do Mercado Pago de outubro veio sem transações, e
+// outubro saiu da janela. O documento importado mantém o mês.
+describe('Relatórios — documento sem transações', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('o mês com o extrato de uma conta parada fica no relatório', async () => {
+    const mp = { bank: 'mercadopago' as const, doc_type: 'extrato' as const, kind: 'income', amount_cents: -5000, category_slug: null }
+    vi.mocked(puxarTudo).mockResolvedValue([
+      { ...transacao, id: 'f-set', competencia: '2026-09', date: '2026-09-10' },
+      { ...transacao, ...mp, id: 'mp-set', competencia: '2026-09', date: '2026-09-12', document_id: 'doc-mp-set' },
+      { ...transacao, id: 'f-out', competencia: '2026-10', date: '2026-10-10', document_id: 'doc-out' },
+    ])
+    vi.mocked(puxarSaldos).mockResolvedValue([
+      { id: 'doc-mp-out', bank: 'mercadopago', account_id: 'c', doc_type: 'extrato', period_end: '2026-10-31', declared_total: null,
+        end_balance_cents: 0, total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null },
+    ] as never)
+    abrir('?janela=3')
+    expect((await screen.findAllByText(/ago 2026 — out 2026/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/ficou fora da janela/)).not.toBeInTheDocument()
+  })
+})
 
 describe('Relatórios — estados e navegação', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -66,12 +87,12 @@ describe('Relatórios — estados e navegação', () => {
       { ...transacao, id: 'antiga', document_id: 'doc-antigo', competencia: '2025-12' },
     ])
     abrir('?janela=3&banco=nubank')
-    const gatilho = await screen.findByRole('button', { name: /Supermercado.*300,00.*Ver lançamentos/ })
+    const gatilho = await screen.findByRole('button', { name: /Supermercado.*300,00.*do total\. Ver lançamentos/ })
     await userEvent.click(gatilho)
     const detalhe = screen.getByRole('region', { name: 'Supermercado' })
     expect(within(detalhe).getByRole('heading', { name: 'Supermercado' })).toHaveFocus()
     expect(detalhe.querySelectorAll('details')).toHaveLength(2)
-    const documentoJunho = within(detalhe).getByText(/Nubank.*2026-06/)
+    const documentoJunho = within(detalhe).getByText((_, el) => el?.tagName === 'SUMMARY' && /Nubank.*2026-06/.test(el.textContent ?? ''))
     await userEvent.click(documentoJunho)
     expect(within(documentoJunho.closest('details')!).getByRole('button', { name: 'Ver documento importado' })).toBeVisible()
     expect(within(detalhe).getByText('12/06/2026')).toBeVisible()
@@ -80,6 +101,27 @@ describe('Relatórios — estados e navegação', () => {
     await userEvent.click(within(detalhe).getByRole('button', { name: 'Voltar ao gráfico' }))
     expect(screen.queryByRole('region', { name: 'Supermercado' })).not.toBeInTheDocument()
     expect(gatilho).toHaveFocus()
+  })
+
+  it('o fluxo do período abre a categoria, e "outras" abre várias de uma vez', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      transacao,
+      { ...transacao, id: 'tx-transporte', category_slug: 'transporte', description: 'UBER', amount_cents: 5000 },
+    ])
+    abrir('?janela=3')
+    const destinos = await screen.findByRole('region', { name: 'Para onde foi' })
+    await userEvent.click(within(destinos).getByRole('button', { name: /^Supermercado/ }))
+    expect(screen.getByRole('region', { name: 'Supermercado' })).toBeInTheDocument()
+  })
+
+  it('o detalhe de várias categorias junta as transações delas', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      transacao,
+      { ...transacao, id: 'tx-transporte', category_slug: 'transporte', description: 'UBER', amount_cents: 5000 },
+    ])
+    abrir('?janela=3&detalhe=categorias&item=supermercado,transporte')
+    const detalhe = await screen.findByRole('region', { name: 'Supermercado, Transporte' })
+    expect(detalhe).toHaveTextContent('Uber')
   })
 
   it('anuncia o carregamento sem exibir valores ou estado vazio', () => {
@@ -160,7 +202,29 @@ describe('Relatórios — estados e navegação', () => {
     })))
     abrir('?janela=3')
     expect(await screen.findByText('50,0% contra o período anterior')).toBeVisible()
-    expect(screen.getByText(/Os dois intervalos têm a mesma duração/)).toBeVisible()
+    expect(screen.getByText(/as mesmas fontes de documentos/)).toBeVisible()
+  })
+
+  it('mostra a diferença em reais quando o período anterior tem estorno líquido', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue(['02', '03', '04', '05', '06', '07'].map((mes, i) => ({
+      ...transacao, id: `tx-variacao-${mes}`, competencia: `2026-${mes}`,
+      date: `2026-${mes}-10`, amount_cents: i < 3 ? -10000 : 10000,
+    })))
+    abrir('?janela=3')
+
+    expect(await screen.findByText('R$ 600,00 acima do período anterior')).toBeVisible()
+  })
+
+  it('explica fontes diferentes mesmo com transações em todos os meses', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue(['02', '03', '04', '05', '06', '07'].map((mes, i) => ({
+      ...transacao, id: `tx-${i}`, document_id: `doc-${i}`, competencia: `2026-${mes}`,
+      date: `2026-${mes}-10`, account_id: i < 3 ? 'cartao-antigo' : 'cartao-novo',
+    })))
+    abrir('?janela=3')
+
+    expect(await screen.findByText(/as contas ou os tipos de documento variam/)).toBeVisible()
+    expect(screen.getAllByText('3 de 3 meses com transações').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/% contra o período anterior/)).not.toBeInTheDocument()
   })
 
   it('avalia apenas os meses do banco selecionado, sem usar outro banco para preencher lacunas', async () => {
@@ -173,5 +237,57 @@ describe('Relatórios — estados e navegação', () => {
     expect(await screen.findByText(/A comparação fica indisponível/)).toBeVisible()
     expect(screen.getAllByText('1 de 3 meses com transações').length).toBeGreaterThan(0)
     expect(screen.getByText('0 de 3 meses com transações')).toBeVisible()
+  })
+})
+
+describe('Relatórios — mês final incompleto', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('deixa fora o mês sem o extrato que o anterior tem e diz o que falta', async () => {
+    const extrato = { ...transacao, bank: 'bb' as const, doc_type: 'extrato' as const, kind: 'income', amount_cents: -50000 }
+    vi.mocked(puxarTudo).mockResolvedValue([
+      { ...transacao, id: 'f-out', document_id: 'f-out', competencia: '2026-10', date: '2026-10-05' },
+      { ...extrato, id: 'e-out', document_id: 'e-out', competencia: '2026-10', date: '2026-10-06' },
+      { ...transacao, id: 'f-nov', document_id: 'f-nov', competencia: '2026-11', date: '2026-10-25', amount_cents: 90000 },
+    ])
+    abrir('?janela=3')
+    expect(await screen.findByText(/nov 2026 ficou fora da janela: falta Extrato \(Banco do Brasil\)/i)).toBeVisible()
+    expect(screen.getAllByText(/ago 2026 — out 2026/i).length).toBeGreaterThan(0)
+  })
+})
+
+// Auditoria de 30/10, item 1.4: o Painel já abria o gasto real em consumo e
+// dívidas; os Relatórios mostravam só o total.
+describe('Relatórios — consumo e dívidas', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('abre as despesas em consumo e dívidas', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      transacao,
+      { ...transacao, id: 'tx-2', description: 'PAGAMENTO EMPRESTIMO', amount_cents: 4165385, category_slug: 'dividas' },
+    ])
+    abrir('?janela=3')
+    const despesas = (await screen.findByText('Despesas')).closest('article')!
+    expect(despesas).toHaveTextContent('R$ 41.753,85')
+    expect(within(despesas).getByText('Consumo').parentElement).toHaveTextContent('R$ 100,00')
+    expect(within(despesas).getByText('Dívidas').parentElement).toHaveTextContent('R$ 41.653,85')
+  })
+
+  it('sem dívida, não abre nada', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([transacao])
+    abrir('?janela=3')
+    await screen.findByText('Despesas')
+    expect(screen.queryByText('Consumo')).not.toBeInTheDocument()
+  })
+})
+
+describe('Relatórios — descrição na tela', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('mostra a descrição em caixa de título e mantém a crua na vista de auditoria', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue([{ ...transacao, description: 'SUPERMERCADO BOM PRECO' }])
+    abrir('?janela=3&ref=2026-07&detalhe=transacao&item=tx-1')
+    const detalhe = await screen.findByRole('region', { name: 'Supermercado Bom Preco' })
+    expect(within(detalhe).getByText('SUPERMERCADO BOM PRECO')).toBeInTheDocument()
   })
 })

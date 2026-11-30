@@ -26,19 +26,12 @@
    ============================================================ */
 
 @theme {
-  /* ---------- Tipografia ----------
-     Uma família (IBM Plex), três vozes. Sem serifada decorativa: aquilo é
-     metade da assinatura do visual-padrão-de-IA que estamos deixando.
-
-     • Mono é a voz principal dos NÚMEROS, e os números são o herói desta
-       tela. Livro-caixa se lê em coluna alinhada, não em fonte bonita.
-     • Condensed nos rótulos de coluna, como cabeçalho de formulário
-       bancário — dá hierarquia sem trocar de família.
-     • Sans no corpo. */
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  /* Instrument Sans na interface e nos títulos; IBM Plex Mono nos números.
+     A paleta e as superfícies continuam as da main. */
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --font-condensada: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
-  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  --font-condensada: "Instrument Sans", system-ui, sans-serif;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
 
   /* ---------- Superfícies (tema CLARO é o padrão) ----------
      Papel frio de formulário/impressão fiscal, não creme. A elevação sobe
@@ -130,7 +123,7 @@
   --color-grafico-acumulado: #356cb0;
   --color-grafico-neutro: #424e5e;
   --color-grafico-alerta: #94721e;
-  --color-grafico-saida: #bb594d;
+  --color-grafico-saida: #991133;
 
   /* Barra de gráfico EM REPOUSO — o pano de fundo contra o qual a exceção
      aparece. Fica deliberadamente fora da paleta de séries: a série colore
@@ -178,6 +171,18 @@
   --color-categoria-petroleo: #247c86;
   --color-categoria-oliva: #657a30;
   --color-categoria-neutro: #657184;
+
+  /* Fundo do avatar, escolhido no perfil. A inicial vai sempre em branco
+     (`--color-tinta-viva`), então as oito NÃO invertem por tema e cada uma
+     passa 4.5:1 contra o branco — o `medir-contraste.py` cobra. */
+  --color-avatar-grafite: #4a5562;
+  --color-avatar-oceano: #1b5e8f;
+  --color-avatar-floresta: #237852;
+  --color-avatar-ambar: #8a5a00;
+  --color-avatar-terracota: #a8432f;
+  --color-avatar-vinho: #8e2f4b;
+  --color-avatar-ameixa: #6a4c93;
+  --color-avatar-petroleo: #1f6f78;
 }
 
 /* ---------- Tema ESCURO ----------
@@ -231,7 +236,7 @@
   --color-grafico-acumulado: #82b1ef;
   --color-grafico-neutro: #79818c;
   --color-grafico-alerta: #cabb7f;
-  --color-grafico-saida: #eb9385;
+  --color-grafico-saida: #ff5533;
   --color-categoria-verde: #67c5a0;
   --color-categoria-ambar: #d5ba72;
   --color-categoria-coral: #eb9385;
@@ -282,8 +287,7 @@ body {
     cursor: not-allowed;
   }
 
-  /* Títulos: condensada com tracking apertado. A largura estreita é o que
-     separa título de corpo — mesma família, outra proporção. */
+  /* Títulos com o mesmo desenho da interface, em peso maior. */
   .font-display {
     font-family: var(--font-condensada);
     font-weight: 600;
@@ -335,6 +339,7 @@ body {
   button:focus-visible,
   a:focus-visible,
   [role="button"]:focus-visible,
+  [role="region"][tabindex="0"]:focus-visible,
   summary:focus-visible {
     outline: 2px solid var(--color-marca);
     outline-offset: 2px;
@@ -342,6 +347,21 @@ body {
 }
 
 @layer components {
+  .campo-painel {
+    min-height: 2.75rem;
+    min-width: 0;
+    border: 1px solid var(--color-campo-borda);
+    border-radius: var(--radius-lg);
+    background: var(--color-afundado);
+    color: var(--color-tinta);
+    padding: 0.625rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  .campo-painel::placeholder { color: var(--color-tinta-tenue); }
+  .acao-painel:disabled { opacity: 0.5; cursor: not-allowed; }
+  .saldo-importado { container-type: inline-size; }
+  .saldo-importado-valor { font-size: clamp(1rem, 6cqi, 2rem); white-space: nowrap; }
+
   .cartao {
     min-width: 0;
     border: 1px solid var(--color-borda);
@@ -358,7 +378,6 @@ body {
   }
 
   .cartao .rotulo {
-    font-size: 0.75rem;
     line-height: 1.5;
     letter-spacing: 0.06em;
   }
@@ -396,7 +415,7 @@ body {
   /* Rótulo de coluna, no capricho de um cabeçalho de formulário bancário. */
   .rotulo {
     font-family: var(--font-condensada);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -407,6 +426,18 @@ body {
   .regua {
     border-bottom: 1px solid var(--color-borda);
   }
+}
+
+.gastos-por-categoria .rotulo { font-family: var(--font-sans); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; text-transform: none; color: var(--color-tinta); }
+.gastos-por-categoria .categoria-gasto { grid-template-columns: auto minmax(0, 1fr); padding-inline: 0.5rem; }
+.gastos-por-categoria .categoria-gasto-nome { font-weight: 500; }
+.gastos-por-categoria .categoria-gasto-valor { grid-column: 2; font-size: 0.8125rem; }
+.gastos-por-categoria .categoria-gasto-barra { margin: 0 0.5rem 0.75rem 1.5rem; height: 0.375rem; }
+.gastos-por-categoria .categoria-gasto:hover, .gastos-por-categoria .categoria-gasto:focus-visible { background: var(--color-afundado); }
+
+@media (min-width: 640px) {
+  .gastos-por-categoria .categoria-gasto { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .gastos-por-categoria .categoria-gasto-valor { grid-column: 3; align-items: center; gap: 1rem; }
 }
 
 /* Modais e menus. Elevação por CONTORNO + sombra curta, não por borrão:

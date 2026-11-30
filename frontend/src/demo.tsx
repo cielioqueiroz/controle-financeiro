@@ -1,7 +1,7 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import { MemoryRouter, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { MemoryRouter, useLocation, useSearchParams } from 'react-router-dom'
 import { IdiomaProvider } from './i18n/IdiomaProvider'
 import { SaldoConta } from './ui/SaldoConta'
 import { SaldoAberto } from './ui/SaldoAberto'
@@ -12,31 +12,35 @@ import { GraficoCompromissos } from './ui/graficos/GraficoCompromissos'
 import { CompromissosFuturos } from './ui/CompromissosFuturos'
 import { AvisoConfirmarEmail } from './ui/acesso/AvisoConfirmarEmail'
 import { FalhaImportacao } from './ui/FalhaImportacao'
-import { MaioresSaidas } from './ui/listas/MaioresSaidas'
+import { RankingGastos } from './ui/listas/RankingGastos'
 import { ListaTodos } from './ui/listas/ListaTodos'
 import { Diagnosticos } from './ui/Diagnosticos'
 import { DiscretoToggle } from './ui/DiscretoToggle'
 import { EditarCompra } from './ui/EditarCompra'
+import { Lancamentos } from './paginas/Lancamentos'
 import { DadosProvider } from './dados/DadosProvider'
 import { DiscretoProvider } from './dados/DiscretoProvider'
 import { diagnosticar } from './domain/diagnosticos'
+import { EditarPerfil } from './ui/EditarPerfil'
 import { NavLateral } from './navegacao/NavLateral'
 import { CarimboConferencia } from './ui/CarimboConferencia'
 import { Procedencia } from './ui/Procedencia'
+import { CoberturaDocumentos } from './ui/CoberturaDocumentos'
 import { Painel } from './paginas/Painel'
 import { Relatorios } from './paginas/Relatorios'
 import { SituacaoFinanceira } from './paginas/SituacaoFinanceira'
+import { Recorrencias } from './paginas/Recorrencias'
 import { CarregandoPainel } from './ui/CarregandoPainel'
 import { EstadoVazio } from './ui/EstadoVazio'
 import { ErroCarregar } from './ui/ErroCarregar'
 import { Cartao } from './ui/Cartao'
 import { ResultadoImport } from './ui/ResultadoImport'
 import { DocumentoImportado } from './ui/DocumentoImportado'
-import { DocumentoNaoEncontrado } from './ui/Documentos'
+import { ConferenciaVinculos } from './ui/ConferenciaVinculos'
+import { ConteudoDocumentos, DocumentoNaoEncontrado } from './ui/Documentos'
 import { AvisoDadosParciais } from './ui/AvisoDadosParciais'
 import type { ParseResult } from './domain/parsers/types'
 import type { DocumentoSalvo } from './aplicacao/consultas/documentos'
-import { TopEstabelecimentos } from './ui/listas/TopEstabelecimentos'
 import {
   agregar,
   porDia,
@@ -95,7 +99,7 @@ const DIA_A_DIA: TransacaoSalva[] = [
   ['2026-07-12', 3200, 'padaria', 'LANCHONETE'],
   ['2026-07-14', 51600, 'educacao', 'MENSALIDADE CURSO'],
   ['2026-07-15', 9990, 'assinaturas', 'NETFLIX'],
-  ['2026-07-16', 4165385, 'taxas', 'PAGAMENTO EMPRESTIMO'],
+  ['2026-07-16', 4165385, 'dividas', 'PAGAMENTO EMPRESTIMO'],
   ['2026-07-17', 6540, 'supermercado', 'MERCADINHO'],
   ['2026-07-18', 2870, 'transporte', 'UBER TRIP'],
   ['2026-07-20', 18900, 'farmacia', 'FARMACIA POPULAR'],
@@ -208,9 +212,11 @@ export function Folha() {
       </Secao>
 
       {/* Os tres estados lado a lado: e a unica tela onde da para comparar
-          o peso visual deles, e o carimbo so aparece depois de ler um PDF. */}
+          o peso visual deles, e o carimbo so aparece depois de ler um PDF.
+          O `overflow-x-clip` e pela entrada em scale(1.4): no primeiro quadro
+          o "Diverge", o mais largo, passava 13px da tela de 375px. */}
       <Secao titulo="carimbo-conferencia">
-        <div className="flex flex-wrap items-center gap-10 bg-cartao px-6 py-8">
+        <div className="flex flex-wrap items-center gap-10 overflow-x-clip bg-cartao px-6 py-8">
           <CarimboConferencia
             conf={{ status: 'confere', contagem: 21, somaExtraida: 4101225, diferenca: 0 }}
             data={new Date(2026, 5, 30)}
@@ -271,9 +277,39 @@ export function Folha() {
             tx({ document_id: 'nu-ext', doc_type: 'extrato', bank: 'nubank' }),
             tx({ document_id: 'bra-fat', doc_type: 'fatura', bank: 'bradesco' }),
             tx({ document_id: 'mp-ext', doc_type: 'extrato', bank: 'mercadopago' }),
+            // A quitação que não achou a fatura: a linha de ressalva.
+            tx({ document_id: 'mp-ext', doc_type: 'extrato', bank: 'mercadopago',
+              kind: 'card_payment', amount_cents: 184390, description: 'Pagamento de fatura' }),
           ]}
           periodo="jul 2026"
         />
+      </Secao>
+
+      {/* Os quatro estados de uma vez: um mês faltando no meio, o extrato do
+          mês em curso e uma conta que começou depois das outras. */}
+      <Secao titulo="cobertura">
+        <div className="cartao">
+          <CoberturaDocumentos
+            documentos={[
+              { bank: 'nubank', doc_type: 'fatura', period_end: '2026-05-10' },
+              { bank: 'nubank', doc_type: 'fatura', period_end: '2026-07-10' },
+              { bank: 'nubank', doc_type: 'fatura', period_end: '2026-08-10' },
+              { bank: 'bradesco', doc_type: 'fatura', period_end: '2026-09-10' },
+              { bank: 'bradesco', doc_type: 'fatura', period_end: '2026-10-10' },
+              { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-05-31' },
+              { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-06-30' },
+              { bank: 'bradesco', doc_type: 'extrato', period_end: '2026-07-31' },
+              { bank: 'bradesco', doc_type: 'extrato', account_id: 'exemplo-1',
+                coverage_start: '2026-08-01', coverage_end: '2026-08-31', period_end: '2026-08-31',
+                end_balance_cents: 253400 },
+              { bank: 'bradesco', doc_type: 'extrato', account_id: 'exemplo-1',
+                coverage_start: '2026-09-01', coverage_end: '2026-09-30', period_end: '2026-09-30',
+                start_balance_cents: 252400, end_balance_cents: 525100 },
+              { bank: 'bradesco', doc_type: 'extrato', account_id: 'exemplo-2',
+                coverage_start: '2026-09-04', coverage_end: '2026-09-30', period_end: '2026-09-30' },
+            ]}
+          />
+        </div>
       </Secao>
 
       <Secao titulo="saldos">
@@ -312,21 +348,20 @@ export function Folha() {
         </Cartao>
       </Secao>
 
-      {/* Os dois rankings juntos, que é como o painel os mostra. A amostra
-          tem ATACADAO, UBER TRIP e CAFETERIA GRAO repetidos de propósito: é
-          neles que a diferença entre as duas listas aparece. */}
+      {/* O ranking único, como o painel o mostra. A amostra tem ATACADAO,
+          UBER TRIP e CAFETERIA GRAO repetidos de propósito: é neles que a
+          diferença entre as duas visões aparece. */}
       <Secao titulo="rankings">
-        {/* A MESMA caixa do painel, régua do meio inclusive. A folha de
-            provas existe para provar o que vai ao ar: quando ela desenha os
-            dois rankings soltos num `gap-6` e o painel os desenha com uma
-            borda entre as colunas, o print deixa de ser prova de nada. */}
-        <div className="grid gap-8 rounded-2xl border border-carvao-700 bg-carvao-900 p-5 lg:grid-cols-2 lg:gap-0">
-          <div className="lg:pr-8">
-            <MaioresSaidas itens={maioresSaidas(TUDO, 5)} onEditar={() => {}} />
-          </div>
-          <div className="lg:border-l lg:border-carvao-800 lg:pl-8">
-            <TopEstabelecimentos itens={porEstabelecimento(TUDO, 5)} onAbrir={() => {}} />
-          </div>
+        {/* A MESMA caixa do painel: a folha de provas existe para provar o
+            que vai ao ar, e um ranking desenhado de outro jeito aqui deixaria
+            o print sem provar nada. */}
+        <div className="cartao p-5">
+          <RankingGastos
+            maiores={maioresSaidas(TUDO, 5)}
+            estabelecimentos={porEstabelecimento(TUDO, 5)}
+            onEditar={() => {}}
+            onAbrirEstabelecimento={() => {}}
+          />
         </div>
       </Secao>
 
@@ -408,7 +443,7 @@ function Interativas() {
 
 function Previa() {
   const local = useLocation()
-  const tela = local.pathname === '/faturas' ? 'documentos'
+  const tela = local.pathname === '/relatorios' ? 'relatorios' : local.pathname === '/faturas' ? 'documentos'
     : local.pathname === '/lancamentos' ? 'lancamentos'
     : new URLSearchParams(local.search).get('tela')
   if (!tela) return <Folha />
@@ -417,9 +452,14 @@ function Previa() {
       <h1 className="mb-8 font-display text-2xl text-tinta">Capital Financeiro · dados fictícios</h1>
       {tela === 'painel' ? <Painel /> : tela === 'relatorios' ? <Relatorios />
         : tela === 'situacao' ? <SituacaoFinanceira />
+        : tela === 'recorrencias' ? <Recorrencias />
         : tela === 'conferencia' ? <PreviaConferencia />
         : tela === 'documentos' ? <PreviaDocumento />
-        : tela === 'lancamentos' ? <PreviaLancamentos /> : (
+        : tela === 'lancamentos' ? <Lancamentos />
+        : tela === 'perfil' ? (
+          <EditarPerfil nomeAtual="Célio Queiroz" emailAtual="celio@exemplo.com" apelidoAtual="Célio"
+            onFechar={() => {}} onSalvo={() => {}} />
+        ) : (
         <div data-prova="estados-painel" className="pilha-paineis">
           <CarregandoPainel />
           <EstadoVazio titulo="Nada por aqui ainda" descricao="Importe uma fatura ou extrato para começar."
@@ -430,15 +470,6 @@ function Previa() {
       )}
     </main>
   )
-}
-
-function PreviaLancamentos() {
-  const navigate = useNavigate()
-  const [termo, setTermo] = useState('')
-  const [cat, setCat] = useState<string | null>(null)
-  return <ListaTodos txs={historicoPrevia} onEditar={() => {}} termo={termo} cat={cat}
-    onTermo={setTermo} onCat={setCat}
-    onVerDocumento={(transacao) => navigate(`/faturas?documento=${encodeURIComponent(transacao.document_id)}`)} />
 }
 
 function PreviaConferencia() {
@@ -455,13 +486,29 @@ function PreviaConferencia() {
     account: { bank: 'nubank', type: 'checking', last4: null, agency: null, number: null, holderName: null },
     forward: { nextCloseDate: null, nextInvoiceBalance: null, totalOpenBalance: null, futureInstallmentsTotal: null },
   }
-  return <ResultadoImport kind={{ bank: 'nubank', docType: 'extrato' }} result={result}
-    regras={[]} podeSalvar salvando={false} onSalvar={() => {}} onLimpar={() => {}} />
+  // A fatura que diverge pelo valor exato de uma linha: o pagamento da
+  // fatura anterior lido como compra (Mercado Pago, outubro/2026).
+  const linha: ParseResult = {
+    ...result,
+    transactions: [
+      { date: new Date(2026, 8, 20), description: 'MERCADOLIVRE*LOJA EXEMPLO', amountCents: 86779, kind: 'compra', raw: '', installment: null, card: null, fx: null },
+      { date: new Date(2026, 8, 16), description: 'Pagamento da fatura de setembro/2026', amountCents: 82076, kind: 'compra', raw: '', installment: null, card: null, fx: null },
+    ],
+    declaredTotal: 86779, declaredIncome: null, declaredExpense: null,
+    account: { ...result.account, bank: 'mercadopago', type: 'credit_card' },
+  }
+  return amostra === 'linha'
+    ? <ResultadoImport kind={{ bank: 'mercadopago', docType: 'fatura' }} result={linha}
+      regras={[]} podeSalvar salvando={false} onSalvar={() => {}} onLimpar={() => {}} />
+    : <ResultadoImport kind={{ bank: 'nubank', docType: 'extrato' }} result={result}
+      regras={[]} podeSalvar salvando={false} onSalvar={() => {}} onLimpar={() => {}} />
 }
 
 function PreviaDocumento() {
   const [params, setParams] = useSearchParams()
   const amostra = params.get('amostra')
+  if (amostra === 'vinculos') return <PreviaVinculos />
+  if (amostra === 'meses') return <PreviaMeses />
   const semTransacoes = amostra === 'sem-transacoes'
   const documentoFicticio: DocumentoSalvo = {
     id: 'documento-ficticio', bank: 'nubank', doc_type: 'extrato',
@@ -526,18 +573,144 @@ function PreviaDocumento() {
   )
 }
 
+/** A lista de documentos com três meses, para medir os meses recolhíveis:
+ *  sem banco, a consulta de verdade devolve vazio. */
+function PreviaMeses() {
+  const doc = (id: string, bank: DocumentoSalvo['bank'], doc_type: DocumentoSalvo['doc_type'], period_end: string): DocumentoSalvo => ({
+    id, bank, doc_type, filename: `${id}.pdf`, imported_at: '2026-10-16T12:00:00Z',
+    period_start: `${period_end.slice(0, 7)}-01`, period_end,
+    declared_total: null, declared_income: null, declared_expense: null, conferencia: null,
+  })
+  const documentos = [
+    doc('out-mp', 'mercadopago', 'fatura', '2026-10-16'), doc('out-br', 'bradesco', 'extrato', '2026-10-31'),
+    doc('set-mp', 'mercadopago', 'fatura', '2026-09-16'), doc('set-br', 'bradesco', 'extrato', '2026-09-30'),
+    doc('set-bf', 'bradesco', 'fatura', '2026-09-10'), doc('ago-nu', 'nubank', 'fatura', '2026-08-20'),
+  ]
+  const contagem = new Map(documentos.map((d, i) => [d.id, { qtd: 10 + i, totalCents: 82076 + i * 41500 }]))
+  return (
+    <div className="mx-auto max-w-3xl">
+      <ConteudoDocumentos onMudou={() => {}} contagem={contagem} carregarDocumentos={async () => documentos} />
+    </div>
+  )
+}
+
+function PreviaVinculos() {
+  const [params, setParams] = useSearchParams()
+  const documentos: DocumentoSalvo[] = [
+    { id: 'extrato-vinculado', bank: 'nubank', doc_type: 'extrato', filename: 'extrato-ficticio.pdf',
+      imported_at: '2026-07-01T12:00:00Z', period_start: '2026-06-01', period_end: '2026-06-30',
+      declared_total: null, declared_income: null, declared_expense: null },
+    { id: 'fatura-vinculada', bank: 'bradesco', doc_type: 'fatura', filename: 'fatura-ficticia.pdf',
+      imported_at: '2026-07-01T12:00:00Z', period_start: '2026-05-01', period_end: '2026-06-10',
+      declared_total: 12500, declared_income: null, declared_expense: null },
+    { id: 'segundo-extrato', bank: 'bradesco', doc_type: 'extrato', filename: 'segundo-extrato-ficticio.pdf',
+      imported_at: '2026-07-01T12:00:00Z', period_start: '2026-06-01', period_end: '2026-06-30',
+      declared_total: null, declared_income: null, declared_expense: null },
+  ]
+  const transacoes = [
+    tx({ id: 'pagamento-vinculado', document_id: 'extrato-vinculado', description: 'Pagamento de fatura', kind: 'card_payment',
+      amount_cents: 12500, date: '2026-06-10', vinculo_document_id: 'fatura-vinculada', vinculo_criterio: 'quitacao-fatura' }),
+    tx({ id: 'pix-saida', document_id: 'extrato-vinculado', description: 'PIX enviado', kind: 'internal_transfer', amount_cents: 9000,
+      date: '2026-06-11', vinculo_transacao_id: 'pix-entrada', vinculo_criterio: 'transferencia-pareada' }),
+    tx({ id: 'pix-entrada', document_id: 'segundo-extrato', description: 'PIX recebido', kind: 'internal_transfer', amount_cents: -9000,
+      date: '2026-06-12', vinculo_transacao_id: 'pix-saida', vinculo_criterio: 'transferencia-pareada' }),
+  ]
+  return <div className="mx-auto max-w-3xl space-y-4">
+    <div className="cartao"><ConferenciaVinculos transacoes={transacoes} documentos={documentos} onVerDocumento={(id) => {
+      const proximos = new URLSearchParams(params)
+      proximos.set('documento', id)
+      setParams(proximos)
+    }} /></div>
+    <ul className="space-y-4">{documentos.map((documento) => <DocumentoImportado key={documento.id} documento={documento}
+      selecionado={params.get('documento') === documento.id} contagem={null} onApagar={() => {}} />)}</ul>
+  </div>
+}
+
 const telaPrevia = new URLSearchParams(window.location.search).get('tela')
 const amostraPrevia = new URLSearchParams(window.location.search).get('amostra')
+const amostraComparacao = ['comparavel', 'fontes-diferentes', 'extrato-parcial'].includes(amostraPrevia ?? '')
+const contaComparacao = (i: number) => amostraPrevia === 'fontes-diferentes' && i >= 3 ? 'conta-nova' : 'conta-original'
+// Julho tem fatura (vencimento) e por isso precisa do extrato também: sem
+// ele, o relatório deixa o mês final de fora da janela (#40), e a folha
+// perdia as compras de julho e os dois intervalos comparáveis.
 const competenciasPrevia = amostraPrevia === 'lacunas' ? ['2026-05']
-  : amostraPrevia === 'comparavel' ? ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06']
-  : ['2026-05', '2026-06']
-const historicoPrevia = telaPrevia ? [
-  ...TUDO,
-  ...competenciasPrevia.flatMap((competencia) => [
-    tx({ date: `${competencia}-10`, competencia, document_id: `demo-${competencia}`, doc_type: 'extrato', amount_cents: 185000 }),
-    tx({ date: `${competencia}-05`, competencia, document_id: `demo-${competencia}`, doc_type: 'extrato', description: 'SALARIO', kind: 'income', amount_cents: -300000 }),
-  ]),
+  : amostraComparacao ? ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07']
+  : ['2026-05', '2026-06', '2026-07']
+const caixaExemplo = {
+  id: 'extrato-caixa', account_id: 'conta-caixa', bank: 'nubank', doc_type: 'extrato',
+  period_start: '2026-07-01', period_end: '2026-07-31', start_balance_cents: 100000, end_balance_cents: 330000,
+  declared_total: null, total_open_balance: null, next_invoice_balance: null,
+  next_close_date: null, future_installments_total: null,
+}
+const faturaExemplo = {
+  ...caixaExemplo, id: 'fatura-caixa', account_id: 'cartao-caixa', bank: 'mercadopago', doc_type: 'fatura',
+  period_end: '2026-08-07', start_balance_cents: null, end_balance_cents: null, declared_total: 32000,
+  coverage_start: '2026-07-01', coverage_end: '2026-07-31', fechamento_conferido: true,
+}
+const historicoPrevia = amostraPrevia === 'caixa-com-cartao' ? [
+  tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-01',
+    bank: 'nubank', doc_type: 'extrato', competencia: '2026-07', kind: 'income', description: 'SALARIO', amount_cents: -300000 }),
+  tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-10',
+    bank: 'nubank', doc_type: 'extrato', competencia: '2026-07', kind: 'expense', description: 'ENERGIA', amount_cents: 70000 }),
+  tx({ account_id: faturaExemplo.account_id, document_id: faturaExemplo.id, date: '2026-07-20',
+    bank: 'mercadopago', doc_type: 'fatura', competencia: '2026-08', kind: 'expense', description: 'MERCADO', amount_cents: 32000 }),
+] : amostraPrevia === 'recorrencias-conferencia'
+  ? ['2026-04', '2026-05', '2026-06', '2026-07'].map((competencia, i) => tx({
+      competencia, date: competencia + '-08', description: 'INTERNET EXEMPLO', amount_cents: i < 3 ? 8990 : 9990,
+      doc_type: 'extrato', bank: 'nubank', account_id: 'conta-caixa',
+      document_id: i < 3 ? 'extrato-' + competencia : caixaExemplo.id,
+    }))
+  : amostraPrevia === "grande"  ? Array.from({ length: 10000 }, (_, i) => tx({ description: `MERCADO EXEMPLO ${i}`, amount_cents: 1000, document_id: "doc-demo" })) : amostraPrevia === 'variacao-estorno'
+  ? ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07'].map((competencia, i) => tx({
+    competencia, date: `${competencia}-10`, document_id: `demo-${competencia}`, account_id: 'cartao-variacao',
+    amount_cents: i < 3 ? -10000 : 10000,
+  }))
+  : telaPrevia ? [
+  ...(amostraComparacao ? [] : TUDO),
+  ...competenciasPrevia.flatMap((competencia, i) => {
+    const extrato = { competencia, document_id: `demo-${competencia}`, doc_type: 'extrato', account_id: amostraComparacao ? contaComparacao(i) : null }
+    return [
+      tx({ ...extrato, date: `${competencia}-10`, amount_cents: 185000 }),
+      tx({ ...extrato, date: `${competencia}-05`, description: 'SALARIO', kind: 'income', amount_cents: -300000 }),
+    ]
+  }),
+  // Fatura do Nubank de R$ 2.000 paga com R$ 800 pelo Bradesco, e os juros
+  // de rotativo que isso traz: os alertas do item 2.3.
+  ...(amostraPrevia === 'alertas' ? [
+    tx({ date: '2026-07-09', description: 'Juros de rotativo', category_slug: 'taxas', amount_cents: 4890 }),
+    tx({ date: '2026-07-10', description: 'PAGTO FATURA NUBANK', kind: 'card_payment', category_slug: 'transferencia', amount_cents: 80000, bank: 'bradesco', doc_type: 'extrato', document_id: 'ext-alertas' }),
+  ] : []),
 ] : TUDO
+
+const saldosPrevia = amostraPrevia === 'caixa-com-cartao' ? [caixaExemplo, faturaExemplo]
+  : amostraPrevia === 'recorrencias-conferencia' ? [caixaExemplo]
+  : amostraComparacao ? competenciasPrevia.map((competencia, i) => {
+  const [ano, mes] = competencia.split('-').map(Number)
+  const fim = amostraPrevia === 'extrato-parcial' && i === competenciasPrevia.length - 1
+    ? competencia + '-15' : new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10)
+  return {
+    id: `demo-${competencia}`, account_id: contaComparacao(i), bank: 'nubank', doc_type: 'extrato',
+    period_start: competencia + '-01', period_end: fim, end_balance_cents: null, declared_total: null,
+    total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null,
+  }
+}) : amostraPrevia === 'saldo' ? [
+  { id: 'doc-demo', account_id: 'conta-demo-1', bank: 'nubank', period_end: '2026-07-31', end_balance_cents: 125000 },
+  { id: 'demo-2026-06', account_id: 'conta-demo-2', bank: 'bradesco', period_end: '2026-06-30', end_balance_cents: -2400000 },
+  { id: 'demo-2026-05', account_id: 'conta-demo-3', bank: 'bb', period_end: '2026-05-31', end_balance_cents: 300334 },
+].map((doc) => ({ ...doc, doc_type: 'extrato', declared_total: null, total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null }))
+  : amostraPrevia === 'alertas' ? [
+    { id: 'doc-demo', account_id: 'cartao-alertas', bank: 'nubank', doc_type: 'fatura', period_end: '2026-07-10', declared_total: 200000 },
+    { id: 'ext-alertas', account_id: 'conta-alertas', bank: 'bradesco', doc_type: 'extrato', period_end: '2026-07-31', declared_total: null },
+  ].map((doc) => ({ ...doc, end_balance_cents: null, total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null }))
+  // O que é seu × o que você deve, com o líquido e os dias de fôlego. O
+  // Bradesco só declara parcelas futuras: fica fora do líquido, nomeado.
+  : amostraPrevia === 'contas' ? [
+    { id: 'demo-2026-06', bank: 'bb', account_id: 'conta-demo-1', doc_type: 'extrato', period_end: '2026-06-30', end_balance_cents: 1250000, total_open_balance: null, future_installments_total: null },
+    { id: 'demo-2026-05', bank: 'sicredi', account_id: 'conta-demo-2', doc_type: 'extrato', period_end: '2026-06-30', end_balance_cents: 320000, total_open_balance: null, future_installments_total: null },
+    { id: 'doc-demo', bank: 'nubank', account_id: 'conta-demo-3', doc_type: 'fatura', period_end: '2026-06-20', end_balance_cents: null, total_open_balance: 418000, future_installments_total: null },
+    { id: 'doc-demo-2', bank: 'bradesco', account_id: 'conta-demo-4', doc_type: 'fatura', period_end: '2026-06-15', end_balance_cents: null, total_open_balance: null, future_installments_total: 96000 },
+  ].map((doc) => ({ ...doc, declared_total: null, next_invoice_balance: null, next_close_date: null }))
+  : undefined
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -547,7 +720,7 @@ createRoot(document.getElementById('root')!).render(
       <MemoryRouter initialEntries={[`/${window.location.search}`]}>
         {/* `EditarCompra` chama `useDados`, que lança fora do provider. As
             sementes existem para isto: o provider de verdade, sem banco. */}
-        <DadosProvider sementes={historicoPrevia}>
+        <DadosProvider sementes={historicoPrevia} sementesSaldo={saldosPrevia}>
           <DiscretoProvider>
             <Previa />
           </DiscretoProvider>

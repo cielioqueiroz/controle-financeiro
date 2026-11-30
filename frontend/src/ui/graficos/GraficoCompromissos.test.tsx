@@ -1,6 +1,5 @@
-import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GraficoCompromissos } from './GraficoCompromissos'
 import type { MesFuturo } from '../../domain/agrupar'
@@ -52,9 +51,10 @@ describe('GraficoCompromissos', () => {
 
   it('a legenda nomeia só os bancos que aparecem no gráfico', () => {
     render(<GraficoCompromissos meses={MESES} onSelecionar={vi.fn()} />)
-    expect(screen.getByText('Nubank')).toBeInTheDocument()
-    expect(screen.getByText('Bradesco')).toBeInTheDocument()
-    expect(screen.queryByText('Banco do Brasil')).not.toBeInTheDocument()
+    const legenda = within(screen.getByRole('list'))
+    expect(legenda.getByText('Nubank')).toBeInTheDocument()
+    expect(legenda.getByText('Bradesco')).toBeInTheDocument()
+    expect(legenda.queryByText('Banco do Brasil')).not.toBeInTheDocument()
   })
 
   // Quem lê por leitor de tela não vê a pilha: o nome acessível carrega a
@@ -68,18 +68,26 @@ describe('GraficoCompromissos', () => {
   })
 
   it('mostra os valores do mês sob o cursor', async () => {
-    render(<GraficoCompromissos meses={MESES} onSelecionar={vi.fn()} />)
+    const { container } = render(<GraficoCompromissos meses={MESES} onSelecionar={vi.fn()} />)
+    const leitura = within(container.querySelector('[data-prova="compromissos-por-banco"]')!)
+    expect(leitura.getByText('ago 2026')).toBeVisible()
+    expect(leitura.getByText('Bradesco').parentElement).toHaveTextContent(/2\.500,00/)
+    expect(leitura.getByText('Nubank').parentElement).toHaveTextContent(/915,71/)
+
     await userEvent.hover(screen.getByRole('button', { name: /set/i }))
-    // Duas vezes de propósito: o total do mês e, ao lado, de quem ele é.
-    expect(screen.getAllByText(/1\.359,76/)).toHaveLength(2)
-    expect(screen.getByText(/Nubank R\$\s*1\.359,76/)).toBeInTheDocument()
+    expect(leitura.getByText('set 2026')).toBeVisible()
+    expect(leitura.getByText('Nubank').parentElement).toHaveTextContent(/1\.359,76/)
+    expect(leitura.queryByText('Bradesco')).not.toBeInTheDocument()
   })
 
   it('clicar num mês entrega a competência', async () => {
     const onSelecionar = vi.fn()
     render(<GraficoCompromissos meses={MESES} onSelecionar={onSelecionar} />)
-    await userEvent.click(screen.getByRole('button', { name: /out/i }))
+    const outubro = screen.getByRole('button', { name: /out/i })
+    await userEvent.click(outubro)
+    await userEvent.click(screen.getByText('Parcelas por mês · quem cobra'))
     expect(onSelecionar).toHaveBeenCalledWith('2026-10')
+    expect(screen.getByText('out 2026')).toBeVisible()
   })
 
   // Uma barra sozinha não compara nada — é o número do card ao lado,

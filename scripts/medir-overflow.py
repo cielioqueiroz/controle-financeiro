@@ -29,7 +29,9 @@ import sys
 from playwright.sync_api import sync_playwright, expect, Page
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173").rstrip("/")
-VIEWPORTS = [(1280, 800), (390, 844)]
+# 375 e nao 390: o celular mais estreito em uso. Em 390 o carimbo girado da
+# conferencia cabia e o defeito de 375 passava verde (2026-11-02).
+VIEWPORTS = [(1280, 800), (375, 812)]
 INTERVALO_MS = 500
 
 # (nome, rota, passos, PROVAS, amostras)
@@ -48,6 +50,38 @@ INTERVALO_MS = 500
 # fundo animado que motivou esta ferramenta e precisa dos 8 segundos; as
 # demais so precisam da animacao de entrada assentar.
 JORNADAS = [
+    ("mes-e-categorias", "/demo.html?tela=painel&ref=2026-06",
+     [("escolher-mes", "2026-07"), ("expandir", "Explorar o período"), ("focar-botao-parcial", "Supermercado")],
+     [("mes-escolhido", "2026-07"), ("ver-texto", "Onde você gastou"), ("focado-botao-parcial", "Supermercado")], 6),
+    ("mes-e-categorias-claro", "/demo.html?tela=painel&ref=2026-06&tema=claro",
+     [("escolher-mes", "2026-07"), ("expandir", "Explorar o período"), ("focar-botao-parcial", "Supermercado")],
+     [("mes-escolhido", "2026-07"), ("ver-texto", "Onde você gastou"), ("focado-botao-parcial", "Supermercado")], 6),
+    ("vinculos-documentados", "/demo.html?tela=documentos&amostra=vinculos",
+     [("ativar-resumo", "Conferir vínculos entre documentos")],
+     [("ver-texto", "Pagamento no extrato"), ("ver-texto", "PIX recebido")], 6),
+    ("vinculos-documentados-claro", "/demo.html?tela=documentos&amostra=vinculos&tema=claro",
+     [("expandir", "Conferir vínculos entre documentos")],
+     [("ver-texto", "Pagamento no extrato"), ("ver-texto", "PIX recebido")], 6),
+    ("saldo-centralizado", "/demo.html?tela=situacao&amostra=saldo", [],
+     [("ver-texto", "Último saldo importado"), ("ver-texto", "Ver contas e datas")], 6),
+    ("saldo-contas", "/demo.html?tela=situacao&amostra=saldo&tema=claro",
+     [("expandir", "Ver contas e datas")],
+     [("ver-texto", "As contas têm extratos de datas diferentes. Esta soma não representa um saldo em tempo real.")], 6),
+    ("saldo-origem", "/demo.html?tela=situacao&amostra=saldo",
+     [("expandir", "Ver contas e datas"), ("clicar-link", "Ver documento importado")],
+     [("ver-path", "/faturas"), ("focado-resumo", "Ver dados do documento")], 6),
+    ("grafico-mes-origem", "/demo.html?tela=situacao&amostra=saldo",
+     [("clicar-parcial", "mai 2026"), ("clicar-link", "Ver lançamentos de mai 2026"), ("clicar", "Ver documento importado")],
+     [("ver-path", "/faturas"), ("focado-resumo", "Ver dados do documento")], 6),
+    ("emoji-opcoes", "/demo.html",
+     [("clicar", "Abrir editor de compra"), ("clicar-parcial", "Nova"), ("clicar", "Emoji da categoria")],
+     [("ver-botao", "Emoji da categoria: 🏠")], 6),
+    ("emoji-busca", "/demo.html?tema=claro",
+     [("clicar", "Abrir editor de compra"), ("clicar-parcial", "Nova"), ("clicar", "Emoji da categoria"), ("buscar-emoji", "farmacia")],
+     [("ver-botao", "Emoji da categoria: 💊")], 6),
+    ("historico-paginado", "/demo.html?tela=lancamentos&amostra=grande&vista=todos",
+     [("clicar", "Próxima")], [("ver-texto", "Exibindo 51–100 de 10000 transações")], 6),
+
     ("documento-selecionado", "/demo.html?tela=documentos&amostra=confere&documento=documento-ficticio&tema=claro", [],
      [("focado-resumo", "Ver dados do documento"), ("ver-texto", "Conferência original"),
       ("ver-texto", "extrato-exemplo-com-nome-longo-para-conferir-no-celular-junho-2026.pdf")], 6),
@@ -64,6 +98,11 @@ JORNADAS = [
      [("ver-texto", "Confere com o banco")], 6),
     ("conferencia-sem-gabarito", "/demo.html?tela=conferencia&amostra=sem-gabarito", [],
      [("ver-texto", "Lido, sem total para conferir")], 6),
+    # A divergencia que aponta a linha cujo valor e a diferenca.
+    ("conferencia-linha-suspeita", "/demo.html?tela=conferencia&amostra=linha", [],
+     [("ver-secao", "linha-suspeita")], 6),
+    ("conferencia-linha-suspeita-claro", "/demo.html?tela=conferencia&amostra=linha&tema=claro", [],
+     [("ver-secao", "linha-suspeita")], 6),
     ("documentos-detalhes", "/demo.html?tela=documentos&tema=claro",
      [("expandir", "Ver dados do documento")], [("ver-texto", "Valores declarados pelo documento")], 6),
     ("documentos-sem-transacoes", "/demo.html?tela=documentos&amostra=sem-transacoes",
@@ -80,19 +119,87 @@ JORNADAS = [
     ("lancamento-origem-documento", "/demo.html?tela=lancamentos",
      [("clicar", "Ver documento importado")],
      [("ver-path", "/faturas"), ("focado-resumo", "Ver dados do documento")], 6),
+    # U7: o detalhe "deste valor" aberto por um numero do cabecalho do Painel.
+    ("painel-composicao-gasto", "/demo.html?tela=painel",
+     [("clicar", "De onde vem: Gasto real"), ("expandir-documento", "")],
+     [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Ver documento importado")], 6),
+    ("painel-composicao-resultado-claro", "/demo.html?tela=painel&tema=claro",
+     [("clicar", "De onde vem: Resultado"), ("expandir-documento", "")],
+     [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Fechar")], 6),
+    ("painel-composicao-documento", "/demo.html?tela=painel",
+     [("clicar", "De onde vem: Entradas"), ("expandir-documento", ""), ("clicar", "Ver documento importado")],
+     [("ver-path", "/faturas"), ("focado-resumo", "Ver dados do documento")], 6),
+    # 2.2: a alternancia "Sem atipicos" tira a compra atipica dos graficos.
+    ("painel-sem-atipicos", "/demo.html?tela=painel",
+     [("expandir", "Explorar o período"), ("clicar", "Sem atípicos")],
+     [("ver-secao", "atipicos"), ("pressionado", "Sem atípicos")], 6),
+    ("painel-sem-atipicos-claro", "/demo.html?tela=painel&tema=claro",
+     [("expandir", "Explorar o período"), ("clicar", "Sem atípicos")],
+     [("ver-secao", "atipicos"), ("pressionado", "Sem atípicos")], 6),
+    # 2.6: o calendario do proximo mes, com as parcelas de um cartao abertas.
+    ("recorrencias-calendario", "/demo.html?tela=recorrencias",
+     [("expandir", "Parcelas na fatura Bradesco")],
+     [("ver-secao", "calendario"), ("ver-texto", "Nenhuma fatura deste cartão foi importada, então o vencimento é desconhecido.")], 6),
+    ("recorrencias-calendario-claro", "/demo.html?tela=recorrencias&tema=claro",
+     [("expandir", "Parcelas na fatura Bradesco")],
+     [("ver-secao", "calendario"), ("ver-texto", "Nenhuma fatura deste cartão foi importada, então o vencimento é desconhecido.")], 6),
+    ("recorrencias-conferencia", "/demo.html?tela=recorrencias&amostra=recorrencias-conferencia", [],
+     [("ver-secao", "conferencia-calendario"), ("ver-texto", "Valor diferente")], 6),
+    ("recorrencias-valores-por-banco", "/demo.html?tela=recorrencias", [],
+     [("ver-secao", "compromissos-por-banco")], 6),
+    ("relatorios-dados-graficos", "/demo.html?tela=relatorios&janela=3&tema=claro",
+     [("ativar-resumo", "Ver dados · Fluxo financeiro"), ("ativar-resumo", "Ver dados · Para onde foram as entradas"),
+      ("ativar-resumo", "Ver dados · Por categoria")],
+     [("ver-secao", "dados-fluxo"), ("ver-secao", "dados-fluxo-periodo"), ("ver-secao", "dados-categorias")], 6),
+    ("caixa-semanal", "/demo.html?tela=situacao&amostra=caixa-com-cartao&mes=2026-07", [],
+     [("ver-secao", "caixa-semanal"), ("ver-texto", "R$ 3.300,00")], 6),
+    ("folego-cartao", "/demo.html?tela=painel&amostra=caixa-com-cartao", [("expandir", "Contas e compromissos")],
+     [("ver-texto", "O cálculo reserva R$ 320,00 para as faturas fechadas na data do saldo.")], 6),
+    ("conferencia-entre-extratos", "/demo.html",
+     [("ativar-resumo", "Conferência entre extratos")],
+     [("ver-secao", "conferencia-entre-extratos")], 6),
+    # Item 0: o perfil em tres abas. A de dados mede o painel de exclusao
+    # aberto, que e o estado mais largo (campo + dois botoes).
+    ("perfil-conta", "/demo.html?tela=perfil", [],
+     [("aba-ativa", "Conta"), ("ver-botao", "Trocar senha"), ("ver-botao", "Vinho")], 6),
+    ("perfil-conta-claro", "/demo.html?tela=perfil&tema=claro", [],
+     [("aba-ativa", "Conta"), ("ver-botao", "Trocar senha")], 6),
+    ("perfil-preferencias", "/demo.html?tela=perfil",
+     [("aba", "Preferências")],
+     [("aba-ativa", "Preferências"), ("ver-texto", "Período ao abrir")], 6),
+    ("perfil-dados", "/demo.html?tela=perfil",
+     [("aba", "Seus dados"), ("clicar", "Quero excluir")],
+     [("aba-ativa", "Seus dados"), ("ver-botao", "Excluir tudo para sempre")], 6),
+    ("perfil-dados-claro", "/demo.html?tela=perfil&tema=claro",
+     [("aba", "Seus dados"), ("clicar", "Quero excluir")],
+     [("aba-ativa", "Seus dados"), ("ver-botao", "Excluir tudo para sempre")], 6),
     ("fluxo-destaque", "/demo.html?tela=painel",
      [("expandir", "Explorar o período"), ("clicar", "Entradas")], [("ver-botao", "Entradas")], 6),
     ("relatorios-lacunas", "/demo.html?tela=relatorios&amostra=lacunas&janela=3",
      [("expandir", "Ver meses e documentos")], [("ver-texto", "Sem transações importadas")], 6),
     ("relatorios-comparacao", "/demo.html?tela=relatorios&amostra=comparavel&janela=3&tema=claro",
      [("expandir", "Ver meses e documentos")],
-     [("ver-texto", "Os dois intervalos têm a mesma duração e transações em todos os meses.")], 6),
+     [("ver-texto", "Os intervalos têm a mesma duração, transações em todos os meses e as mesmas fontes de documentos.")], 6),
     ("situacao-lacunas", "/demo.html?tela=situacao&amostra=lacunas&janela=3&comparar=1",
      [("expandir", "Ver meses e documentos")],
      [("ver-texto", "Histórico insuficiente"), ("ver-texto", "Sem transações importadas")], 6),
     ("situacao-comparacao", "/demo.html?tela=situacao&amostra=comparavel&janela=3&comparar=1&tema=claro",
      [("clicar-parcial", "jun 2026")],
      [("ver-texto", "Comparação disponível")], 6),
+    ("situacao-fontes-diferentes", "/demo.html?tela=situacao&amostra=fontes-diferentes&janela=3&comparar=1", [],
+     [("ver-texto", "Fontes diferentes")], 6),
+    ("situacao-extrato-parcial", "/demo.html?tela=situacao&amostra=extrato-parcial&janela=3&comparar=1", [],
+     [("ver-texto", "Cobertura incompleta")], 6),
+    ("painel-variacao-estorno", "/demo.html?tela=painel&amostra=variacao-estorno&ref=2026-05", [],
+     [("ver-texto", "R$ 200,00 acima do período anterior")], 6),
+    ("relatorios-variacao-estorno", "/demo.html?tela=relatorios&amostra=variacao-estorno&janela=3&tema=claro", [],
+     [("ver-texto", "R$ 600,00 acima do período anterior")], 6),
+    ("situacao-variacao-estorno", "/demo.html?tela=situacao&amostra=variacao-estorno&janela=3&comparar=1", [],
+     [("ver-texto", "R$ 600,00 acima do período anterior")], 6),
+    ("alertas-painel", "/demo.html?tela=painel&amostra=alertas&ref=2026-07-15&p=mes", [],
+     [("ver-texto", "Fatura paga a menor"), ("ver-texto", "Comprometimento de renda")], 6),
+    ("alertas-painel-claro", "/demo.html?tela=painel&amostra=alertas&ref=2026-07-15&p=mes&tema=claro", [],
+     [("ver-texto", "Fatura paga a menor"), ("ver-texto", "Comprometimento de renda")], 6),
     ("estados-painel", "/demo.html?tela=estados", [], [("ver-secao", "estados-painel"),
      ("ver-texto", "Parte dos dados está indisponível")], 6),
     ("painel-recolhido", "/demo.html?tela=painel", [],
@@ -100,12 +207,38 @@ JORNADAS = [
     ("painel-expandido", "/demo.html?tela=painel",
      [("expandir", "Contas e compromissos"), ("expandir", "Explorar o período")],
      [("ver-texto", "Fluxo financeiro"), ("ver-texto", "Próximos compromissos")], 6),
+    ("painel-contas", "/demo.html?tela=painel&amostra=contas",
+     [("expandir", "Contas e compromissos")],
+     [("ver-texto", "O que você deve"), ("ver-texto", "Líquido de curto prazo"), ("ver-texto", "Dias de fôlego")], 6),
+    ("painel-contas-claro", "/demo.html?tela=painel&amostra=contas&tema=claro",
+     [("expandir", "Contas e compromissos")],
+     [("ver-texto", "O que você deve"), ("ver-texto", "Líquido de curto prazo"), ("ver-texto", "Dias de fôlego")], 6),
     ("painel-foco", "/demo.html?tela=painel",
      [("ativar-resumo", "Explorar o período")], [("focado-resumo", "Explorar o período"), ("ver-texto", "Fluxo financeiro")], 6),
     ("relatorios", "/demo.html?tela=relatorios",
      [("clicar", "3 meses")], [("ver-botao", "6 meses")], 6),
     ("relatorios-claro", "/demo.html?tela=relatorios&tema=claro",
      [("clicar", "6 meses")], [("ver-botao", "3 meses")], 6),
+    # O fluxo do periodo: "Outras" abre varias categorias de uma vez, e a
+    # amostra (emprestimo maior que as entradas) mostra o "Faltou".
+    ("relatorios-fluxo", "/demo.html?tela=relatorios",
+     [("clicar-parcial", "Outras 2 categorias")],
+     [("ver-secao", "detalhe-relatorio"), ("ver-texto", "Faltou")], 6),
+    # Os meses recolhiveis da lista de documentos, todos abertos.
+    ("faturas-meses", "/demo.html?tela=documentos&amostra=meses",
+     [("clicar", "Abrir todos os meses")], [("ver-botao", "Fechar todos os meses")], 6),
+    ("faturas-meses-claro", "/demo.html?tela=documentos&amostra=meses&tema=claro",
+     [("clicar", "Abrir todos os meses")], [("ver-botao", "Fechar todos os meses")], 6),
+    ("relatorios-fluxo-claro", "/demo.html?tela=relatorios&tema=claro",
+     [("clicar-parcial", "Outras 2 categorias")],
+     [("ver-secao", "detalhe-relatorio"), ("ver-texto", "Faltou")], 6),
+    # Nos Relatorios o "Sem atipicos" vale so para o donut.
+    ("relatorios-sem-atipicos", "/demo.html?tela=relatorios",
+     [("clicar", "Sem atípicos")],
+     [("ver-secao", "atipicos"), ("pressionado", "Sem atípicos")], 6),
+    ("relatorios-sem-atipicos-claro", "/demo.html?tela=relatorios&tema=claro",
+     [("clicar", "Sem atípicos")],
+     [("ver-secao", "atipicos"), ("pressionado", "Sem atípicos")], 6),
     ("painel-claro", "/demo.html?tela=painel&tema=claro",
      [("expandir", "Contas e compromissos"), ("expandir", "Explorar o período")],
      [("ver-texto", "Fluxo financeiro"), ("ver-texto", "Próximos compromissos")], 6),
@@ -159,7 +292,15 @@ def executar(pagina: Page, passos: list[tuple[str, str]]) -> None:
     a ficar sem medicao — o defeito que este arquivo existe para nao repetir.
     """
     for acao, alvo in passos:
-        if acao == "clicar":
+        if acao == "escolher-mes":
+            pagina.get_by_role("combobox", name="Escolher mês", exact=True).select_option(alvo)
+        elif acao == "focar-botao-parcial":
+            pagina.get_by_role("button").filter(has_text=alvo).first.focus()
+        elif acao == "clicar-link":
+            pagina.get_by_role("link", name=alvo, exact=True).first.click()
+        elif acao == "buscar-emoji":
+            pagina.get_by_role("searchbox").filter(visible=True).last.fill(alvo)
+        elif acao == "clicar":
             pagina.get_by_role("button", name=alvo, exact=True).first.click()
         elif acao == "expandir":
             pagina.locator("summary").filter(has_text=alvo).click()
@@ -173,6 +314,8 @@ def executar(pagina: Page, passos: list[tuple[str, str]]) -> None:
             pagina.locator('[data-prova="detalhe-relatorio"] summary').first.click()
         elif acao == "focar":
             pagina.get_by_label(alvo, exact=True).first.focus()
+        elif acao == "aba":
+            pagina.get_by_role("tab", name=alvo, exact=True).click()
         else:
             raise ValueError(f"acao desconhecida: {acao}")
         pagina.wait_for_timeout(400)  # a peca entra com mola; espera assentar
@@ -181,8 +324,16 @@ def executar(pagina: Page, passos: list[tuple[str, str]]) -> None:
 def conferir(pagina: Page, provas: list[tuple[str, str]]) -> None:
     """Prova que a peca esta na tela. Lanca se nao estiver."""
     for acao, alvo in provas:
-        if acao == "ver-botao":
+        if acao == "mes-escolhido":
+            expect(pagina.get_by_role("combobox", name="Escolher mês", exact=True)).to_have_value(alvo)
+        elif acao == "focado-botao-parcial":
+            expect(pagina.get_by_role("button").filter(has_text=alvo).first).to_be_focused()
+        elif acao == "ver-botao":
             expect(pagina.get_by_role("button", name=alvo, exact=True).first).to_be_visible()
+        elif acao == "pressionado":
+            # O rotulo de uma alternancia nao muda com o clique; o aria-pressed
+            # e a prova de que ela mudou de estado.
+            expect(pagina.get_by_role("button", name=alvo, exact=True, pressed=True).first).to_be_visible()
         elif acao == "ver-texto":
             expect(pagina.get_by_text(alvo, exact=True).first).to_be_visible()
         elif acao == "oculto-texto":
@@ -192,6 +343,8 @@ def conferir(pagina: Page, provas: list[tuple[str, str]]) -> None:
             expect(resumo).to_be_focused()
         elif acao == "ver-secao":
             expect(pagina.locator(f'[data-prova="{alvo}"]')).to_be_visible()
+        elif acao == "aba-ativa":
+            expect(pagina.get_by_role("tab", name=alvo, exact=True, selected=True)).to_be_visible()
         elif acao == "ver-path":
             rota = pagina.locator("main").get_attribute("data-rota-demo")
             if not rota or not rota.startswith(alvo):

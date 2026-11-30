@@ -1,7 +1,12 @@
 import { normalizeMerchant } from '../normalize/merchant'
 import type { RawTransaction } from '../parsers/types'
+import { analisarConsulta, casaConsulta, normalizar, type TxConsultavel } from '../consulta'
+import { BANCOS } from '../banks'
+import { CATEGORIAS } from './categorias'
 
-export type MatchType = 'contains' | 'cnpj'
+/** `palavra` existe só nas regras globais: o banco não aceita esse tipo
+ *  (CHECK de `merchant_rules.match_type`), e o usuário não cria regra assim. */
+export type MatchType = 'contains' | 'palavra' | 'cnpj' | 'consulta'
 
 export type Regra = {
   padrao: string
@@ -9,6 +14,51 @@ export type Regra = {
   categoria: string
   /** Prioridade: maior vence. Regras do usuário nascem acima das globais. */
   prioridade: number
+}
+
+/** A busca preserva operadores desconhecidos como texto. Regras também,
+ * mas um operador conhecido incompleto ou contraditório não pode virar
+ * uma regra que nunca casa (ou que alcance tudo por engano). */
+export function consultaDeRegraValida(padrao: string): boolean {
+  if (!padrao.trim()) return false
+  for (const pedaco of padrao.trim().split(/\s+/)) {
+    const consulta = analisarConsulta(pedaco)
+    if (/^[<>]/.test(pedaco)
+      && !/^[<>](?:\d+(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?)$/.test(pedaco)) return false
+    if ((/^[<>]/.test(pedaco) || /^(banco|bank|cat|categoria|category|sem|no|sin):/i.test(normalizar(pedaco)))
+      && consulta.operadores.length === 0) return false
+  }
+  const { operadores } = analisarConsulta(padrao)
+  let minimo = -1
+  let maximo = Infinity
+  const bancos = new Set<string>()
+  const categorias = new Set<string>()
+  for (const op of operadores) {
+    switch (op.tipo) {
+      case 'valor-min':
+      case 'valor-max':
+        if (!Number.isSafeInteger(op.cents)) return false
+        if (op.tipo === 'valor-min') minimo = Math.max(minimo, op.cents)
+        else maximo = Math.min(maximo, op.cents)
+        break
+      case 'banco':
+        if (!Object.hasOwn(BANCOS, op.valor)) return false
+        bancos.add(op.valor)
+        break
+      case 'categoria':
+        if (!CATEGORIAS.some((c) => c.slug === op.slug)) return false
+        categorias.add(op.slug)
+        break
+      case 'sem-categoria':
+        categorias.add('outros')
+    }
+  }
+  return minimo < Number.MAX_SAFE_INTEGER && maximo - minimo > 1 && bancos.size <= 1 && categorias.size <= 1
+}
+
+export function criarRegraConsulta(padrao: string, categoria: string): Regra {
+  if (!consultaDeRegraValida(padrao) || !categoria.trim()) throw new Error('Condição de regra inválida')
+  return { padrao: padrao.trim(), tipo: 'consulta', categoria, prioridade: 1000 }
 }
 
 /** Regras globais embutidas, derivadas dos estabelecimentos reais do
@@ -49,10 +99,15 @@ export const REGRAS_GLOBAIS: Regra[] = [
   ]),
   // Telecom
   ...contains('telecom', 100, [
-    'NORTE.NET', 'RECARGA PRE PAGO', 'VIVO', 'CLARO', 'TIM', 'OI ',
+    'NORTE.NET', 'RECARGA PRE PAGO', 'VIVO', 'CLARO',
   ]),
+  // Palavra inteira: como trecho, 'TIM' casava dentro de "ULTIMO" e
+  // "ESTIMATIVA". As siglas curtas abaixo (OI, GOL, UCI, TED) eram trecho
+  // com espaço final, que casava em "BOI GORDO" e falhava em "RECARGA OI".
+  ...palavras('telecom', 100, ['TIM', 'OI']),
   // Viagem
-  ...contains('viagem', 100, ['AIRBNB', 'BOOKING', 'DECOLAR', 'LATAM', 'GOL ']),
+  ...contains('viagem', 100, ['AIRBNB', 'BOOKING', 'DECOLAR', 'LATAM']),
+  ...palavras('viagem', 100, ['GOL']),
   // Delivery
   ...contains('delivery', 110, ['IFOOD', 'RAPPI', 'UBER EATS']),
   // Transporte
@@ -65,9 +120,10 @@ export const REGRAS_GLOBAIS: Regra[] = [
   ]),
   // Lazer
   ...contains('lazer', 100, [
-    'CINEMARK', 'CINEMA', 'INGRESSO.COM', 'INGRESSOCOM', 'KINOPLEX', 'UCI ',
+    'CINEMARK', 'CINEMA', 'INGRESSO.COM', 'INGRESSOCOM', 'KINOPLEX',
     'TEATRO', 'CERVEJARIA', 'BOATE', 'BALADA',
   ]),
+  ...palavras('lazer', 100, ['UCI']),
   // Vestuário
   ...contains('vestuario', 100, [
     'RENNER', 'RIACHUELO', 'C&A', 'ZARA', 'HERING', 'MARISA', 'PERNAMBUCANAS',
@@ -106,20 +162,39 @@ export const REGRAS_GLOBAIS: Regra[] = [
   // Água e Luz (prontas para quando aparecerem)
   ...contains('agua', 100, ['SANEAGO', 'SABESP', 'COPASA', 'CAESB', 'AGUA E ESGOTO']),
   ...contains('luz', 100, ['ENEL', 'CEMIG', 'LIGHT', 'CELPE', 'COELBA', 'EQUATORIAL', 'ENERGIA']),
-  // Taxas bancárias
-  ...contains('taxas', 90, ['IOF', 'ANUIDADE', 'TARIFA', 'JUROS']),
+  // Dívidas: amortização de empréstimo e financiamento. Não é encargo nem
+  // consumo.
+  ...contains('dividas', 105, [
+    'EMPRESTIMO', 'FINANCIAMENTO', 'CONSIGNADO', 'CREDITO PESSOAL',
+    'DEBITO POR DIVIDA', 'RENEGOCIACAO',
+  ]),
+  // Taxas bancárias. IOF e juros são encargo em qualquer descrição, até na
+  // de um empréstimo — por isso vencem as dívidas. Tarifa não sobe: pode
+  // ser passagem.
+  ...contains('taxas', 106, ['IOF', 'JUROS']),
+  ...contains('taxas', 90, ['ANUIDADE', 'TARIFA']),
   // Rendimentos
   ...contains('rendimentos', 100, ['RENDIMENTOS', 'POUP FACIL']),
   // Transferências (baixa prioridade — genérico)
   ...contains('transferencia', 50, [
-    'PIX ENVIADO', 'PIX RECEBIDO', 'PIX QR CODE', 'TED ', 'TRANSFERENCIA',
+    'PIX ENVIADO', 'PIX RECEBIDO', 'PIX QR CODE', 'TRANSFERENCIA',
     'PAGAMENTO DE FATURA', 'PAGTO', 'GASTOS CARTAO', 'VALOR ADICIONADO',
     'PAY2M', 'MERCADO PAGO', 'PAGAMENTOS - IP', 'NU PAGAMENTOS',
   ]),
+  ...palavras('transferencia', 50, ['TED']),
 ]
 
 function contains(categoria: string, prioridade: number, padroes: string[]): Regra[] {
   return padroes.map((padrao) => ({ padrao, tipo: 'contains' as const, categoria, prioridade }))
+}
+
+function palavras(categoria: string, prioridade: number, padroes: string[]): Regra[] {
+  return padroes.map((padrao) => ({ padrao, tipo: 'palavra' as const, categoria, prioridade }))
+}
+
+function contemPalavra(texto: string, palavra: string): boolean {
+  const escapada = palavra.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapada}(?![\\p{L}\\p{N}])`, 'u').test(texto)
 }
 
 /** Extrai um CNPJ da descrição, quando presente (extratos Nubank trazem).
@@ -138,9 +213,17 @@ function casa(
   description: string,
   merchant: string,
   cnpj: string | null,
+  tx?: TxConsultavel,
 ): boolean {
+  if (regra.tipo === 'consulta') {
+    return tx !== undefined && consultaDeRegraValida(regra.padrao)
+      && casaConsulta(tx, analisarConsulta(regra.padrao))
+  }
   if (regra.tipo === 'cnpj') {
     return cnpj !== null && regra.padrao.replace(/\D/g, '') === cnpj
+  }
+  if (regra.tipo === 'palavra') {
+    return contemPalavra(merchant, regra.padrao) || contemPalavra(description.toUpperCase(), regra.padrao)
   }
   return merchant.includes(regra.padrao) || description.toUpperCase().includes(regra.padrao)
 }
@@ -151,9 +234,18 @@ function casa(
  *  unicidade é o ponto: a prévia de "quantas compras esta correção também
  *  conserta" tem que dar exatamente o veredito que a categorização daria.
  *  Duas cópias da regra de casamento seriam duas opiniões, e a que o usuário
- *  vê na tela é justamente a que não roda na importação. */
-export function casaRegra(regra: Regra, description: string): boolean {
-  return casa(regra, description, normalizeMerchant(description), extrairCNPJ(description))
+ *  vê na tela é justamente a que não roda na importação. Consulta exige
+ *  valor e categoria-base explícitos; sem eles não se inventa contexto. */
+export function casaRegra(
+  regra: Regra,
+  description: string,
+  contexto?: { amountCents: number; bank?: string; categoriaBase: string },
+): boolean {
+  const tx = contexto ? {
+    description, label: null, category_slug: contexto.categoriaBase,
+    amount_cents: contexto.amountCents, bank: contexto.bank ?? '', kind: '',
+  } : undefined
+  return casa(regra, description, normalizeMerchant(description), extrairCNPJ(description), tx)
 }
 
 /** Aplica as regras a uma transação e devolve o slug da categoria.
@@ -162,21 +254,32 @@ export function casaRegra(regra: Regra, description: string): boolean {
 export function categoriaDe(
   tx: RawTransaction,
   regras: Regra[] = REGRAS_GLOBAIS,
+  contexto: { bank?: string } = {},
 ): string {
   const merchant = normalizeMerchant(tx.description)
   const cnpj = extrairCNPJ(tx.description)
 
-  let melhor: Regra | null = null
-  for (const r of regras) {
-    if (!casa(r, tx.description, merchant, cnpj)) continue
-    if (
-      !melhor ||
-      r.prioridade > melhor.prioridade ||
-      (r.prioridade === melhor.prioridade && r.padrao.length > melhor.padrao.length)
-    ) {
-      melhor = r
+  function escolher(candidatas: Regra[], consultavel?: TxConsultavel): string {
+    let melhor: Regra | null = null
+    for (const r of candidatas) {
+      if (!casa(r, tx.description, merchant, cnpj, consultavel)) continue
+      if (
+        !melhor ||
+        r.prioridade > melhor.prioridade ||
+        (r.prioridade === melhor.prioridade && r.padrao.length > melhor.padrao.length)
+      ) {
+        melhor = r
+      }
     }
+    return melhor?.categoria ?? 'outros'
   }
 
-  return melhor?.categoria ?? 'outros'
+  if (!regras.some((r) => r.tipo === 'consulta')) return escolher(regras)
+  // cat:/sem:categoria enxergam a classificação global imutável, jamais
+  // o resultado de outra regra do usuário (que dependeria da ordem).
+  const categoriaBase = escolher(REGRAS_GLOBAIS)
+  return escolher(regras, {
+    description: tx.description, label: null, category_slug: categoriaBase,
+    amount_cents: tx.amountCents, bank: contexto.bank ?? '', kind: tx.kind,
+  })
 }

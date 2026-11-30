@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -193,6 +192,23 @@ describe('RecuperarSenha — definir a nova senha', () => {
 
     expect(await screen.findByText('Não consegui falar com o servidor. Tente de novo.')).toBeInTheDocument()
     // Continua no formulário de nova senha — não caiu para o pedido de link.
+    expect(screen.getByRole('button', { name: 'Salvar nova senha' })).toBeInTheDocument()
+  })
+
+  it('erro do servidor mantém o formulário de nova senha disponível', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(redefinirSenha).mockResolvedValue({
+      ok: false,
+      erro: 'recuperar.erro.servidor',
+      motivo: 'servidor',
+    })
+    montar('tok123')
+
+    await usuario.type(screen.getByPlaceholderText('nova senha (mín. 8 caracteres)'), 'senhaboa123')
+    await usuario.type(screen.getByPlaceholderText('repita a nova senha'), 'senhaboa123')
+    await usuario.click(screen.getByRole('button', { name: 'Salvar nova senha' }))
+
+    expect(await screen.findByText('Não foi possível alterar a senha. Tente novamente.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Salvar nova senha' })).toBeInTheDocument()
   })
 

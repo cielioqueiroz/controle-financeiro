@@ -1,5 +1,6 @@
-import { categoria, type Categoria } from './categorize/categorias'
+import { categoria, ehDivida, type Categoria } from './categorize/categorias'
 import { normalizeMerchant } from './normalize/merchant'
+import { caixaDeTitulo, nomeExibido } from './normalize/descricao'
 import type { CategoriaResumo } from './insights'
 
 export type Periodo = 'dia' | 'semana' | 'mes' | 'ano'
@@ -62,11 +63,31 @@ export function pertence(tx: TxAgrupavel, periodo: Periodo, ref: Date): boolean 
 }
 
 export function filtrar<T extends TxAgrupavel>(txs: T[], periodo: Periodo, ref: Date): T[] {
-  return txs.filter((t) => pertence(t, periodo, ref))
+  const dia = isoLocal(ref)
+  switch (periodo) {
+    case 'dia': return txs.filter((tx) => tx.date === dia)
+    case 'semana': {
+      const { ini, fim } = semana(ref)
+      return txs.filter((tx) => tx.date >= ini && tx.date <= fim)
+    }
+    case 'mes': {
+      const competencia = dia.slice(0, 7)
+      return txs.filter((tx) => tx.competencia === competencia)
+    }
+    case 'ano': {
+      const ano = dia.slice(0, 4)
+      return txs.filter((tx) => tx.competencia.slice(0, 4) === ano)
+    }
+  }
 }
 
 export type Resumo = {
   gastoCents: number
+  /** As duas parcelas do gasto real: `consumoCents + dividasCents ===
+   *  gastoCents`. Separar não esconde dinheiro, só impede que a parcela de
+   *  um empréstimo fale pelo mês inteiro. */
+  consumoCents: number
+  dividasCents: number
   entradasCents: number
   /** Entradas menos gasto. Positivo = sobrou. Vínculos não entram (não são
    *  gasto nem entrada), então o número é o que de fato sobrou no período. */
@@ -80,6 +101,7 @@ export type Resumo = {
  *  fora do gasto para não contar o mesmo dinheiro duas vezes. */
 export function agregar(txs: TxAgrupavel[]): Resumo {
   let gastoCents = 0
+  let dividasCents = 0
   let entradasCents = 0
   const mapa = new Map<string, CategoriaResumo & { cat: Categoria }>()
 
@@ -90,6 +112,7 @@ export function agregar(txs: TxAgrupavel[]): Resumo {
     }
     if (t.kind !== 'expense') continue
     gastoCents += t.amount_cents
+    if (ehDivida(t.category_slug)) dividasCents += t.amount_cents
     const slug = t.category_slug ?? 'outros'
     const atual = mapa.get(slug) ?? { cat: categoria(slug), totalCents: 0, contagem: 0 }
     atual.totalCents += t.amount_cents
@@ -99,11 +122,39 @@ export function agregar(txs: TxAgrupavel[]): Resumo {
 
   return {
     gastoCents,
+    consumoCents: gastoCents - dividasCents,
+    dividasCents,
     entradasCents,
     saldoCents: entradasCents - gastoCents,
     contagem: txs.length,
     porCategoria: [...mapa.values()].sort((a, b) => b.totalCents - a.totalCents),
   }
+}
+
+/** Os três números do cabeçalho do Painel. */
+export type NumeroDoResumo = 'entradas' | 'gasto' | 'resultado'
+
+export type ComposicaoDoNumero<T> = {
+  itens: T[]
+  /** Quanto cada transação soma ao número, no sinal dele: no resultado, a
+   *  despesa subtrai e a entrada soma. É o que o detalhe do número mostra
+   *  ao lado de cada linha, para que a coluna feche com o total. */
+  contribuicao: (tx: TxAgrupavel) => number
+  totalCents: number
+}
+
+/** As transações que compõem um número do resumo, pela mesma regra de
+ *  `agregar`: vínculos não entram em nenhum dos três. `totalCents` é o
+ *  número que o tile mostra. */
+export function composicaoDoNumero<T extends TxAgrupavel>(txs: T[], numero: NumeroDoResumo): ComposicaoDoNumero<T> {
+  const contribuicao = (tx: TxAgrupavel): number =>
+    tx.kind === 'income' ? Math.abs(tx.amount_cents)
+      : numero === 'resultado' ? -tx.amount_cents : tx.amount_cents
+  const itens = txs.filter((tx) =>
+    numero === 'entradas' ? tx.kind === 'income'
+      : numero === 'gasto' ? tx.kind === 'expense'
+        : tx.kind === 'income' || tx.kind === 'expense')
+  return { itens, contribuicao, totalCents: itens.reduce((soma, tx) => soma + contribuicao(tx), 0) }
 }
 
 export type GrupoCategoria<T> = {
@@ -157,12 +208,16 @@ export function evolucaoMensal(txs: TxAgrupavel[]): PontoMes[] {
 }
 
 export type TxParcela = {
+  date?: string
+  document_id?: string | null
+  document_ids?: string[]
   competencia: string
   amount_cents: number
   kind: string
   description: string
   label: string | null
   bank: string
+  account_id?: string | null
   installment: { current: number; total: number } | null
 }
 
@@ -172,6 +227,7 @@ export type ItemFuturo = {
   total: number
   amountCents: number
   bank: string
+  accountId?: string | null
 }
 
 /** Quanto de um mês futuro vem de cada cartão. É o que o gráfico dos
@@ -194,52 +250,83 @@ function somarMeses(comp: string, k: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-/** Projeta as parcelas que ainda vão cair, por mês futuro.
- *
- *  "Sem duplicar": a projeção NUNCA é salva no banco — é só cálculo. E, para
- *  cada série de parcelas (mesma compra em várias faturas), projetamos a
- *  partir da parcela MAIS RECENTE conhecida. Como a próxima parcela ainda
- *  não foi importada (se tivesse, ela seria a mais recente), a projeção
- *  nunca colide com um lançamento real que chegar. */
-export function projecaoFutura(txs: TxParcela[]): MesFuturo[] {
-  // Uma entrada por série, mantendo a parcela de maior número (mais nova).
-  const series = new Map<
-    string,
-    { comp: string; current: number; total: number; cents: number; desc: string; bank: string }
-  >()
-  for (const t of txs) {
-    if (t.kind !== 'expense' || !t.installment) continue
-    const { current, total } = t.installment
-    if (total <= current) continue
-    const desc = t.label ?? t.description
-    const chave = `${desc}|${total}`
-    const atual = series.get(chave)
-    if (!atual || current > atual.current) {
-      series.set(chave, {
-        comp: t.competencia,
-        current,
-        total,
-        cents: t.amount_cents,
-        desc,
-        bank: t.bank,
-      })
+type Parcela = TxParcela & {
+  installment: NonNullable<TxParcela['installment']>
+  documentos: string[]
+}
+
+function ultimasParcelas(origem: string, parcelas: Map<number, Parcela[]>): Set<Parcela> {
+  const recentes = new Set<Parcela>()
+  for (const [, atuais] of [...parcelas].sort(([a], [b]) => a - b)) {
+    const candidatas = atuais.flatMap((atual) => [...recentes].flatMap((anterior) => {
+      if (atual.documentos.some((id) => anterior.documentos.includes(id))) return []
+      const dataAtual = atual.date
+      const dataAnterior = anterior.date
+      // A data posterior à origem pode ser a da cobrança. Quando o PDF
+      // traz dia e mês da compra, o ano inferido pode mudar no aniversário.
+      const mesmoDia = dataAtual && dataAnterior && dataAtual.slice(5) === dataAnterior.slice(5)
+      if (!mesmoDia && dataAtual && dataAnterior && dataAtual.slice(0, 7) <= origem && dataAnterior.slice(0, 7) <= origem) {
+        return []
+      }
+      const prioridadeData = mesmoDia ? Number(dataAtual !== dataAnterior) : 2
+      const diferencaCents = Math.abs(atual.amount_cents - anterior.amount_cents)
+      // A primeira parcela pode carregar o arredondamento da divisão inteira.
+      const tolerancia = anterior.installment.current === 1 ? anterior.installment.total : 1
+      if (diferencaCents > tolerancia) return []
+      return [{ atual, anterior, prioridadeData, diferencaCents }]
+    }))
+    candidatas.sort((a, b) =>
+      a.prioridadeData - b.prioridadeData ||
+      a.diferencaCents - b.diferencaCents ||
+      b.anterior.installment.current - a.anterior.installment.current,
+    )
+    const vinculadas = new Set<Parcela>()
+    for (const { atual, anterior } of candidatas) {
+      if (!vinculadas.has(atual) && recentes.delete(anterior)) vinculadas.add(atual)
     }
+    for (const atual of atuais) recentes.add(atual)
+  }
+  return recentes
+}
+
+/** Projeta a partir da parcela mais recente conhecida de cada compra. */
+export function projecaoFutura(txs: TxParcela[]): MesFuturo[] {
+  // A mesma origem pode reunir compras distintas. Cada parcela mais nova
+  // substitui no máximo uma anterior, inclusive quando encerra a série.
+  const grupos = new Map<string, { origem: string; parcelas: Map<number, Parcela[]> }>()
+  for (const t of txs) {
+    // O número no estorno descreve o crédito já registrado na fatura.
+    if (t.kind !== 'expense' || t.amount_cents < 0 || !t.installment) continue
+    const { current, total } = t.installment
+    const origem = somarMeses(t.competencia, 1 - current)
+    const conta = t.account_id ?? `${t.bank}:sem-conta`
+    const chave = `${conta}|${normalizeMerchant(t.description)}|${total}|${origem}`
+    const grupo = grupos.get(chave) ?? { origem, parcelas: new Map<number, Parcela[]>() }
+    const parcelas = grupo.parcelas.get(current) ?? []
+    const documentos = t.document_id ? [t.document_id, ...(t.document_ids ?? [])] : t.document_ids ?? []
+    parcelas.push({ ...t, installment: t.installment, documentos })
+    grupo.parcelas.set(current, parcelas)
+    grupos.set(chave, grupo)
   }
 
   const meses = new Map<string, MesFuturo>()
-  for (const s of series.values()) {
-    for (let k = 1; k <= s.total - s.current; k++) {
-      const comp = somarMeses(s.comp, k)
-      const mes = meses.get(comp) ?? { competencia: comp, totalCents: 0, itens: [], porBanco: [] }
-      mes.totalCents += s.cents
-      mes.itens.push({
-        descricao: s.desc,
-        parcela: s.current + k,
-        total: s.total,
-        amountCents: s.cents,
-        bank: s.bank,
-      })
-      meses.set(comp, mes)
+  for (const { origem, parcelas } of grupos.values()) {
+    for (const t of ultimasParcelas(origem, parcelas)) {
+      const { current, total } = t.installment
+      for (let k = 1; k <= total - current; k++) {
+        const comp = somarMeses(t.competencia, k)
+        const mes = meses.get(comp) ?? { competencia: comp, totalCents: 0, itens: [], porBanco: [] }
+        mes.totalCents += t.amount_cents
+        mes.itens.push({
+          descricao: nomeExibido(t),
+          parcela: current + k,
+          total,
+          amountCents: t.amount_cents,
+          bank: t.bank,
+          accountId: t.account_id ?? null,
+        })
+        meses.set(comp, mes)
+      }
     }
   }
   for (const m of meses.values()) {
@@ -312,7 +399,7 @@ export function porEstabelecimento<T extends TxComEstabelecimento>(
     const merchant = normalizeMerchant(t.description)
     const atual = mapa.get(merchant) ?? {
       merchant,
-      rotulo: merchant,
+      rotulo: caixaDeTitulo(merchant),
       totalCents: 0,
       contagem: 0,
       maiorRotulado: -1,
@@ -339,17 +426,17 @@ export function porEstabelecimento<T extends TxComEstabelecimento>(
     }))
 }
 
-/** Variação do período contra o anterior, como fração com sinal
- *  (`0.22` = +22%).
- *
- *  `null` quando não há período anterior com que comparar. Esse retorno é o
- *  ponto do arquivo: sem base, qualquer gasto seria "+∞%", e um número
- *  inventado num tile é pior que tile nenhum — a UI esconde em vez de
- *  preencher. O contrário (atual zerado, anterior com dado) É comparável:
- *  gastou antes e não gastou agora é -100%, e isso informa. */
-export function variacaoPct(atualCents: number, anteriorCents: number): number | null {
-  if (anteriorCents === 0) return null
-  return (atualCents - anteriorCents) / anteriorCents
+export type VariacaoDoPeriodo =
+  | { tipo: 'percentual'; fracao: number }
+  | { tipo: 'valor'; diferencaCents: number }
+
+/** Com base zero ou negativa, o valor informa a direção da mudança sem
+ * dividir por zero nem inverter o sinal quando houve estorno líquido. */
+export function variacaoDoPeriodo(atualCents: number, anteriorCents: number): VariacaoDoPeriodo {
+  const diferencaCents = atualCents - anteriorCents
+  return anteriorCents > 0
+    ? { tipo: 'percentual', fracao: diferencaCents / anteriorCents }
+    : { tipo: 'valor', diferencaCents }
 }
 
 export type GrupoDia<T> = {
