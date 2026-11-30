@@ -173,6 +173,8 @@ JORNADAS = [
      [("ver-texto", "Comparação disponível")], 6),
     ("situacao-fontes-diferentes", "/demo.html?tela=situacao&amostra=fontes-diferentes&janela=3&comparar=1", [],
      [("ver-texto", "Fontes diferentes")], 6),
+    ("situacao-extrato-parcial", "/demo.html?tela=situacao&amostra=extrato-parcial&janela=3&comparar=1", [],
+     [("ver-texto", "Cobertura incompleta")], 6),
     ("alertas-painel", "/demo.html?tela=painel&amostra=alertas&ref=2026-07-15&p=mes", [],
      [("ver-texto", "Fatura paga a menor"), ("ver-texto", "Comprometimento de renda")], 6),
     ("alertas-painel-claro", "/demo.html?tela=painel&amostra=alertas&ref=2026-07-15&p=mes&tema=claro", [],

@@ -28,6 +28,14 @@ const rotuloComparacao = {
   disponivel: 'situacao.comparacaoDisponivel',
   'meses-insuficientes': 'situacao.comparacaoIndisponivel',
   'fontes-diferentes': 'situacao.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'situacao.comparacaoCoberturaIncompleta',
+} as const
+
+const ajudaComparacao = {
+  disponivel: 'situacao.comparacaoAjuda',
+  'meses-insuficientes': 'situacao.comparacaoAjuda',
+  'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
 } as const
 
 function rotuloMes(competencia: string): string {
@@ -170,9 +178,7 @@ export function SituacaoFinanceira() {
                 </div>
               ) : (
                 <p className="mt-5 rounded-lg border border-dashed border-carvao-600 bg-afundado p-4 text-sm text-tinta-fraca">
-                  {t(relatorio.comparacao === 'fontes-diferentes'
-                    ? 'relatorios.comparacaoFontesDiferentes'
-                    : 'situacao.comparacaoAjuda')}
+                  {t(ajudaComparacao[relatorio.comparacao])}
                 </p>
               )}
             </Cartao>

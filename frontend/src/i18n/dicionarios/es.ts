@@ -266,6 +266,7 @@ export const es: Dicionario = {
   'relatorios.mesesTitulo': 'Meses que respaldan el informe',
   'relatorios.comparacaoDisponivel': 'Los intervalos tienen la misma duración, transacciones en todos los meses y las mismas fuentes de documentos.',
   'relatorios.comparacaoFontesDiferentes': 'La comparación no está disponible cuando las cuentas o los tipos de documento varían entre los meses.',
+  'relatorios.comparacaoCoberturaIncompleta': 'La comparación requiere extractos que acrediten la cobertura completa de los meses.',
   'relatorios.comparacaoBloqueada': 'La comparación no está disponible mientras algún intervalo tenga meses sin transacciones.',
   'relatorios.foraDaJanela': '{mes} quedó fuera de la ventana: falta {fontes}, que el mes anterior tiene. Importa el documento y vuelve.',
   'relatorios.fonteDocumento': '{tipo} ({banco})',
@@ -362,6 +363,7 @@ export const es: Dicionario = {
 
   'variacao.subiu': '{pct}% por encima del período anterior',
   'variacao.caiu': '{pct}% por debajo del período anterior',
+  'variacao.baseAnual': 'Comparación anual de {inicio} a {fim} en ambos años.',
   'variacao.igual': 'igual que el período anterior',
 
   'rec.titulo': 'Recurrentes',
@@ -883,6 +885,7 @@ export const es: Dicionario = {
   'situacao.comparacaoDisponivel': 'Comparación disponible',
   'situacao.comparacaoIndisponivel': 'Historial insuficiente',
   'situacao.comparacaoFontesDiferentes': 'Fuentes diferentes',
+  'situacao.comparacaoCoberturaIncompleta': 'Cobertura incompleta',
   'situacao.comparacaoAjuda': 'Importa más meses para comparar tu trayectoria con seguridad.',
   'situacao.linhaTempoTitulo': 'Línea de tiempo financiera',
   'situacao.linhaTempoDescricao': 'Las barras muestran el resultado mensual. Selecciona un mes para destacarlo en el gráfico.',

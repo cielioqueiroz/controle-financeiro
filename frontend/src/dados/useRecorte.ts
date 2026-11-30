@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { filtrar, agregar, variacaoPct } from '../domain/agrupar'
-import { competenciasComMesmasFontes } from '../domain/relatorios'
+import { avaliarComparacao, compararAnos } from '../domain/relatorios'
 import { mover } from './periodo'
 import { useDados } from './DadosProvider'
 import { useFiltros } from './useFiltros'
@@ -52,21 +52,35 @@ export function useRecorte() {
    *  competência) — repetir essa lógica na página seria o caminho para as
    *  duas divergirem na primeira mudança. */
   const variacao = useMemo(() => {
-    if (!visiveis) return { gasto: null, entradas: null }
+    const semVariacao = { gasto: null, entradas: null, mesFinalAnual: null, coberturaIncompleta: false }
+    if (!visiveis) return semVariacao
+
+    const documentos = docsSaldo.filter((doc) => filtros.banco === 'geral' || doc.bank === filtros.banco)
+    if (filtros.periodo === 'ano') {
+      const comparacao = compararAnos(visiveis, filtros.ref.getFullYear(), documentos)
+      if (!comparacao) return semVariacao
+      return {
+        ...semVariacao,
+        gasto: variacaoPct(comparacao.atual.gastoCents, comparacao.anterior.gastoCents),
+        entradas: variacaoPct(comparacao.atual.entradasCents, comparacao.anterior.entradasCents),
+        mesFinalAnual: comparacao.mesFinal,
+      }
+    }
+
     const refAnterior = mover(filtros.periodo, filtros.ref, -1)
     const txsAnteriores = filtrar(visiveis, filtros.periodo, refAnterior)
     if (filtros.periodo === 'mes') {
-      const documentos = docsSaldo.filter((doc) => filtros.banco === 'geral' || doc.bank === filtros.banco)
-      if (!competenciasComMesmasFontes(
+      const comparacao = avaliarComparacao([
         { competencia: competencia(filtros.ref), transacoes: txs },
         { competencia: competencia(refAnterior), transacoes: txsAnteriores },
-        documentos,
-      )) {
-        return { gasto: null, entradas: null }
+      ], documentos)
+      if (comparacao !== 'disponivel') {
+        return { ...semVariacao, coberturaIncompleta: comparacao === 'cobertura-incompleta' }
       }
     }
     const anterior = agregar(txsAnteriores)
     return {
+      ...semVariacao,
       gasto: variacaoPct(resumo.gastoCents, anterior.gastoCents),
       entradas: variacaoPct(resumo.entradasCents, anterior.entradasCents),
     }

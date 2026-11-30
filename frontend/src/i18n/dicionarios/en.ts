@@ -266,6 +266,7 @@ export const en: Dicionario = {
   'relatorios.mesesTitulo': 'Months behind this report',
   'relatorios.comparacaoDisponivel': 'The intervals have the same length, transactions in every month, and the same document sources.',
   'relatorios.comparacaoFontesDiferentes': 'Comparison is unavailable when accounts or document types differ across months.',
+  'relatorios.comparacaoCoberturaIncompleta': 'The comparison needs bank statements that establish full coverage of the months.',
   'relatorios.comparacaoBloqueada': 'Comparison is unavailable while either interval has months without transactions.',
   'relatorios.foraDaJanela': '{mes} was left out of the window: {fontes} is missing, and the previous month has it. Import the document and it comes back.',
   'relatorios.fonteDocumento': '{tipo} ({banco})',
@@ -362,6 +363,7 @@ export const en: Dicionario = {
 
   'variacao.subiu': '{pct}% above the previous period',
   'variacao.caiu': '{pct}% below the previous period',
+  'variacao.baseAnual': 'Year-over-year comparison from {inicio} to {fim} in both years.',
   'variacao.igual': 'same as the previous period',
 
   'rec.titulo': 'Recurring',
@@ -883,6 +885,7 @@ export const en: Dicionario = {
   'situacao.comparacaoDisponivel': 'Comparison available',
   'situacao.comparacaoIndisponivel': 'Not enough history',
   'situacao.comparacaoFontesDiferentes': 'Different sources',
+  'situacao.comparacaoCoberturaIncompleta': 'Incomplete coverage',
   'situacao.comparacaoAjuda': 'Import more months to compare your journey safely.',
   'situacao.linhaTempoTitulo': 'Financial timeline',
   'situacao.linhaTempoDescricao': 'Bars show each month’s result. Select a month to highlight it in the chart.',

@@ -23,7 +23,7 @@ import { ehDivida, nomeCategoria } from '../domain/categorize/categorias'
 import { comprometimentoDeRenda } from '../domain/comprometimento'
 import { faturasPagasAMenor } from '../domain/link/quitacao-parcial'
 import { temaDoBanco } from '../domain/banks'
-import { dataLongaDe } from '../domain/normalize/data'
+import { dataLongaDe, mesAbrev } from '../domain/normalize/data'
 import { formatarDecimal } from '../domain/normalize/percentual'
 import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { useDados } from '../dados/DadosProvider'
@@ -522,6 +522,18 @@ export function Painel({ onAprendeu }: Props) {
                   </Tile>
                 </motion.div>
               </div>
+
+              {variacao.mesFinalAnual !== null && (variacao.gasto !== null || variacao.entradas !== null) && (
+                <p className="text-xs text-tinta-fraca">
+                  {t('variacao.baseAnual', {
+                    inicio: mesAbrev(new Date(filtros.ref.getFullYear(), 0, 1)),
+                    fim: mesAbrev(new Date(filtros.ref.getFullYear(), variacao.mesFinalAnual - 1, 1)),
+                  })}
+                </p>
+              )}
+              {variacao.coberturaIncompleta && (
+                <p className="text-xs text-tinta-fraca">{t('relatorios.comparacaoCoberturaIncompleta')}</p>
+              )}
 
               {numeroAberto && composicaoAberta && composicaoAberta.itens.length > 0 && (
                 <div className="screen-only">

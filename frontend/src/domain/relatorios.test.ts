@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analisarRelatorio, competenciasComMesmasFontes } from './relatorios'
+import { analisarRelatorio, avaliarComparacao, compararAnos, type DocDaJanela } from './relatorios'
 import type { TxAgrupavel } from './agrupar'
 
 type TxComFonte = TxAgrupavel & { bank?: string; doc_type?: string; account_id?: string }
@@ -7,6 +7,14 @@ type TxComFonte = TxAgrupavel & { bank?: string; doc_type?: string; account_id?:
 function tx(competencia: string, over: Partial<TxComFonte> = {}): TxComFonte {
   return { competencia, date: `${competencia}-10`, amount_cents: 10000,
     kind: 'expense', category_slug: 'outros', ...over }
+}
+
+function extratoDoMes(competencia: string, origem: Partial<DocDaJanela> = {}): DocDaJanela {
+  const [ano, mes] = competencia.split('-').map(Number)
+  return {
+    bank: 'bb', doc_type: 'extrato', period_start: competencia + '-01',
+    period_end: new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10), ...origem,
+  }
 }
 
 describe('Relatórios — janelas de calendário', () => {
@@ -84,15 +92,19 @@ describe('Relatórios — mês final incompleto', () => {
   const extrato = doc('bb', 'extrato')
   const fatura = doc('nubank', 'fatura')
 
+  const mesesCompletos = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']
   function seisMesesCompletos() {
-    return ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].flatMap((m) => [
+    return mesesCompletos.flatMap((m) => [
       tx(m, { amount_cents: 400000, ...fatura }),
       tx(m, { kind: 'income', amount_cents: -600000, ...extrato }),
     ])
   }
 
   it('deixa de fora o mês que só tem a fatura que vence adiante', () => {
-    const r = analisarRelatorio([...seisMesesCompletos(), tx('2026-11', { amount_cents: 350000, ...fatura })], 3)!
+    const r = analisarRelatorio(
+      [...seisMesesCompletos(), tx('2026-11', { amount_cents: 350000, ...fatura })],
+      3, mesesCompletos.map((mes) => extratoDoMes(mes)),
+    )!
     expect(r.atual.fim).toBe('2026-10')
     expect(r.atual.inicio).toBe('2026-08')
     expect(r.taxaEconomiaAtualPct).toBeCloseTo(33.33, 1)
@@ -178,14 +190,14 @@ describe('Comparação mensal por fonte', () => {
   const anterior = { competencia: '2026-06', transacoes: [tx('2026-06', fatura)] }
 
   it('oculta a comparação quando só um mês tem o extrato', () => {
-    expect(competenciasComMesmasFontes(atual, anterior, [])).toBe(false)
-    expect(competenciasComMesmasFontes(anterior, atual, [])).toBe(false)
+    expect(avaliarComparacao([atual, anterior], [])).toBe('fontes-diferentes')
+    expect(avaliarComparacao([anterior, atual], [])).toBe('fontes-diferentes')
   })
 
   it('reconhece o extrato importado mesmo sem transações', () => {
-    expect(competenciasComMesmasFontes(atual, anterior, [
-      { ...extrato, period_end: '2026-06-30' },
-    ])).toBe(true)
+    expect(avaliarComparacao([atual, anterior], [
+      extratoDoMes('2026-06', extrato), extratoDoMes('2026-07', extrato),
+    ])).toBe('disponivel')
   })
 })
 
@@ -212,11 +224,33 @@ describe('Comparação entre janelas por conta', () => {
     expect(relatorio.taxaEconomiaAnteriorPct).toBeNull()
   })
 
+  it('mantém o total de junho e oculta a variação quando o extrato só vai até dia 5', () => {
+    const documentos = meses.map((mes, indice) => ({
+      ...conta,
+      period_start: mes + '-01',
+      period_end: indice === 5 ? mes + '-05' : new Date(Date.UTC(2026, indice + 1, 0)).toISOString().slice(0, 10),
+    }))
+    const relatorio = analisarRelatorio(meses.map((mes) => tx(mes, conta)), 3, documentos)!
+
+    expect(relatorio.atual.fim).toBe('2026-06')
+    expect(relatorio.atual.resumo?.gastoCents).toBe(30000)
+    expect(relatorio.comparavel).toBe(false)
+    expect(relatorio.variacaoGastoPct).toBeNull()
+  })
+
+  it('reúne extratos contíguos da mesma conta que atravessam os meses', () => {
+    const relatorio = analisarRelatorio(meses.map((mes) => tx(mes, conta)), 3, [
+      extratoDoMes('2026-01', { ...conta, period_end: '2026-02-14' }),
+      extratoDoMes('2026-06', { ...conta, period_start: '2026-02-15' }),
+    ])!
+    expect(relatorio.comparavel).toBe(true)
+  })
+
   it('compara quando o extrato da mesma conta foi importado sem transações', () => {
     const relatorio = analisarRelatorio([
       ...meses.map((mes) => tx(mes, conta)),
       ...meses.slice(1).map((mes) => tx(mes, outraConta)),
-    ], 3, [{ ...outraConta, period_end: '2026-01-31' }])!
+    ], 3, meses.flatMap((mes) => [extratoDoMes(mes, conta), extratoDoMes(mes, outraConta)]))!
 
     expect(relatorio.comparavel).toBe(true)
     expect(relatorio.variacaoGastoPct).toBe(20)
@@ -226,9 +260,19 @@ describe('Comparação entre janelas por conta', () => {
     const anterior = { competencia: '2026-05', transacoes: [tx('2026-05', conta), tx('2026-05', outraConta)] }
     const atual = { competencia: '2026-06', transacoes: [tx('2026-06', conta)] }
 
-    expect(competenciasComMesmasFontes(atual, anterior, [])).toBe(false)
-    expect(competenciasComMesmasFontes(atual, anterior, [
-      { ...outraConta, period_end: '2026-06-30' },
-    ])).toBe(true)
+    expect(avaliarComparacao([atual, anterior], [])).toBe('fontes-diferentes')
+    expect(avaliarComparacao([atual, anterior], ['2026-05', '2026-06']
+      .flatMap((mes) => [extratoDoMes(mes, conta), extratoDoMes(mes, outraConta)]))).toBe('disponivel')
+  })
+})
+
+describe('Comparação anual por competência', () => {
+  it('para no primeiro mês parcial, mesmo quando há dados em meses posteriores', () => {
+    const origem = { bank: 'bb', doc_type: 'extrato', account_id: 'conta-1' }
+    const meses = ['2025-01', '2025-02', '2025-03', '2026-01', '2026-02', '2026-03']
+    const documentos = meses.map((mes) => extratoDoMes(mes, mes === '2026-02'
+      ? { ...origem, period_end: '2026-02-15' } : origem))
+    const comparacao = compararAnos(meses.map((mes, i) => tx(mes, { ...origem, amount_cents: 10000 + i * 1000 })), 2026, documentos)
+    expect(comparacao).toMatchObject({ mesFinal: 1, atual: { gastoCents: 13000 }, anterior: { gastoCents: 10000 } })
   })
 })
