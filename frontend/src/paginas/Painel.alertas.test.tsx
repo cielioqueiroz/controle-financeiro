@@ -57,7 +57,7 @@ beforeEach(() => vi.clearAllMocks())
 
 // Auditoria de 30/10, item 2.3.
 describe('Painel — alertas que o documento já permite', () => {
-  it('acusa a fatura paga a menor, com o que sobrou para o rotativo', async () => {
+  it('informa o valor pago e o que ficou sem pagamento confirmado', async () => {
     abrir(
       [tx(), tx({ description: 'PAGTO FATURA NUBANK', kind: 'card_payment', amount_cents: 80000, doc_type: 'extrato', bank: 'bradesco', document_id: 'ext-jun' })],
       [
@@ -66,9 +66,20 @@ describe('Painel — alertas que o documento já permite', () => {
       ],
     )
     expect(await screen.findByText('Fatura paga a menor')).toBeInTheDocument()
-    expect(screen.getByText(/era de R\$ 2\.000,00, e o pagamento encontrado nos seus documentos foi de R\$ 800,00\. Os R\$ 1\.200,00 restantes vão para o rotativo/))
+    expect(screen.getByText(/Os documentos mostram R\$ 800,00 em pagamentos e R\$ 1\.200,00 sem pagamento confirmado/))
       .toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Ver faturas/ })).toBeInTheDocument()
+  })
+
+  it('mostra pagamento sem vínculo sem atribuir o saldo a outro cartão', async () => {
+    abrir(
+      [tx(), tx({ description: 'PAGTO FATURA BRADESCO', kind: 'card_payment', amount_cents: 80000, doc_type: 'extrato', bank: 'bradesco', document_id: 'ext-jun' })],
+      [doc({ id: 'fat-jun', declared_total: 200000 }),
+        doc({ id: 'ext-jun', bank: 'bradesco', account_id: 'conta', doc_type: 'extrato', period_end: '2026-06-30' })],
+    )
+
+    expect(await screen.findByText(/pagamentos sem vínculo confirmado com uma fatura/)).toBeInTheDocument()
+    expect(screen.queryByText('Fatura paga a menor')).not.toBeInTheDocument()
   })
 
   it('diz o comprometimento e que a faixa não é norma do Banco Central', async () => {

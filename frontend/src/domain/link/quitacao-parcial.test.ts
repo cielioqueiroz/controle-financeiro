@@ -23,6 +23,7 @@ const extrato = (over: Partial<DocParaQuitacao> = {}): DocParaQuitacao => ({
 
 const pagamento = (over: Partial<TxQuitacaoParcial> = {}): TxQuitacaoParcial => ({
   date: '2026-06-10',
+  description: 'PAGTO FATURA NUBANK',
   amount_cents: 80000,
   kind: 'card_payment',
   doc_type: 'extrato',
@@ -48,6 +49,15 @@ describe('faturasPagasAMenor', () => {
         fonte: 'extrato',
       },
     ])
+  })
+
+  it('ignora pagamento de outro emissor mesmo com uma única fatura na janela', () => {
+    const pagamentoBradesco = pagamento({ description: 'PAGTO FATURA BRADESCO' })
+    expect(faturasPagasAMenor([pagamentoBradesco], [fatura(), extrato()])).toEqual([])
+  })
+
+  it.each(['PAGTO FATURA', 'PAGTO FATURA NUBANK BRADESCO'])('ignora descrição sem emissor inequívoco: %s', (description) => {
+    expect(faturasPagasAMenor([pagamento({ description })], [fatura(), extrato()])).toEqual([])
   })
 
   it('soma dois pagamentos parciais da mesma fatura', () => {
@@ -108,12 +118,10 @@ describe('faturasPagasAMenor', () => {
     expect(faturasPagasAMenor(txs, [fatura()])).toEqual([])
   })
 
-  // Mesma regra de unicidade da 0009: com duas faturas em aberto na janela,
-  // não dá para saber qual delas o pagamento do extrato quis pagar.
-  it('cala quando o pagamento do extrato cabe em duas faturas', () => {
+  it('cala quando o pagamento cabe em dois cartões do mesmo emissor', () => {
     const docs = [
       fatura(),
-      fatura({ id: 'fat-bra', bank: 'bradesco', account_id: 'cartao-bra', period_end: '2026-06-12' }),
+      fatura({ id: 'fat-nu-2', account_id: 'cartao-nu-2', period_end: '2026-06-12' }),
       extrato(),
     ]
     expect(faturasPagasAMenor([pagamento()], docs)).toEqual([])
@@ -122,10 +130,10 @@ describe('faturasPagasAMenor', () => {
   it('não conta como concorrente a fatura que já foi quitada inteira', () => {
     const docs = [
       fatura(),
-      fatura({ id: 'fat-bra', bank: 'bradesco', account_id: 'cartao-bra', period_end: '2026-06-12', declared_total: 50000 }),
+      fatura({ id: 'fat-nu-2', account_id: 'cartao-nu-2', period_end: '2026-06-12', declared_total: 50000 }),
       extrato(),
     ]
-    const txs = [pagamento(), pagamento({ amount_cents: 50000, vinculo_document_id: 'fat-bra' })]
+    const txs = [pagamento(), pagamento({ amount_cents: 50000, vinculo_document_id: 'fat-nu-2' })]
     expect(faturasPagasAMenor(txs, docs).map((a) => a.faturaId)).toEqual(['fat-jun'])
   })
 

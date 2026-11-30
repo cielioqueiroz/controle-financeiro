@@ -125,7 +125,7 @@ describe('Procedencia', () => {
       />,
     )
     expect(screen.getByRole('note')).toHaveTextContent(
-      'R$ 1.500,00 em pagamento de fatura sem a fatura correspondente importada',
+      'R$ 1.500,00 em pagamentos sem vínculo confirmado com uma fatura',
     )
   })
 

@@ -93,10 +93,11 @@ _Em código_: `liquidoCurtoPrazo` (`domain/folego.ts`)
 _Evitar_: patrimônio, saldo líquido, disponível
 
 **Dias de fôlego**:
-Quantos dias o dinheiro de hoje dura no ritmo do **gasto real** médio dos
-últimos 90 dias, contados até a data do saldo mais recente. Parte do **líquido
-de curto prazo** quando ele existe; senão, do saldo. Com menos de 30 dias de
-histórico, cala.
+Estimativa de quantos dias duraria o **Saldo** ao ritmo do **gasto real**
+médio, sem novas entradas. A janela tem de 30 a 90 dias, cobertos por
+extratos da mesma conta de cada saldo. Os saldos precisam da mesma data-base.
+Com fatura ou pagamento de cartão na janela, o indicador fica indisponível
+até que seja possível conferir a cobertura e as obrigações dos cartões.
 _Em código_: `diasDeFolego` (`domain/folego.ts`)
 _Evitar_: autonomia, reserva, runway (em código)
 

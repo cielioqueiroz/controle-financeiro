@@ -76,9 +76,11 @@ O histórico completo, com o porquê de cada decisão, está em
   mentira).
 ## Fila de trabalho, em ordem
 
-1. Revisar Dias de fôlego com documentos que indiquem de forma confiável
-   o início e o fim da cobertura diária. Para faturas, o vencimento
-   persistido serve à competência. Ver os limites na ADR-0027.
+1. Completar Dias de fôlego para cartões e extratos cujo período pode ser
+   inferido. A primeira correção condiciona a estimativa aos saldos alinhados
+   e à cobertura contínua por conta, conforme a
+   [ADR-0028](./adr/0028-folego-e-quitacao-exigem-evidencia.md).
+2. Tratar extratos parciais nos comparativos e alinhar janelas anuais.
 
 ## Rotina de verificação
 
