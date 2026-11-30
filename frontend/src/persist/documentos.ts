@@ -58,7 +58,7 @@ export async function puxarSaldos(): Promise<DocDoPainel[]> {
   const { data, error, count } = await neon
       .from('documents')
       .select(
-        'id, bank, account_id, doc_type, period_end, declared_total, end_balance_cents, total_open_balance, next_invoice_balance, next_close_date, future_installments_total',
+        'id, bank, account_id, doc_type, period_start, period_end, declared_total, end_balance_cents, total_open_balance, next_invoice_balance, next_close_date, future_installments_total',
         { count: 'exact' },
       )
   if (error) throw error

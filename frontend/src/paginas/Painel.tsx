@@ -727,7 +727,7 @@ export function Painel({ onAprendeu }: Props) {
                 </div>
               </section>
             )}
-            <Folego saldos={saldos} abertos={abertos} txs={todas ?? []} />
+            <Folego saldos={saldos} abertos={abertos} documentos={docsSaldo} txs={todas ?? []} />
             <ProximosCompromissos meses={futuros} href={`/recorrencias${escreverFiltros(filtros)}`} />
           </SecaoExpansivel>
         </div>

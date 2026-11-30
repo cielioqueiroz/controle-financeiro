@@ -1,5 +1,8 @@
+import { normalizar } from '../consulta'
+
 export type TxQuitacaoParcial = {
   date: string
+  description: string
   amount_cents: number
   kind: string
   doc_type: string
@@ -48,26 +51,20 @@ function naJanela(data: string, vencimento: string): boolean {
   return antes <= DIAS_ANTES && antes >= -DIAS_DEPOIS
 }
 
-/** Faturas que os documentos mostram pagas só em parte.
- *
- *  A quitação só ganha evidência com o valor inteiro (ADR-0021), então o
- *  pagamento parcial fica sem vínculo e sem aviso, e o resto vai para o
- *  rotativo. Aqui o navegador não grava conclusão nenhuma: só lê o que já
- *  está salvo e aponta a diferença.
- *
- *  O pagamento vem de uma de duas fontes, nesta ordem:
- *
- *  1. **A fatura seguinte do mesmo cartão**, que registra o pagamento
- *     recebido. É o próprio cartão dizendo quanto entrou, sem ambiguidade de
- *     destino. Quando existe, o extrato não é somado: seria o mesmo dinheiro
- *     duas vezes.
- *  2. **O extrato**, com a mesma regra de unicidade da 0009: um pagamento
- *     que cabe na janela de duas faturas em aberto não é de nenhuma. E o
- *     extrato precisa cobrir o vencimento, senão o resto do pagamento pode
- *     só não ter sido importado ainda.
- *
- *  Sem pagamento nenhum, cala. O app não sabe se a conta que pagou foi
- *  importada, e "não pagou" seria uma acusação sem documento. */
+const NOMES_DO_EMISSOR = [
+  ['nubank', /\b(?:nubank|nu pagamentos)\b/],
+  ['bradesco', /\bbradesco\b/],
+  ['bb', /\bbanco do brasil\b/],
+  ['sicredi', /\bsicredi\b/],
+  ['sicoob', /\bsicoob\b/],
+  ['mercadopago', /\bmercado ?pago\b/],
+  ['caixa', /\b(?:caixa economica|(?:fatura|cartao) caixa)\b/],
+] as const
+
+/** Prefere o pagamento que a fatura seguinte do mesmo cartão registra.
+ * No extrato, a descrição precisa identificar um único emissor e o
+ * vencimento precisa distinguir uma única fatura desse emissor. O banco
+ * da conta que fez a saída não diz quem recebeu o pagamento. */
 export function faturasPagasAMenor(txs: TxQuitacaoParcial[], docs: DocParaQuitacao[]): FaturaPagaAMenor[] {
   const porId = new Map(docs.map((d) => [d.id, d]))
   const quitadas = new Set(
@@ -79,21 +76,28 @@ export function faturasPagasAMenor(txs: TxQuitacaoParcial[], docs: DocParaQuitac
       && !quitadas.has(d.id),
   )
   const pagamentos = txs.filter((t) => t.kind === 'card_payment')
-  const doExtrato = pagamentos.filter((t) => t.doc_type === 'extrato' && !t.vinculo_document_id)
+  const doExtrato = pagamentos.flatMap((tx) => {
+    if (tx.doc_type !== 'extrato' || tx.vinculo_document_id) return []
+    const descricao = normalizar(tx.description)
+    const emissores = NOMES_DO_EMISSOR.filter(([, nome]) => nome.test(descricao))
+    return emissores.length === 1 ? [{ tx, emissor: emissores[0][0] }] : []
+  })
 
   const achados: FaturaPagaAMenor[] = []
   for (const f of emAberto) {
     const vencimento = f.period_end
-    const naSeguinte = f.account_id === null ? [] : pagamentos.filter((t) =>
-      t.doc_type === 'fatura'
-      && t.document_id !== f.id
-      && porId.get(t.document_id)?.account_id === f.account_id
-      && naJanela(t.date, vencimento))
+    const seguinte = f.account_id === null ? undefined : docs
+      .filter((doc) => doc.doc_type === 'fatura' && doc.account_id === f.account_id
+        && doc.period_end && doc.period_end > vencimento)
+      .sort((a, b) => (a.period_end ?? '').localeCompare(b.period_end ?? ''))[0]
+    const naSeguinte = seguinte ? pagamentos.filter((tx) => tx.document_id === seguinte.id
+      && tx.doc_type === 'fatura' && naJanela(tx.date, vencimento)) : []
     const fonte = naSeguinte.length > 0 ? 'fatura' : 'extrato'
-    const pagos = fonte === 'fatura' ? naSeguinte : doExtrato.filter((t) =>
-      naJanela(t.date, vencimento)
-      && (porId.get(t.document_id)?.period_end ?? '') >= vencimento
-      && emAberto.filter((g) => naJanela(t.date, g.period_end)).length === 1)
+    const pagos = fonte === 'fatura' ? naSeguinte : doExtrato
+      .filter(({ tx, emissor }) => emissor === f.bank && naJanela(tx.date, vencimento)
+        && (porId.get(tx.document_id)?.period_end ?? '') >= vencimento
+        && emAberto.filter((g) => g.bank === emissor && naJanela(tx.date, g.period_end)).length === 1)
+      .map(({ tx }) => tx)
 
     const pagoCents = pagos.reduce((a, t) => a + Math.abs(t.amount_cents), 0)
     if (pagoCents === 0 || pagoCents >= f.declared_total) continue

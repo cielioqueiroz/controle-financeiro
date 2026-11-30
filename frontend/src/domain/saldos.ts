@@ -11,6 +11,7 @@ export type DocParaSaldo = {
   bank: string
   account_id: string | null
   doc_type: string
+  period_start?: string | null
   period_end: string | null
   end_balance_cents: number | null
 }

@@ -1,6 +1,6 @@
 import type { TxAgrupavel } from './agrupar'
 import type { FaturaAberta } from './aberto'
-import type { SaldoConta } from './saldos'
+import { resumirSaldos, type DocParaSaldo, type SaldoConta } from './saldos'
 
 /** Quantos dias de gasto real a média recente cobre. */
 export const JANELA_FOLEGO_DIAS = 90
@@ -51,6 +51,73 @@ export function diasDeFolego(saldoCents: number, referencia: string, txs: TxAgru
     gastoDiarioCents: Math.round(gastoDiario),
     dias: saldoCents <= 0 ? 0 : Math.floor(saldoCents / gastoDiario),
   }
+}
+
+export type TxFolego = TxAgrupavel & { account_id?: string | null; doc_type?: string }
+
+type EstimativaFolego =
+  | { referencia: string; folego: Folego }
+  | { motivo: 'datas-diferentes' | 'cartoes' | 'cobertura' | 'historico' }
+
+// Bradesco pode preencher o período a partir da primeira e da última
+// transação. Os documentos antigos não distinguem esse caso do cabeçalho.
+const EXTRATOS_COM_PERIODO_DECLARADO = new Set(['bb', 'caixa', 'mercadopago', 'nubank', 'sicredi', 'sicoob'])
+
+function cobrePeriodo(documentos: DocParaSaldo[], inicio: number, fim: number): boolean {
+  const intervalos = documentos.flatMap((doc) =>
+    doc.period_start && doc.period_end && EXTRATOS_COM_PERIODO_DECLARADO.has(doc.bank)
+      ? [{ inicio: emDias(doc.period_start), fim: emDias(doc.period_end) }] : [],
+  ).sort((a, b) => a.inicio - b.inicio)
+
+  let proximoDia = inicio
+  for (const intervalo of intervalos) {
+    if (intervalo.fim < proximoDia) continue
+    if (intervalo.inicio > proximoDia) return false
+    proximoDia = intervalo.fim + 1
+    if (proximoDia > fim) return true
+  }
+  return false
+}
+
+export function estimarFolego(
+  saldos: SaldoConta[], txs: TxFolego[], documentos: DocParaSaldo[],
+): EstimativaFolego | null {
+  const { totalCents, datasDiferentes } = resumirSaldos(saldos)
+  if (totalCents === null) return null
+  if (datasDiferentes) return { motivo: 'datas-diferentes' }
+
+  const referencia = saldos[0].date
+  const folego = diasDeFolego(totalCents, referencia, txs)
+  if (!folego) return { motivo: 'historico' }
+
+  const fim = emDias(referencia)
+  const inicio = fim - folego.janelaDias + 1
+  const txsDaJanela = txs.filter((tx) => {
+    const dia = emDias(tx.date)
+    return dia >= inicio && dia <= fim
+  })
+  // O vencimento das faturas não comprova quando termina o período de
+  // compras nem quanto falta pagar na data do saldo.
+  if (documentos.some((doc) =>
+    doc.doc_type === 'fatura' && (doc.period_end === null || emDias(doc.period_end) >= inicio),
+  ) || txsDaJanela.some((tx) => tx.kind === 'card_payment' || tx.doc_type === 'fatura')) {
+    return { motivo: 'cartoes' }
+  }
+
+  const contasComSaldo = new Set(saldos.map((saldo) => saldo.accountId))
+  const extratos = documentos.filter((doc) =>
+    doc.doc_type === 'extrato'
+    && (!doc.period_end || emDias(doc.period_end) >= inicio)
+    && (!doc.period_start || emDias(doc.period_start) <= fim),
+  )
+  if (contasComSaldo.has(null)
+    || txsDaJanela.some((tx) => tx.kind === 'expense' && !contasComSaldo.has(tx.account_id ?? null))
+    || extratos.some((doc) => !contasComSaldo.has(doc.account_id))
+    || saldos.some((saldo) => !cobrePeriodo(extratos.filter((doc) => doc.account_id === saldo.accountId), inicio, fim))) {
+    return { motivo: 'cobertura' }
+  }
+
+  return { referencia, folego }
 }
 
 export type Liquido = {
