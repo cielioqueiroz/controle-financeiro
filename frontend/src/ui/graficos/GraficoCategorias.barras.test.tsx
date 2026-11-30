@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { categoria } from '../../domain/categorize/categorias'
@@ -27,6 +27,22 @@ describe('Onde você gastou', () => {
     expect(endereco).toContain('cat=supermercado')
     expect(endereco).toContain('ref=2026-06')
     expect(endereco).toContain('banco=nubank')
+  })
+
+  it('permite ler os valores completos e os estornos em uma tabela', async () => {
+    const slugs = ['supermercado', 'transporte', 'farmacia', 'padaria', 'vestuario', 'educacao', 'lazer', 'casa', 'pets']
+    const categorias = [
+      ...slugs.map((slug) => ({ cat: categoria(slug), totalCents: 10000, contagem: 1 })),
+      { cat: categoria('beleza'), totalCents: -1500, contagem: 1 },
+    ]
+    render(<MemoryRouter>
+      <GraficoCategorias formato="barras" totalCents={88500} categorias={categorias} />
+    </MemoryRouter>)
+
+    await userEvent.click(screen.getByText('Ver dados', { selector: 'summary' }))
+    const tabela = within(screen.getByRole('table', { name: 'Onde você gastou' }))
+    expect(tabela.getByRole('rowheader', { name: 'Pets' }).parentElement).toHaveTextContent(/100,00.*11%/)
+    expect(tabela.getByRole('rowheader', { name: /Beleza/i }).parentElement).toHaveTextContent(/-R\$\s15,00.*Estorno/)
   })
 
   it('mantém os estornos separados e o gasto real líquido, inclusive quando zera', () => {

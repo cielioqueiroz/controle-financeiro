@@ -1,6 +1,6 @@
 import { extratosCobremPeriodo, type DocParaCobertura } from './cobertura'
 import { taxasFinanceiras } from './trajetoria'
-import { agregar, type Resumo, type TxAgrupavel } from './agrupar'
+import { agregar, variacaoDoPeriodo, type Resumo, type TxAgrupavel } from './agrupar'
 
 export type JanelaRelatorio = 3 | 6 | 12
 export type ComparacaoRelatorio = 'disponivel' | 'meses-insuficientes' | 'fontes-diferentes' | 'cobertura-incompleta'
@@ -200,15 +200,14 @@ export function analisarRelatorio<T extends TxRelatorio>(historico: T[], janela:
     ? avaliarComparacao([...anterior.meses, ...atual.meses], documentos)
     : 'meses-insuficientes'
   const comparavel = comparacao === 'disponivel'
-  const gastoAnterior = anterior.resumo?.gastoCents ?? null
   return {
     atual,
     anterior,
     foraDaJanela,
     comparacao,
     comparavel,
-    variacaoGastoPct: comparavel && gastoAnterior !== null && gastoAnterior > 0
-      ? ((atual.resumo!.gastoCents - gastoAnterior) / gastoAnterior) * 100
+    variacaoGasto: comparavel && atual.resumo && anterior.resumo
+      ? variacaoDoPeriodo(atual.resumo.gastoCents, anterior.resumo.gastoCents)
       : null,
     taxaEconomiaAtualPct: taxaEconomia(atual.resumo),
     taxaEconomiaAnteriorPct: comparavel ? taxaEconomia(anterior.resumo) : null,

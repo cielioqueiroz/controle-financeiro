@@ -19,3 +19,7 @@ uma variação que pode medir apenas a diferença de cobertura.
 - A cobertura usa a mesma regra de Dias de fôlego. Documentos sem datas,
   ou cujo período possa ter sido inferido sem registrar sua origem, não
   comprovam a janela. Ver [ADR-0028](./0028-folego-e-quitacao-exigem-evidencia.md).
+- Com um período anterior comparável, bases positivas produzem variação
+  percentual. Bases zero ou negativas produzem a diferença em reais.
+  Isso evita inverter o sentido da variação depois de um estorno líquido.
+  Sem período anterior comparável, a variação fica indisponível.

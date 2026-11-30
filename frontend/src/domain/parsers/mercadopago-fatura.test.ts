@@ -53,6 +53,7 @@ describe('parseMercadoPagoFatura — a data sem ano', () => {
     // vencimento. O documento diz que fechou em 11/08 e vence em 17/08 —
     // gravar o fechamento jogaria a fatura para a competência errada
     // sempre que os dois caíssem em meses diferentes.
+    expect(r.declaredCoverage).toEqual({ start: new Date(2026, 6, 11), end: new Date(2026, 7, 11) })
     expect(r.period!.end.getDate()).toBe(17)
     expect(r.period!.end.getMonth()).toBe(7) // agosto
   })

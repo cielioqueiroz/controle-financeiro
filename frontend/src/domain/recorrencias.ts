@@ -124,6 +124,17 @@ type Grupo = {
   ocorrencias: TxRecorrente[]
 }
 
+export function identificarRecorrencia(tx: TxRecorrente): { chave: string; tipo: Recorrencia['tipo']; id: string } | null {
+  if (tx.installment) return null
+  if (tx.kind !== 'expense' && tx.kind !== 'income') return null
+  // Estorno de fatura é expense negativo: devolve uma compra, não cobra.
+  if (tx.kind === 'expense' && tx.amount_cents < 0) return null
+  const chave = normalizeMerchant(tx.description)
+  if (!chave) return null
+  const tipo = tx.kind === 'income' ? 'entrada' : 'saida'
+  return { chave, tipo, id: `${tipo}|${chave}` }
+}
+
 /** Detecta o que se repete. Devolve ordenado por valor típico desc.
  *
  *  Três filtros, cada um por um motivo:
@@ -143,16 +154,9 @@ export function detectarRecorrencias(txs: TxRecorrente[]): Recorrencia[] {
   const grupos = new Map<string, Grupo>()
 
   for (const t of txs) {
-    if (t.installment) continue
-    if (t.kind !== 'expense' && t.kind !== 'income') continue
-    // Estorno de fatura é expense negativo: devolve uma compra, não cobra.
-    if (t.kind === 'expense' && t.amount_cents < 0) continue
-    const tipo = t.kind === 'income' ? 'entrada' : 'saida'
-    const chave = normalizeMerchant(t.description)
-    if (!chave) continue
-    // O tipo entra na chave do grupo: um estorno de mesmo nome não pode
-    // entrar na mesma série da cobrança.
-    const id = `${tipo}|${chave}`
+    const identidade = identificarRecorrencia(t)
+    if (!identidade) continue
+    const { chave, tipo, id } = identidade
     const g = grupos.get(id) ?? { chave, tipo, ocorrencias: [] }
     g.ocorrencias.push(t)
     grupos.set(id, g)

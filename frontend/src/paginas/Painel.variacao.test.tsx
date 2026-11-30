@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { DadosProvider } from '../dados/DadosProvider'
 import { Painel } from './Painel'
@@ -92,6 +92,26 @@ describe('Painel — comparação com o período anterior', () => {
     expect(screen.queryByText('20% abaixo do período anterior')).not.toBeInTheDocument()
   })
 
+  it.each([
+    [-10000, 'R$ 200,00 acima do período anterior'],
+    [0, 'R$ 100,00 acima do período anterior'],
+  ])('mostra a diferença em reais quando o gasto anterior é %i centavos', async (anterior, texto) => {
+    abrirEmJunho([
+      tx({ competencia: '2026-05', amount_cents: anterior }),
+      tx({ competencia: '2026-06', amount_cents: 10000 }),
+    ])
+
+    expect(await screen.findByText(texto)).toHaveClass('text-debito')
+    expect(screen.queryByText('200% abaixo do período anterior')).not.toBeInTheDocument()
+  })
+
+  it('não trata um dia anterior sem transações como gasto zero', async () => {
+    abrirEmJunho([tx({ date: '2026-06-15', amount_cents: 10000 })], 'dia')
+
+    expect((await screen.findAllByText('R$ 100,00')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/R\$ 100,00 acima do período anterior/)).not.toBeInTheDocument()
+  })
+
   it('diz quanto caiu quando se gastou menos', async () => {
     abrirEmJunho([
       tx({ competencia: '2026-05', amount_cents: 100000 }),
@@ -100,10 +120,6 @@ describe('Painel — comparação com o período anterior', () => {
     expect(await screen.findByText('20% abaixo do período anterior')).toBeInTheDocument()
   })
 
-  // O caso que motivou o `null` em `variacaoPct`: sem mês anterior, qualquer
-  // gasto seria "+100%" — que não significa "gastou o dobro", significa "não
-  // havia nada antes". Estampar isso no primeiro mês importado seria mentir
-  // para justamente quem ainda não tem repertório para desconfiar.
   it('não mostra comparação nenhuma quando não há mês anterior', async () => {
     abrirEmJunho([tx({ competencia: '2026-06', amount_cents: 122000 })])
     // Espera o painel ter pintado o valor antes de afirmar a ausência: sem
@@ -124,7 +140,9 @@ describe('Painel — comparação com o período anterior', () => {
       tx({ competencia: '2026-05', amount_cents: 100000 }),
       tx({ competencia: '2026-06', amount_cents: 100300 }),
     ])
-    expect(await screen.findByText('igual ao período anterior')).toBeInTheDocument()
+    const resumo = await screen.findByRole('group', { name: 'Resumo financeiro do período' })
+    const gasto = within(resumo).getByText('Gasto real').parentElement!
+    expect(within(gasto).getByText('igual ao período anterior')).toBeInTheDocument()
   })
 
   // A cor não pode seguir só o sinal: receber 10% a mais é bom, gastar 10% a

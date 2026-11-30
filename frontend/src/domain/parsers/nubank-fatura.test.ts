@@ -108,6 +108,7 @@ describe('parseNubankFatura — câmbio', () => {
 
 describe('parseNubankFatura — metadados', () => {
   it('usa o vencimento como fim do período para a competência e a quitação', () => {
+    expect(r.declaredCoverage).toEqual({ start: new Date(2026, 4, 20), end: new Date(2026, 5, 20) })
     expect(r.period).toEqual({
       start: new Date(2026, 4, 20), // 20 MAI
       end: new Date(2026, 5, 29), // vencimento em 29 JUN

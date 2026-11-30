@@ -11,6 +11,8 @@ import { MarcaCategoria } from '../MarcaCategoria'
 import { corCategoria } from '../corCategoria'
 import { useDinheiro } from '../../dados/DiscretoProvider'
 import { escalaRobusta, alturaPct } from './escala-barras'
+import { DadosDoGrafico } from './DadosDoGrafico'
+import { TabelaDoGrafico } from './TabelaDoGrafico'
 
 type Props = {
   formato?: 'donut' | 'barras'
@@ -75,6 +77,9 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
   const totalPositivoCents = positivas.reduce((soma, c) => soma + c.totalCents, 0)
   if (totalPositivoCents === 0 && negativas.length === 0) return null
 
+  const titulo = t(formato === 'barras' ? 'grafico.ondeGastou' : 'dash.porCategoria')
+  const percentual = (valorCents: number) => Math.round((valorCents / totalPositivoCents) * 100)
+  const detalhe = (valorCents: number) => valorCents < 0 ? t('grafico.estorno') : percentual(valorCents) + '%'
   const topo = positivas.slice(0, 8)
   const itens = [...topo, ...negativas]
   const suave = [0.22, 1, 0.36, 1] as const
@@ -110,14 +115,14 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
   return (
     <div className={formato === 'barras' ? 'gastos-por-categoria' : undefined}>
       <div className="mb-5">
-        <p className="rotulo">{t(formato === 'barras' ? 'grafico.ondeGastou' : 'dash.porCategoria')}</p>
+        <p className="rotulo">{titulo}</p>
         <p className="mt-1 text-xs text-tinta-fraca">
           {negativas.length > 0
             ? t('grafico.categoriasComEstornos')
             : dominante
             ? t('grafico.categoriasDominante', {
                 categoria: nomeCategoria(topo[0].cat),
-                pct: Math.round((topo[0].totalCents / totalPositivoCents) * 100),
+                pct: percentual(topo[0].totalCents),
               })
             : t('grafico.categoriasDescricao')}
         </p>
@@ -215,7 +220,7 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
               <span className="categoria-gasto-nome break-words text-tinta-fraca">{nomeCategoria(c.cat)}</span>{' '}
               <span className="categoria-gasto-valor tabular col-start-3 flex flex-wrap justify-between gap-x-3 text-tinta">{formatBRL(c.totalCents)}{' '}
               <span className="text-xs text-tinta-tenue">
-                {c.totalCents < 0 ? t('grafico.estorno') : `${Math.round((c.totalCents / totalPositivoCents) * 100)}%`}{' '}
+                {detalhe(c.totalCents)}{' '}
                 <span className="sr-only">{t(c.totalCents < 0 ? 'fluxoPeriodo.verLancamentos' : 'donut.sufixoFatia')}</span>
               </span>
               </span>
@@ -259,6 +264,16 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
           })}
         </p>
       )}
+      <DadosDoGrafico titulo={titulo} prova="dados-categorias">
+        <TabelaDoGrafico titulo={titulo} rotuloLinha={t('lista.categoria')}
+          linhas={[...positivas, ...negativas].map(({ cat, totalCents }) => ({
+            chave: cat.slug,
+            nome: nomeCategoria(cat),
+            valorCents: totalCents,
+            detalhe: detalhe(totalCents),
+          }))}
+        />
+      </DadosDoGrafico>
     </div>
   )
 }

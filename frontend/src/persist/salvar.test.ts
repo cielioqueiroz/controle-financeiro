@@ -123,6 +123,19 @@ describe('salvarDocumento — o caminho por onde o dinheiro entra', () => {
     expect(falso.chamadas.some((c) => c.op === 'insert')).toBe(false)
   })
 
+  it('grava a cobertura declarada no snapshot sem trocar o vencimento da competência', async () => {
+    montar()
+    const doc = documento({
+      period: { start: new Date(2026, 4, 20), end: new Date(2026, 5, 29) },
+      declaredCoverage: { start: new Date(2026, 4, 20), end: new Date(2026, 5, 20) },
+    })
+    await salvarDocumento(doc, FATURA, BYTES, 'fatura.pdf', [])
+    expect(falso.rpcChamadas[0].parametros.p_documento).toMatchObject({
+      period_end: '2026-06-29',
+      conferencia: { evidencia: { coverage_start: '2026-05-20', coverage_end: '2026-06-20', fechamento_conferido: true } },
+    })
+  })
+
   it('recusa conferência divergente antes de qualquer escrita', async () => {
     montar()
     await expect(salvarDocumento(documento({ declaredTotal: 501 }), FATURA, BYTES, 'f.pdf', []))
