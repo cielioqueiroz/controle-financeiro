@@ -101,6 +101,62 @@ describe('categoriaDe — assinatura vence marketplace (prioridade)', () => {
   })
 })
 
+describe('categoriaDe — dívidas', () => {
+  // Amortização não é encargo (IOF, anuidade, tarifa, juros) nem consumo.
+  const casos: Array<[string, string]> = [
+    ['PAGAMENTO EMPRESTIMO', 'dividas'],
+    ['Débito por dívida Empréstimos Mercado Pago', 'dividas'],
+    ['CONSIGNADO SICOOB', 'dividas'],
+    ['PARCELA FINANCIAMENTO VEICULO', 'dividas'],
+    ['PARC CREDITO PESSOAL', 'dividas'],
+  ]
+  for (const [desc, esperado] of casos) {
+    it(`"${desc}" → ${esperado}`, () => {
+      expect(categoriaDe(tx(desc))).toBe(esperado)
+    })
+  }
+
+  it('encargo do empréstimo continua sendo taxa', () => {
+    expect(categoriaDe(tx('IOF EMPRESTIMO'))).toBe('taxas')
+    expect(categoriaDe(tx('JUROS FINANCIAMENTO'))).toBe('taxas')
+  })
+})
+
+describe('categoriaDe — TIM só como palavra inteira', () => {
+  it('a operadora continua telecom', () => {
+    expect(categoriaDe(tx('TIM S A'))).toBe('telecom')
+    expect(categoriaDe(tx('RECARGA*TIM'))).toBe('telecom')
+  })
+  it('"TIM" dentro de outra palavra não é telecom', () => {
+    expect(categoriaDe(tx('PAGTO ULTIMO BOLETO'))).not.toBe('telecom')
+    expect(categoriaDe(tx('ESTIMATIVA DE SERVICO'))).not.toBe('telecom')
+  })
+})
+
+// O espaço final em 'OI ', 'GOL ', 'UCI ' e 'TED ' fazia de fronteira só de
+// um lado: casava no fim de outra palavra e falhava quando a sigla fechava a
+// descrição.
+describe('categoriaDe — siglas curtas só como palavra inteira', () => {
+  it('casam no fim da descrição', () => {
+    expect(categoriaDe(tx('RECARGA OI'))).toBe('telecom')
+    expect(categoriaDe(tx('PASSAGEM GOL'))).toBe('viagem')
+    expect(categoriaDe(tx('SESSAO UCI'))).toBe('lazer')
+    expect(categoriaDe(tx('ENVIO TED'))).toBe('transferencia')
+  })
+  it('continuam casando no começo e no meio', () => {
+    expect(categoriaDe(tx('OI FIBRA'))).toBe('telecom')
+    expect(categoriaDe(tx('GOL LINHAS AEREAS'))).toBe('viagem')
+    expect(categoriaDe(tx('UCI KINOPLEX'))).toBe('lazer')
+    expect(categoriaDe(tx('TED RECEBIDA'))).toBe('transferencia')
+  })
+  it('não casam no fim de outra palavra', () => {
+    expect(categoriaDe(tx('ACOUGUE BOI GORDO'))).not.toBe('telecom')
+    expect(categoriaDe(tx('MONGOL GRILL'))).not.toBe('viagem')
+    expect(categoriaDe(tx('SALAO LUCI BELEZA'))).not.toBe('lazer')
+    expect(categoriaDe(tx('UNITED AIRLINES'))).not.toBe('transferencia')
+  })
+})
+
 describe('extrairCNPJ', () => {
   it('extrai CNPJ do extrato Nubank', () => {
     expect(extrairCNPJ('IFOOD COM ... - 14.380.200/0001-21 - ITAU')).toBe('14380200000121')

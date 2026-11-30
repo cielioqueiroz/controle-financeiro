@@ -54,14 +54,15 @@ Bradesco — as cores institucionais, as mesmas em toda a tela):
 
 ![Compromissos futuros](docs/img/print-compromissos.png)
 
-**Dois rankings que respondem perguntas diferentes** — e é a diferença que importa:
+**Um ranking, duas perguntas** — "por estabelecimento" ou "por compra", numa alternância:
 
-![Maiores saídas e onde mais saiu dinheiro](docs/img/print-rankings.png)
+![Para onde o dinheiro foi](docs/img/print-rankings.png)
 
-> Repare no **ATACADAO**: à esquerda ele aparece duas vezes, em 3º e 5º, como duas
-> compras de R$ 456 e R$ 321. À direita, somado, ele sobe para **2º com R$ 777**. A
-> lista da esquerda acha a compra única e grande; a da direita acha o ralo que só
-> existe somado — e é justamente esse que passa despercebido.
+> Repare no **ATACADAO**: por compra ele aparece duas vezes, em 3º e 5º, como duas
+> compras de R$ 456 e R$ 321. Por estabelecimento, somado, ele sobe para **2º com
+> R$ 777**. A visão por compra acha a compra única e grande; a por estabelecimento,
+> que é a que abre primeiro, acha o ralo que só existe somado — e é justamente esse
+> que passa despercebido.
 
 ### 📈 Minha situação financeira
 
@@ -87,6 +88,15 @@ quando os dois intervalos têm transações em todos os meses; meses ausentes s�
 marcados no gráfico, sem virarem zero. **Ver meses e documentos** detalha o
 gasto real e a quantidade de documentos por competência. Essa presença não
 garante que todos os documentos de todas as contas foram importados.
+
+**Para onde foram as entradas** é o fluxo do período: à esquerda, as entradas de
+cada banco; à direita, as oito maiores categorias de gasto, as outras juntas e o
+que sobrou. Quando o gasto passa das entradas, o que faltou entra hachurado à
+esquerda; categoria que o estorno deixou negativa entra como **Estornos**. Os
+dois lados fecham no mesmo total, e tudo passa por ele no meio — o documento
+não diz qual conta pagou qual categoria, e o desenho não inventa.
+
+![Para onde foram as entradas](docs/img/print-fluxo-periodo.png)
 
 Os gráficos usam cores distintas para entradas, saídas e resultado, com destaque
 por mouse, teclado ou toque. As categorias mantêm a mesma cor ao mudar de posição
@@ -117,11 +127,11 @@ regras dessa comparação na [spec dos relatórios](docs/specs/002-comparacao-po
 | 🏷️ **Categoriza e aprende** | 30 categorias embutidas; corrigir uma compra ensina o app para as próximas |
 | 🔗 **Não conta o mesmo dinheiro duas vezes** | cruza fatura × extrato e marca quitação e transferência entre contas próprias |
 | 📅 **Dia / Semana / Mês / Ano** | Mês e Ano agrupam por **competência da fatura**; Dia e Semana, pela data da compra |
-| 📊 **Gráficos próprios em SVG** | donut por categoria, saídas por dia, entradas × saídas, parcelas por mês |
+| 📊 **Gráficos próprios em SVG** | donut por categoria, saídas por dia, entradas × saídas, parcelas por mês, fluxo das entradas às categorias |
 | 📈 **Minha situação financeira** | histórico de 3/6/12 meses, melhor e pior mês, fluxo acumulado e categorias do mês mais caro |
-| 📊 **Relatórios financeiros** | receitas, despesas, resultado, economia, categorias, maiores saídas e comparações por janela |
+| 📊 **Relatórios financeiros** | receitas, despesas, resultado, economia, fluxo das entradas às categorias, maiores saídas e comparações por janela |
 | 💡 **Leituras do período** | maior categoria, maior estabelecimento, pico diário e taxa de economia, com links para o detalhe |
-| 🏪 **Onde mais saiu dinheiro** | ranking por estabelecimento, somando as compras repetidas — o gasto que nenhuma lista de "maior compra" mostra |
+| 🏪 **Para onde o dinheiro foi** | ranking por estabelecimento, somando as compras repetidas — o gasto que nenhuma lista de "maior compra" mostra —, com a alternância para a maior compra |
 | 📈 **Compara com o período anterior** | "12% acima do mês passado" nos tiles; some quando não há base de comparação, em vez de inventar um "+100%" |
 | 🔮 **Compromissos futuros** | resume os próximos meses no Painel e projeta todas as parcelas por mês e cartão em Recorrências, sem duplicar quando a fatura chegar |
 | 🔁 **Recorrências e alertas** | detecta assinaturas pelo histórico e avisa quando o valor muda ou a cobrança some |
@@ -493,10 +503,15 @@ O backend próprio foi **descartado**, conforme a
 com a Data API sob RLS; `backend/` guarda as migrações SQL. O upgrade do SDK
 para `^0.7.0-beta` já consta no manifesto.
 
-Em execução na rodada de 18/10/2026: vínculos com documentos do histórico,
-explicação das duas pontas na tela e regras de categoria com operadores. A
-[spec da rodada](docs/superpowers/specs/2026-10-18-pendencias-design.md) e os
-planos registram escopo e critérios; implementação local não significa publicação.
+Entregue até 03/11/2026 (todos com CI verde e em produção): vínculos com
+documentos do histórico e regras de categoria com operadores; fluxo do período;
+"Sem atípicos" nos gráficos; calendário do próximo mês, que já prevê o valor
+reajustado; meses recolhíveis na lista de documentos; a **migração `0014`**, que
+faz o PIX que paga a fatura pelo nome do emissor do cartão contar como quitação,
+não como gasto; e a **janela dos relatórios**, que mantém o mês quando há
+documento importado, mesmo sem transações. A conferência que diverge passa a
+apontar a **linha suspeita** — a que explica sozinha a diferença. O que vem
+a seguir está em [`docs/RETOMADA.md`](docs/RETOMADA.md).
 
 Ainda dependem de prova ou recurso externo:
 
@@ -520,8 +535,8 @@ A confirmação de e-mail funciona por **código de seis dígitos**; confirmaç�
 por link não é uma pendência do fluxo atual.
 
 O histórico completo, com o porquê de cada decisão, está em
-[`docs/ESTADO-ATUAL.md`](docs/ESTADO-ATUAL.md) — é o arquivo para ler antes de retomar
-o trabalho.
+[`docs/ESTADO-ATUAL.md`](docs/ESTADO-ATUAL.md); para **retomar o trabalho**, comece por
+[`docs/RETOMADA.md`](docs/RETOMADA.md) (regras, estado, fila e rotina de verificação).
 
 ---
 

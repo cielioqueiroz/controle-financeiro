@@ -123,6 +123,47 @@ if __name__ == "__main__":
         tokens.update(cores)
     CONTORNO.extend(sorted(cores))
     falhas = medir("CLARO", CLARO) + medir("ESCURO", ESCURO)
+    # Avatar: a inicial é SEMPRE branca sobre a cor escolhida, nos dois temas.
+    # O par é inicial × fundo, não fundo × página — daí ficar fora do laço.
+    avatares = dict(re.findall(r'--color-(avatar-[\w-]+):\s*(#[\da-fA-F]{6})', claro))
+    if not avatares:
+        raise ValueError('Tokens de avatar ausentes no CSS')
+    print(f"\n{'=' * 62}\n  AVATAR (inicial branca)\n{'=' * 62}")
+    for nome, cor in sorted(avatares.items()):
+        r = contraste('#ffffff', cor)
+        ok = r >= 4.5
+        print(f"  [{'OK  ' if ok else 'FALHA'}] {nome:<18} {r:5.2f}:1  (minimo 4.5)")
+        if not ok:
+            falhas.append(('AVATAR', nome, r, 'inicial branca', 4.5))
+    # Botão de perigo: `bg-falha` com `text-carvao-950`, que é a cor da página.
+    # As duas INVERTEM por tema, então o par se mede em cada um. O branco não
+    # serve aqui (2,6:1 no coral do escuro) — o `contraste-perigo.test.ts`
+    # barra a classe; este bloco garante que o par certo continua passando.
+    print(f"\n{'=' * 62}\n  BOTAO DE PERIGO (texto da pagina sobre falha)\n{'=' * 62}")
+    for nome, trecho, tokens in (("CLARO", claro, CLARO), ("ESCURO", escuro, ESCURO)):
+        falha = re.search(r'--color-falha:\s*(#[\da-fA-F]{6})', trecho)
+        if not falha:
+            raise ValueError(f'Token --color-falha ausente no tema {nome}')
+        r = contraste(tokens['pagina'], falha.group(1))
+        ok = r >= 4.5
+        print(f"  [{'OK  ' if ok else 'FALHA'}] {nome:<18} {r:5.2f}:1  (minimo 4.5)")
+        if not ok:
+            falhas.append((nome, 'perigo', r, 'falha', 4.5))
+    # Selo do banco e botão de salvar na prévia: `tinta` sobre `accent`. As
+    # cores são do banco, não do tema. Até 03/11/2026 todos tinham texto
+    # claro, e quatro reprovavam (Mercado Pago 2,7:1).
+    bancos = re.findall(
+        r"(\w+): \{\s*nome: '([^']+)',\s*accent: '(#[\da-fA-F]{6})',[^}]*?tinta: '(#[\da-fA-F]{6})'",
+        (Path(__file__).resolve().parents[1] / 'frontend/src/domain/banks.ts').read_text(encoding='utf-8'))
+    if not bancos:
+        raise ValueError('Temas de banco ausentes em banks.ts')
+    print(f"\n{'=' * 62}\n  SELO DO BANCO (tinta sobre accent)\n{'=' * 62}")
+    for slug, nome, accent, tinta in bancos:
+        r = contraste(tinta, accent)
+        ok = r >= 4.5
+        print(f"  [{'OK  ' if ok else 'FALHA'}] {nome:<18} {r:5.2f}:1  (minimo 4.5)")
+        if not ok:
+            falhas.append(('BANCO', slug, r, 'accent', 4.5))
     print(f"\n{'=' * 62}")
     if falhas:
         print(f"  {len(falhas)} PAR(ES) REPROVAM — corrigir antes de aplicar:")

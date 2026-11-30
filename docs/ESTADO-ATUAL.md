@@ -1,5 +1,795 @@
 # Estado atual do projeto — retomada
 
+## Comparações financeiras por conta — 2026-11-30
+
+- O Painel, Relatórios e Situação financeira conferem se as competências
+  comparadas têm as mesmas contas e tipos de documento. O extrato de uma
+  conta parada conta quando foi importado. A variação desaparece se a
+  fonte mudar, e a Situação financeira explica o motivo.
+- Rótulos e valores da linha do tempo passaram de 9–11 para 12 px.
+- A [ADR-0027](./adr/0027-comparacao-exige-as-mesmas-fontes.md) registra a
+  diferença entre a cobertura da comparação e o fechamento da janela.
+- A revisão de Dias de fôlego depende de datas que provem o período real das
+  faturas. O vencimento, usado na competência, não prova cobertura diária.
+
+## Cópia completa dos dados — 2026-11-06
+
+- A aba "Seus dados" do perfil agora baixa um JSON versionado com perfil,
+  contas, documentos, transações, regras, categorias pessoais, preferências e
+  falhas registradas. O CSV de transações continua disponível separadamente.
+- A leitura passava pela sessão autenticada e pela RLS das sete tabelas. A
+  migração 0015 acrescenta `document_transactions` à cópia integral. Categorias
+  globais ficam fora porque não pertencem à pessoa.
+- Cada consulta exige a contagem exata do banco; se a Data API truncar uma
+  resposta, o download falha em vez de entregar silenciosamente uma cópia
+  incompleta. Os PDFs originais não entram porque nunca saem do aparelho.
+
+## Trusted Types na CSP — 2026-11-06
+
+- A CSP agora exige Trusted Types nos sinks de script e permite somente a
+  política `default`. Ela não converte HTML nem código: aceita exclusivamente o
+  worker versionado do pdf.js e o blob próprio usado pelos polyfills.
+- O medidor de CSP passou a exigir as diretivas e a provar o bloqueio de HTML
+  cru, política adicional, script externo, inline e `eval`.
+- O medidor de PDF agora serve o build com a CSP real. O motor abriu o PDF
+  sintético nos quatro cenários, inclusive Chrome 118 e os dois polyfills.
+- Decisão e limites em `docs/adr/0024-trusted-types-sem-politica-html.md`.
+
+## Alertas de recorrência e fixture do Mercado Pago — 2026-11-05
+
+- O alerta `valor-mudou` só compara o último total quando houve uma ocorrência
+  naquela competência. Salário e férias com a mesma descrição deixam de parecer
+  um reajuste de R$ 3.000 para R$ 11.900. O calendário já aplicava essa proteção.
+- A fatura real do Mercado Pago de outubro virou fixture anonimizado com seis
+  páginas e 291 itens. O teste do parser usa esse documento completo para provar
+  o pagamento anterior como crédito e a conferência de R$ 867,79 ao centavo.
+- O gerador ganhou a entrada da nova amostra e termos adicionais na auditoria de
+  anonimização. Os testes focados de recorrência, calendário e parser passaram.
+
+## Fluxo interativo, comparação mensal e estornos por categoria — 2026-11-05
+
+- #71 mesclado na `main`. O fluxo do período mostra nome, valor e percentual ao
+  passar o mouse ou focar uma faixa; o toque fixa o destaque no celular.
+- O Painel só compara meses com as mesmas fontes por banco e tipo de documento.
+  Documento importado sem transações conta como fonte presente.
+- O donut distribui as saídas positivas e lista categorias que ficaram negativas
+  como estornos, com o gasto líquido identificado à parte.
+- `npm run verificar` passou localmente e o PR teve todos os checks verdes.
+  Overflow e axe locais não concluíram porque o ambiente recusou a conexão com o
+  servidor de desenvolvimento.
+
+## A divergência aponta a linha suspeita — 2026-11-03
+
+- Em `feat/divergencia-aponta-linha-2`, a partir da `main` (`97fa842`, já com
+  tudo até o #69). Primeira melhoria do relatório de 03/11, escolhida pelo
+  dono. Nasceu da fatura do Mercado Pago de outubro: a prévia dizia "O total
+  não fechou" e a diferença (R$ 820,76) era exatamente o valor de uma linha —
+  com a linha na tela, o dono teria achado o problema sozinho.
+- `domain/validate/suspeitas.ts`: `linhasSuspeitas(result, comparacao)`.
+  Entre as linhas que ENTRAM naquela soma (o espelho de `compararGabaritos`),
+  aponta a de valor igual à diferença (`igual`) e, só no total da fatura e
+  na variação do saldo, a de valor igual à metade (`dobro`: sinal trocado).
+  Mais de três candidatas é chute e não aponta nada; diferença para menos em
+  entradas ou saídas é linha não lida, e também não. Termo **Linha
+  suspeita** no `CONTEXT.md`.
+- A prévia (`ConferenciaDocumento`) mostra um quadro por tipo, com data,
+  descrição como está no PDF e valor (`conferencia.suspeitaIgual1/N` e
+  `suspeitaDobro1/N`, três dicionários). O documento já salvo não tem as
+  linhas, então não mostra.
+- 12 casos de domínio e 2 de tela; 9 mutações morreram (duas sobreviveram
+  na primeira rodada por defeito do teste: um caso sem candidata nenhuma e
+  outro sem a linha de R$ 0,00 — corrigidos).
+- Folha de provas: `?tela=conferencia&amostra=linha`, e jornadas
+  `conferencia-linha-suspeita` e `-claro`.
+- **Achado do medidor:** a amostra é a primeira prévia do Mercado Pago que
+  o `medir:a11y` viu, e ele reprovou o selo do banco (`color-contrast`,
+  2,71:1). O texto claro `#F5F3EF` sobre o `accent` reprovava em quatro
+  bancos — Mercado Pago, Sicoob (2,51), Sicredi (3,0) e "Documento" (3,31) —
+  e pinta também o botão "Salvar no histórico" da prévia. Os quatro passaram
+  a `tinta: '#0d1319'` (o `carvao-950` do tema escuro): 5,09 a 6,71:1. O
+  `medir-contraste.py` agora mede o selo de todos os bancos; com o claro de
+  volta no Mercado Pago, ele reprova.
+## O PIX que paga a fatura nomeando o emissor — 2026-11-03
+
+- Em `feat/vinculo-pix-emissor`, a partir da `main` (`98ebb38`, já com o
+  #68). Achado ao investigar "Transferências" em R$ 94 mil no fluxo do
+  período: o `Transferência` do Bradesco é majoritariamente PIX a terceiros
+  (R$ 40 mil e 43 mil em julho e agosto), que são gasto de verdade. Mas as
+  faturas do Mercado Pago de setembro (R$ 820,76) e de outubro (R$ 867,79)
+  foram pagas por "PIX QR CODE ESTATICO DES: MERCADO PAGO INSTITUI", e a
+  quitação da 0009 só reconhece "fatura" na descrição: o PIX ficou como
+  gasto, e o mesmo dinheiro contou pela fatura e pelo extrato.
+- **Migração 0014:** só a condição da descrição muda. PIX ou boleto que cita
+  o emissor DAQUELE cartão (Mercado Pago, Nubank) também quita; valor
+  inteiro, vencimento a até sete dias e unicidade continuam exigidos. Termina
+  recalculando o histórico de todo usuário.
+- **Ensaio em branch descartável do Neon** (`teste-0014-vinculo-pix-emissor`,
+  cópia da produção, só ele foi tocado): antes, os três PIX eram `expense`;
+  depois, `card_payment` com `quitacao-fatura` (agosto, setembro e outubro).
+  Vínculos de quitação: 6 na produção, 10 no branch — os 4 novos são os
+  PIX ao Mercado Pago (3) e um ao Nubank de julho (R$ 4.831,70, "NU
+  PAGAMENTOS", fatura de 20/07 do mesmo valor). Casos novos em
+  `scripts/test-vinculos-historico.sql` (PIX ao emissor, a outro emissor, a
+  uma pessoa, compra que cita o emissor); rodados no branch, e o primeiro
+  FALHA com a função da 0009 — o teste distingue as duas regras.
+- **Aplicada na produção em 03/11/2026**, com autorização do dono, numa
+  transação só (função, revogação de EXECUTE e recálculo), no branch
+  `production` do Neon. Antes: 6 quitações, 2 PIX do Mercado Pago como gasto
+  (R$ 820,76 e R$ 867,79). Depois: 10 quitações, 0 PIX como gasto, nenhum
+  acesso indevido à função; os 4 vínculos novos são os do ensaio, e os 6
+  antigos ficaram. Nada foi reimportado: o recálculo corrigiu setembro,
+  outubro e julho sozinho. O branch de teste `teste-0014-vinculo-pix-emissor`
+  segue no Neon até o dono mandar apagar.
+
+## Outubro fora dos Relatórios e saldo do Bradesco parado — 2026-11-03
+
+- Em `fix/outubro-janela-e-saldo`, a partir da `main` (`23c1dba`, já com o
+  #67). Depois de importar outubro, Relatórios, Situação financeira e a
+  linha do tempo seguiram em setembro, e o saldo do Bradesco em 30/09.
+- **Janela:** `competenciasForaDaJanela` decidia a presença de uma fonte
+  (banco + tipo) pelas TRANSAÇÕES. O extrato do Mercado Pago de outubro foi
+  importado sem nenhuma (conta parada; conferido no Neon, só leitura), a
+  fonte "sumiu", e outubro inteiro saiu da janela — nas duas telas, que
+  usam `analisarRelatorio`. Agora a fonte também está presente quando há
+  DOCUMENTO dela no mês (`period_end`, a régua da competência). As telas
+  passam `docsSaldo` no mesmo recorte de banco das transações; a Situação
+  reaproveita essa lista nos saldos.
+- **Saldo:** o mesmo extrato do Bradesco de outubro veio sem a linha
+  "COD. LANC. 0" do saldo inicial, e o parser descartava o `balance`
+  inteiro — `end_balance_cents` gravado nulo, e a Situação mostrando o
+  saldo de setembro. Sem a linha, o saldo inicial sai da primeira linha com
+  saldo: o saldo dela mais o que saiu até ali. No PDF real, o inicial de
+  outubro é exatamente o final de setembro mais o primeiro débito.
+- O extrato do Bradesco de outubro já salvo continua sem saldo: o dono o
+  apaga e reimporta. A janela não pede reimportação.
+- Testes: 3 de domínio na janela, 1 de tela nos Relatórios, 2 no parser
+  (fixture de junho sem a linha "COD. LANC."); 6 mutações morreram.
+
+## Extrato do Bradesco sem período no cabeçalho — 2026-11-03
+
+- Em `fix/bradesco-extrato-sem-periodo`, a partir da `main` (`815040f`).
+  O dono importou os seis PDFs de outubro, viu cinco na lista de Faturas e
+  o Bradesco "faltando" na cobertura; ao reimportar, "já foi importado".
+- **Causa:** o extrato do "Bradesco Celular" de outubro veio com o
+  cabeçalho `Extrato de: Agência: … | Conta: …`, SEM o
+  `| Movimentação entre: 01/09/2026 e 30/09/2026` que o de setembro tinha.
+  O parser só lia o período dessa frase: o documento foi salvo com
+  `period_start`/`period_end` nulos (conferido no Neon, só leitura), caiu
+  no grupo "sem período" — fechado, no fim da lista, desde o #65 — e fora
+  da cobertura de outubro. A conferência fechava, então nada avisava.
+- **Correção:** sem o período declarado, o período é o das próprias
+  transações (primeira e última data — 02/10 a 28/10 no PDF real). A
+  continuação do extrato ("Últimos Lançamentos") segue usando só o
+  declarado. E o grupo "sem período" da lista passa a começar aberto: é
+  anomalia, não pode sumir.
+- O documento já salvo sem período fica como está: o dono o apaga (agora
+  visível) e reimporta.
+- Teste com o fixture de junho e o cabeçalho cortado como o de outubro;
+  as mutações (sem o recurso, mínimo/máximo invertidos, grupo fechado)
+  morreram. PDFs reais de setembro e outubro conferem.
+
+## Calendário prevê o valor reajustado — 2026-11-03
+
+- Em `feat/calendario-reajuste`, a partir da `main` (`7cc78a3`, já com o
+  #64 e o #65). Item 2 da retomada: o calendário do próximo mês previa toda recorrência pela
+  mediana, e um aluguel reajustado em agosto só apareceria com o valor novo
+  depois de se repetir mais dois meses.
+- **A régua é o próprio alerta `valor-mudou`** (`alertasDe`), não uma nova:
+  série fixa, mudança de 10% e R$ 5 ou mais. Com o alerta, o item entra
+  com o último valor e ganha `valorAnteriorCents`; a tela diz "Valor novo
+  do último mês; antes era R$ X." (`cal.valorMudou`, três dicionários). Sem
+  o alerta, segue a mediana — inclusive a conta variável, que oscila por
+  natureza. Os totais "Deve sair"/"Deve entrar" somam o valor previsto.
+- **Achado na folha de provas:** o salário da amostra de julho são DUAS
+  entradas (R$ 3.000 + R$ 8.900), e o alerta acusa "mudou de R$ 3.000,00
+  para R$ 11.900,00". Seguir o alerta faria o calendário prever R$ 11.900
+  todo mês. Por isso o último valor só vale quando o último mês teve UMA
+  cobrança (`ocorrenciasNaUltima`, campo novo de `Recorrencia`); com duas
+  (salário e férias, cobrança em dobro), segue a mediana. O alerta em si
+  continua acusando a soma — isso é da tela de alertas e ficou como está.
+- Uma observação só não separa reajuste de ponto fora da curva; a frase
+  "antes era" deixa a troca à vista.
+- Teste de domínio com 5 casos (saída, entrada, duas cobranças, abaixo do
+  limiar, conta variável) e 1 de tela em `Recorrencias.calendario.test.tsx`;
+  10 mutações morreram todas.
+## Meses recolhíveis na lista de documentos — 2026-11-03
+
+- Em `feat/faturas-meses-recolhiveis`, a partir da `main` (`f704e08`, já
+  com o #64). Pedido do dono: com todos os meses abertos, a lista de
+  Faturas confundia na hora de analisar.
+- Cada mês virou um botão (`aria-expanded`) com o nome do mês, quantos
+  documentos tem e o gasto real somado deles. Mês fechado não desenha os
+  documentos. Começa aberto só o mês mais recente e o do documento que
+  chegou por link (`?documento=`, de Relatórios, Painel e Situação) — quem
+  clicou em "Ver documento importado" precisa vê-lo. O que a pessoa abriu ou
+  fechou à mão vence; um link novo para um mês fechado o reabre. Botão
+  "Abrir/Fechar todos os meses" quando há mais de um.
+- Botão com `aria-expanded`, e não `<details>`: o jsdom não esconde o
+  conteúdo de um `<details>` fechado, e os testes não distinguiriam aberto
+  de fechado.
+- `ConteudoDocumentos` ganhou `carregarDocumentos` (padrão:
+  `puxarDocumentos`) para a folha de provas: sem banco, a consulta devolve
+  vazio. Amostra nova `?tela=documentos&amostra=meses`, com três meses, e
+  jornadas `faturas-meses` e `-claro`.
+- 5 testes novos em `Documentos.agrupamento.test.tsx`; 6 mutações morreram.
+
+## Fatura do Mercado Pago com pagamento anterior — 2026-11-03
+
+- Em `fix/mercadopago-pagamento-fatura`, a partir da `main` (`4fc1ab5`).
+  O dono importou a fatura de outubro/2026 e a conferência divergiu em
+  R$ 820,76: as 16 compras somavam exatamente o "Total a pagar" (R$ 867,79),
+  e a sobra era a linha "16/09 Pagamento da fatura de setembro/2026
+  R$ 820,76", lida como compra.
+- **Causa:** a fatura que paga a anterior abre a tabela com um bloco
+  "Movimentações na fatura", ANTES do bloco "Cartão Visa [****]", e o
+  pagamento vem ali SEM sinal. O parser decidia pagamento por valor
+  negativo (`natureza`), e o fixture é a primeira fatura, que não tem
+  pagamento anterior — o caso nunca tinha aparecido.
+- **Correção:** o sinal vem do bloco. Entre o título "Movimentações na
+  fatura" e o cabeçalho do cartão, todo lançamento é crédito (`-|valor|`);
+  `natureza` o classifica como `pagamento` (ou estorno, compra negativa).
+  O resumo da fatura chama o bloco de "Pagamentos e créditos devolvidos".
+- **Setembro tinha o mesmo defeito:** o PDF de setembro tem o mesmo bloco
+  (pagamento de agosto, R$ 621,34). Com o parser da `main`, ele diverge
+  pelo mesmo valor; com a correção, confere. Agosto (primeira fatura) e o
+  extrato de setembro seguem conferindo.
+- Teste com as linhas da fatura de outubro (nome e cartão trocados, compras
+  resumidas), não fixture novo: o gerador regera todos os documentos de
+  referência de uma vez e precisa de todos os PDFs originais. 3 casos;
+  das 4 mutações, 3 morreram — a que sobreviveu (bloco aberto desde o
+  início) é equivalente nos layouts reais, em que o título do bloco ou o
+  cabeçalho do cartão vem antes da primeira linha.
+- Conferido contra os PDFs reais de agosto, setembro e outubro.
+
+## "Sem atípicos" nos Relatórios — 2026-11-03
+
+- Em `feat/relatorios-sem-atipicos`, a partir da `main` (`9fcd46f`). Item 1
+  da retomada: levar o "Sem atípicos" do Painel (#55) aos Relatórios.
+- **Decisão do dono (03/11): só o donut.** O fluxo do período promete que o
+  "Sobrou" é o card de Resultado, e a compra atípica é dinheiro que saiu de
+  verdade; tirá-la exigiria outro rótulo ("Sobrou sem atípicos"). Despesas,
+  maiores saídas e estabelecimentos também continuam com ela.
+- Mesmo `?atipicos=fora` do Painel, então a escolha atravessa as duas telas.
+  A régua é o histórico inteiro (`todas`), como no Painel; o recorte é o
+  intervalo do relatório. O donut recebe `rotuloTotal` ("sem atípicos") e o
+  texto ao lado da alternância diz o que continua com a compra
+  (`atipicos.foraDonut1`/`N`, nos três dicionários) — o "Fora dos gráficos"
+  do Painel seria falso aqui, porque o fluxo segue com ela.
+- O detalhe de uma categoria continua listando todas as transações dela,
+  inclusive a atípica: o detalhe abre também pelo fluxo, que a conta.
+- `paginas/Relatorios.atipicos.test.tsx`, 4 casos; 5 mutações (donut ignora
+  o pedido, fluxo também sem atípicos, sem `rotuloTotal`, URL vale sem
+  atípicos, texto do Painel) morreram todas.
+
+## WCAG 2.5.3 e axe-core 4.14 — 2026-11-02
+
+- Em `fix/wcag-253`, a partir da `main` (`df74d93`, já com o #61). Item
+  pendente desde o #59, que deixou o axe-core em 4.13 de propósito.
+- O axe 4.14 liga a regra `label-content-name-mismatch` e reprovou 19
+  jornadas. Uma sonda listou 22 elementos em cinco peças: a legenda do donut,
+  as linhas do ranking por estabelecimento, as faixas agrupadas de
+  compromissos, os cartões de mês da Situação financeira e o botão "Conta"
+  da calha, que mostra o nome da pessoa e se chamava "Conta".
+- Em todas, o `aria-label` saiu e o nome passou a vir do texto visível. O que
+  só o leitor de tela precisa ouvir entrou num `sr-only` depois do texto:
+  "do total. Ver lançamentos." no donut (o patch guardado em
+  `.claude/wcag-253-donut.patch`, refeito à mão porque o #61 mexeu no
+  contexto), "Ver lançamentos." no ranking e ", Conta" na calha. Chaves
+  `donut.rotuloFatia`, `estab.rotulo`, `comp.grupoRotulo` e
+  `situacao.selecionarMes` saíram dos três dicionários.
+- **Achado:** no jsdom o nome saía colado ("SupermercadoR$ 2.100,00100%"),
+  porque sem CSS os `span` são inline. No navegador o grid e o flex separam
+  as partes, e por isso o axe passava. Os botões tocados ganharam `{' '}`
+  entre as partes, fora do `sr-only` (dentro dele o espaço some do nome).
+  Regra nova no AGENTS §3.
+- axe-core subiu para 4.14 no mesmo PR, como o roteiro pedia.
+- **O CI pegou o que a rodada local não rodou:** o `medir:login` clicava em
+  `button[aria-label="Conta"]`, e a variante da calha (lg+, o viewport do
+  medidor) deixou de ter o atributo. O cenário "sair" estourou o tempo. Agora
+  o medidor procura pelo nome acessível. Mexer no nome de um botão que um
+  medidor procura é mexer no medidor: antes de tirar um `aria-label`,
+  `grep` em `scripts/`.
+
+## Fluxo do período nos Relatórios — 2026-11-02
+
+- Em `feat/sankey-relatorios`, a partir da `main` (`fc2056a`). Item 2.5 da
+  auditoria das somas de 30/10, com o desenho decidido pelo dono.
+- `domain/fluxo-periodo.ts`: `fluxoDoPeriodo(txs)` sobre o mesmo período do
+  relatório (`relatorio.atual`), com a regra de `agregar`. Origens: entradas
+  por banco, **Estornos** (a soma das categorias que terminaram negativas,
+  conferência 1.6) e **Faltou**. Destinos: as oito maiores categorias,
+  **Outras** e **Sobrou**. Os dois lados fecham no mesmo total, e o sobrou é
+  o `saldoCents`. Termo **Fluxo do período** no glossário.
+- "Outras" só aparece com duas categorias ou mais: com nove categorias, a
+  nona aparece pelo nome, porque juntar uma só esconderia o nome sem
+  economizar linha.
+- O desenho passa por um **total no meio**. Ligar cada banco a cada
+  categoria afirmaria qual conta pagou o quê, e o documento não diz.
+- `ui/graficos/GraficoFluxoPeriodo.tsx`, SVG próprio sem texto (em 375px
+  não haveria onde pôr). Como no donut, as duas listas são a legenda e o
+  equivalente acessível; categoria, "Outras" e "Estornos" abrem o detalhe
+  (tipo novo `categorias`, slugs separados por vírgula). O nome dos botões
+  começa pelo texto visível, sem `aria-label` (WCAG 2.5.3). Faltou é
+  hachurado: toda cor lisa já é de alguma categoria. Nó que existe mostra
+  "<1%", nunca "0%".
+- Teste de domínio com 13 casos (sobra, falta, empate, categoria negativa,
+  estorno que só abate, mais de 8, exatamente 9, sem entradas, só entradas,
+  vínculos, vazio); passou de primeira, e 8 mutações morreram todas.
+- Medidor: jornadas `relatorios-fluxo` e `-claro` (clicam "Outras 2
+  categorias" e provam o detalhe e o "Faltou"). Overflow e a11y verdes em
+  1280 e 375px; `npm run verificar` completo verde.
+- README: parágrafo e print novo (`docs/img/print-fluxo-periodo.png`, alvo
+  novo no `gerar-prints.py`). Os prints foram todos regerados, e com isso o
+  `print-rankings.png` deixou de mostrar caixa alta.
+
+## Editar perfil mais completo — 2026-11-02
+
+- Em `feat/editar-perfil`, a partir da `main` (`1aadffd`, já com o #56).
+  Pedido do dono: "muito simples, quero mais opções". Itens escolhidos por
+  ele: conta, preferências, apelido sincronizado e dados (LGPD).
+- O modal virou três abas (`ui/EditarPerfil.tsx` é a moldura; as abas moram
+  em `ui/perfil/`):
+  - **Conta**: avatar com cor escolhida (8 tokens `--color-avatar-*`, todos
+    acima de 5,4:1 com a inicial branca, cobrados pelo `medir-contraste.py`),
+    apelido, nome, e-mail só leitura e trocar senha com a atual
+    (`changePassword` com `revokeOtherSessions`). Conta só do Google ganha
+    o link que cria a senha, o mesmo da recuperação.
+  - **Preferências**: idioma, tema claro/escuro, modo discreto e o período
+    com que as telas abrem. Valem na hora, sem "Salvar". Sem "Sistema" no
+    tema: a regra de 04/09 continua.
+  - **Seus dados**: CSV de todas as transações (`lib/exportar-csv.ts`: `;`,
+    vírgula decimal, BOM e neutralização de fórmula) e excluir conta e dados
+    com a palavra digitada.
+- **Sincronizar exigiu tabela nossa.** `neon_auth.user` não tem campo livre
+  e o Auth é gerenciado, então o apelido não cabe "na metadata do Auth" como
+  a proposta dizia. Migração `0013_preferencias.sql`, ADR-0023, termo
+  **Preferências** no glossário. Sem ela o perfil grava no aparelho e avisa
+  "salvo só neste aparelho".
+- No login, `SincronizarPreferencias` (no `App`) traz a conta, aplica no
+  idioma, no tema e no discreto e passa a levar de volta qualquer mudança
+  desses três, venha do perfil ou dos botões do cabeçalho. A primeira
+  conversa de um aparelho sobe o que só ele sabia; depois, nulo no servidor
+  é escolha (o apelido apagado noutro aparelho não volta do cache).
+- Período padrão: `lerFiltros(search, padrao)` só usa o padrão na URL nua.
+  Link com `ref` e sem `p` continua sendo mês, que é como `escreverFiltros`
+  o escreve.
+- Excluir apaga os dados pessoais pela Data API (documentos primeiro; as
+  relações de `document_transactions` caem por cascata) e só
+  depois tenta `deleteUser`. Se o servidor recusar (o better-auth só abre a
+  rota com `deleteUser.enabled`), a tela diz que o login continua. Se apagar
+  os dados falhar, o login não é tocado.
+- O tema saiu do `ThemeToggle` para `lib/tema.ts`, com `useTema()` lendo o
+  próprio `data-theme`: o botão do cabeçalho troca de ícone quando é o
+  perfil quem muda o tema. `DiscretoProvider` ganhou `definir(b)`.
+- Folha de provas: `?tela=perfil`. Medidor: ação `aba`, prova `aba-ativa` e
+  cinco jornadas `perfil-*`. Roteiro manual: §7.
+- Mesclado como #57 (`a8e9efb`), com deploy de produção no ar. A 0013 foi
+  aplicada na produção a pedido do dono, como `neondb_owner`, numa transação.
+  Conferido depois: RLS ligado, `authenticated` com SELECT, INSERT, UPDATE e
+  DELETE, nenhum outro papel além do dono, duas políticas, zero linhas.
+- **A tabela nova não aparece na Data API até recarregar o cache de schema**
+  (armadilha nova no AGENTS.md §4.3). O recarregamento pela API do Neon foi
+  negado pelo modo automático, por mexer em recurso compartilhado; fica para
+  o dono, no console. Até lá o perfil segue em "salvo só neste aparelho".
+- Cache da Data API recarregado no console (sincronização conferida).
+- §7 rodado pelo dono em 2026-11-02, numa conta de teste: o aviso foi
+  "Conta e dados excluídos", então **o Neon liga o `deleteUser`**. O banco
+  não guardou rastro nenhum do teste — conta, sessões e linhas saíram
+  juntas, que é o resultado certo. Registrado no ADR-0023.
+
+## Calendário do próximo mês — 2026-11-02
+
+- Em `feat/calendario-proximo-mes`, a partir da `main`. Item 2.6 da
+  auditoria das somas de 30/10.
+- `domain/calendario.ts`: `calendarioDoProximoMes(txs, docs)` junta as duas
+  projeções que o app já fazia. As recorrências ativas entram no dia típico,
+  e o dia 31 vira o último dia de um mês curto. As parcelas do mês entram
+  somadas por cartão, no dia de vencimento da última fatura daquele banco.
+  Recorrência exclui parcela, então nada aparece duas vezes.
+- O mês é o seguinte à competência mais recente com dado, a régua dos
+  alertas de recorrência, e não o relógio: o resultado não muda na virada
+  do mês, que é o que desarranjou o mapa de cobertura nos medidores.
+- Recorrência ativa: apareceu na competência mais recente ou na anterior.
+  A tolerância de um mês existe porque a competência mais recente costuma
+  ser a da fatura, que vence no mês seguinte ao último extrato. Com dois
+  meses de falta, já é o alerta de "sumiu" falando.
+- Cartão sem fatura importada: as parcelas ficam num grupo "sem dia", no
+  fim, com a explicação.
+- Na tela, na página de Recorrências, logo abaixo da lista: uma agenda que
+  mostra só os dias com alguma coisa, e não uma grade de sete colunas, que
+  em 375px daria 45px por dia. O cabeçalho mostra o total que deve sair e o
+  que deve entrar. As parcelas de cada cartão abrem num `<details>`.
+- A folha de provas ganhou `?tela=recorrencias`, e o medidor ganhou duas
+  jornadas (`recorrencias-calendario` e `-claro`).
+- Quatro casos antigos de `Recorrencias.test.tsx` procuravam os nomes
+  ("Netflix", "Spotify", "GELADEIRA") com `getByText`. Agora o nome aparece
+  na lista e no calendário, e eles passam a usar `getAllByText`.
+
+## Siglas curtas como palavra inteira — 2026-11-02
+
+- Em `fix/regras-palavra`, a partir da `main`. Pendência deixada pelo #47,
+  que fez o mesmo com `TIM`.
+- `OI`, `GOL`, `UCI` e `TED` eram regras `contains` com espaço no fim
+  (`'OI '`). O espaço só delimita um lado: a regra casava no fim de outra
+  palavra ("ACOUGUE BOI GORDO" virava telecom, "SALAO LUCI" virava lazer,
+  "UNITED AIRLINES" virava transferência) e falhava quando a sigla fechava
+  a descrição ("RECARGA OI" ficava em `outros`). Agora são regras
+  `palavra`, com a mesma categoria e a mesma prioridade, cada uma logo
+  depois do bloco de onde saiu: nenhum desempate entre categorias muda.
+- Comparado nos 12 fixtures, as 448 transações antes e depois: só mudaram
+  as quatro "ENVIO TED" do extrato GovConta da Caixa, que caíam em `outros`
+  e agora caem em `transferencia`, como "PIX ENVIADO".
+- Vale para importações futuras; o que já está gravado não é
+  recategorizado.
+
+## Gasto atípico × rotina — 2026-11-02
+
+- Em `feat/atipicos`, empilhada sobre `feat/origem-cabecalho` (PR #53),
+  porque as duas mexem no Painel. Item 2.2 da auditoria das somas de 30/10.
+- `domain/atipicos.ts`: `gastosAtipicos(recorte, historico)` devolve as
+  compras do recorte que são atípicas. A régua de cada uma é a mediana das
+  OUTRAS compras avulsas da mesma categoria no histórico inteiro, e não só
+  no recorte, que num mês pode ter duas. São duas condições juntas, como em
+  `diagnosticos.ts`: pelo menos 5× a mediana **e** pelo menos R$ 300. Só a
+  proporção faria a farmácia de R$ 60 gritar contra uma mediana de R$ 10, e
+  só o valor marcaria toda compra grande de quem gasta muito. Com menos de
+  cinco outras compras na categoria, cala.
+- Nunca é atípico: parcela (é compromisso futuro), recorrência (o aluguel é
+  rotina por definição, por maior que seja perto do material de
+  construção), dívida, estorno, entrada e vínculo. Parcela e dívida também
+  ficam fora da régua: com elas, a mediana subiria e esconderia a compra
+  grande.
+- No Painel, em "Explorar o período": a alternância "Sem atípicos"
+  (`aria-pressed`, `?atipicos=fora` na URL), só quando o recorte tem algum
+  atípico. Ela tira as compras atípicas do gráfico de categorias e do
+  ritmo diário. A linha ao lado diz quantas são, quanto somam e o critério.
+  O centro do donut passa a dizer "sem atípicos", e não "gasto real".
+- O gasto real do topo, os diagnósticos e o pico das leituras continuam com
+  as compras atípicas: atípico é leitura, não exclusão.
+- Na folha de provas, o Atacadão de R$ 456,00 já é atípico contra o
+  supermercado. Duas jornadas novas no medidor (`painel-sem-atipicos` e
+  `-claro`), com uma prova nova, `pressionado`, que confere o
+  `aria-pressed`: o rótulo de uma alternância não muda com o clique.
+- Não entrou: o donut dos Relatórios e a média diária fora do Painel.
+
+## De onde vem cada número do cabeçalho — 2026-11-02
+
+- Em `feat/origem-cabecalho`, a partir da `main`. Item U7 da auditoria das
+  somas de 30/10.
+- Entradas, gasto real e resultado, no topo do Painel, ganham o botão "De
+  onde vem". Ele abre o mesmo detalhe "transações e documentos deste valor"
+  dos Relatórios (`DetalheRelatorio`), com as transações agrupadas por
+  documento e o botão que leva ao documento importado.
+- `domain/agrupar.ts`: `composicaoDoNumero` diz quais transações formam cada
+  número e quanto cada uma **contribui** para ele, no sinal do número. Nas
+  entradas o valor aparece positivo, como no tile. No resultado, a entrada
+  soma e a despesa subtrai, e a coluna fecha com o total. A regra é a de
+  `agregar`: vínculo não entra em nenhum dos três. O teste confere que o
+  total de cada composição é o número que o `agregar` dá.
+- O termo novo é **Composição** no `CONTEXT.md`. "Origem" ficou fora do
+  código porque o glossário a reserva contra a confusão com Procedência, e
+  "parcela" porque é `installment`.
+- O número aberto mora na URL (`?composicao=gasto`), como o detalhe dos
+  Relatórios: recarregar mantém, e trocar o recorte mostra a composição do
+  número novo. O mesmo botão abre e fecha (`aria-expanded`); "Fechar" devolve
+  o foco ao botão. O nome acessível é "De onde vem: Gasto real", que contém o
+  texto visível.
+- Sem entradas no recorte, o tile das entradas não ganha botão: abrir um
+  detalhe vazio seria um clique que não leva a nada.
+- O `DetalheRelatorio` aceita a contribuição, o texto explicativo e o rótulo
+  de fechar. Sem eles, faz o que fazia nos Relatórios.
+- Visto em 375px: o resumo de cada documento quebrava a linha no hífen,
+  com "2026-" numa linha e "07" na outra, e com o "-" de um valor negativo
+  separado de "R$ 35.769,65". A competência já quebrava assim nos
+  Relatórios; o valor negativo só existe na composição do resultado. Os dois
+  ganharam `whitespace-nowrap`. O `<span>` da competência parte o texto do
+  `<summary>`, e o `getByText` olha só os nós de texto diretos: dois testes
+  (`Relatorios.test`, `origem-documento.test`) passaram a achar o resumo
+  pelo texto inteiro do `<summary>`. O texto na tela é o mesmo.
+- Três jornadas novas no medidor de overflow, e por isso no a11y:
+  `painel-composicao-gasto`, `painel-composicao-resultado-claro` e
+  `painel-composicao-documento`.
+
+## Pacote de 375px — 2026-11-02
+
+- Em `fix/layout-375`, a partir da `main` (já com o U3, #51).
+- **Medidores em 375px.** `medir-overflow.py` e `medir-a11y.py` rodavam em
+  390px e passaram a rodar em 375px, a largura do celular mais estreito em
+  uso. O que cabe em 375 cabe em 390.
+- **Lista de transações.** Em 375px, a vista "Todos" de Lançamentos dava
+  19px para o nome ("C…"): data, ícone, os dois botões de 44px e o valor
+  levavam o resto dos 325px da linha. Abaixo de `sm`, o nome vai para uma
+  segunda linha com a largura inteira (310px), e a primeira fica com data,
+  ícone, botões e valor. A ordem no DOM não muda, então o leitor de tela lê
+  data, nome, botões e valor como antes. No desktop a linha é a mesma.
+- **Próximos compromissos.** Em três colunas, o mês (5.5rem) e o valor
+  deixavam 48px para "4 parcelas a vencer", uma palavra por linha. Agora
+  mês, contagem e "competência prevista" ficam empilhados à esquerda, com o
+  valor à direita.
+- **Carimbo da folha de provas.** Os 13px de lado eram só da entrada: o
+  carimbo começa em `scale(1.4)`, e no primeiro quadro o "Diverge", o mais
+  largo da galeria, ia de −13 a 388px. Com a animação terminada, nenhuma
+  tela rola de lado em 375px. A galeria ganhou `overflow-x-clip`. Na tela
+  real da conferência o carimbo fica dentro da linha (0–295px), e por isso
+  ela não mudou. O medidor mede depois de a entrada de 0,45s terminar, então
+  não vê esse caso.
+
+## Descrição do banco em caixa de título — 2026-11-02
+
+- Em `feat/descricao-caixa-titulo`, a partir da `main`. Item U3 da auditoria
+  das somas de 30/10.
+- `domain/normalize/descricao.ts`: `caixaDeTitulo` desce a caixa só do texto
+  sem nenhuma minúscula ("SUPERMERCADO SAO LUIZ" → "Supermercado Sao Luiz").
+  Deixa conectivos em minúscula ("Oficina do Carro") e mantém sem mexer as
+  palavras sem vogal ("MP", "SP", "BR"), as siglas com vogal (`TED`, `IOF`…)
+  e as palavras com dígito, que costumam ser código. `nomeExibido` usa o
+  rótulo do usuário como ele escreveu e, sem rótulo, a descrição em caixa de
+  título.
+- Mora em `domain/normalize/`, ao lado de `formatBRL` e do percentual, porque
+  o domínio já escolhe o nome a exibir nos agregados: compromissos,
+  recorrências (e seus alertas), ranking de estabelecimentos e o diagnóstico
+  de concentração. Aplicar na UI depois dessa escolha não distinguiria o
+  rótulo da descrição, e um rótulo escrito em caixa alta seria reescrito.
+- Nada muda no que é gravado: a Descrição, a chave do estabelecimento, as
+  regras e o hash de dedupe leem o texto cru. A busca continua casando sem
+  diferença de caixa.
+- A descrição crua continua à vista onde se audita: no detalhe "transações e
+  documentos deste valor" (linha abaixo do nome, quando ele difere), na
+  prévia da importação e no editor da compra.
+- O PDF do relatório não lista descrições; ele não muda.
+- Achado fora do escopo: em 375px a vista "Todos" de Lançamentos deixa um
+  caractere para a descrição ("C…"), porque os botões de documento e de
+  edição e o valor ocupam a linha. Já era assim antes; o U3 só não aparece
+  ali no celular.
+
+## Auditoria de 30/10 na main — 2026-11-01
+
+- Os PRs #39 a #49 entraram juntos na `main`, a pedido do dono, por uma
+  branch de integração (`integracao/auditoria-30-10`) mesclada em ordem e
+  verificada antes de um push só, com um deploy só.
+- Conflitos resolvidos: o topo deste diário (todas as entradas mantidas,
+  da mais nova para a mais antiga), dois `describe` novos no fim de
+  `Relatorios.test.tsx` (#40 e #46) e as amostras `alertas` (#45) e
+  `contas` (#48) na folha de provas. O `declared_total` que o #45 trouxe
+  faltava no teste de contas do #48, e a integração não compilava sem ele.
+- Verificado na integração: `npm run verificar` completo, `medir:login`
+  (5 cenários, porque o #39 atualiza o better-auth), overflow e a11y.
+- O medidor de overflow pegou o que o CI não roda: desde o #40, quatro
+  jornadas da folha de provas perdiam o gatilho. Julho tinha a fatura e não
+  o extrato, e o #40 deixa esse mês final fora da janela, levando junto as
+  compras de supermercado e a comparação. A folha agora tem o extrato de
+  julho, como um histórico real teria.
+- O a11y pegou a grade do mapa de cobertura (#43) rolando sem foco em
+  390px. Ela calcula os meses a partir de `new Date()`, ganhou uma coluna
+  com a virada para novembro e deixou de caber. Agora é uma região nomeada
+  com `tabIndex={0}`, e o anel de foco da regra base vale para ela.
+- **Pendente no Neon:** a migração `0012_estorno_de_fatura.sql` NÃO foi
+  aplicada. O frontend novo grava estorno como `expense` negativo sem
+  depender dela; ela só corrige o histórico já salvo (estornos antigos do
+  Bradesco e do Mercado Pago ainda gravados como `income`). Aplicar só com
+  pedido.
+- **Pendente na conta:** mover o empréstimo já salvo para "Dívidas" pela
+  recategorização em lote. A regra nova vale para importações futuras.
+- O #37 (Dependabot) ficou de fora.
+
+## Rótulos em caixa-alta com piso de 12px — 2026-11-01
+
+- Em `feat/legibilidade`, a partir de `feat/dias-de-folego` (PR #48). Item
+  U2 da auditoria das somas de 30/10.
+- A `.rotulo` tinha 11px (12px dentro de cartão), e 18 usos a forçavam para
+  10px ou 9px com `!text-[10px]` e `!text-[9px]`. Outros 26 rótulos em
+  caixa-alta e cor tênue estavam escritos à mão com 9 a 11px. Agora todos
+  têm 12px: a `.rotulo` nasce com `0.75rem`, e os rótulos escritos à mão
+  usam `text-xs`.
+- `ui/legibilidade.test.ts` varre `ui/`, `paginas/` e `navegacao/` e
+  reprova `.rotulo` encolhida e caixa-alta abaixo de 12px. Cada tela nova
+  copiava o tamanho da vizinha; sem o teste, o piso voltaria.
+- Ajustes que o tamanho novo pediu: o dia das Recorrências passou de `w-11`
+  para `w-14` ("DIA 28" não cabia), e o título de Compromissos futuros usa a
+  `.rotulo` condensada, porque em mono com espaçamento máximo quebrava em
+  duas linhas em 375px.
+- Conferido em 375px contra o estado anterior: a folha de provas já rolava
+  13px de lado por causa do carimbo girado da conferência, e as quebras de
+  "Confere", "Próximas faturas" e do cabeçalho da lista também já
+  existiam. O medidor roda em 390px e não vê o carimbo.
+- Contraste: só o tamanho mudou, nenhuma cor. WCAG pede 4,5:1 para todo
+  texto abaixo de 18px, então subir de 10 para 12px não muda a régua.
+
+## Dias de fôlego e o que é seu × o que você deve — 2026-11-01
+
+- Em `feat/dias-de-folego`, a partir de `feat/ajustes-pequenos` (PR #47).
+  Itens 2.4 e U4 da auditoria das somas de 30/10.
+- `domain/folego.ts`: o **líquido de curto prazo** soma os saldos e tira o em
+  aberto declarado pelos cartões. As parcelas futuras ficam de fora, e o
+  cartão que só declara essas parcelas é nomeado na tela. Os **dias de
+  fôlego** dividem o líquido (ou o saldo, sem em aberto) pelo gasto real
+  médio diário dos últimos 90 dias até a data do saldo.
+- A janela usa a data real e encolhe para o histórico que existe: dividir
+  por 90 dias que ninguém importou faria o fôlego parecer maior. Com menos
+  de 30 dias de histórico, ou sem gasto, o fôlego não aparece.
+- O fôlego parte do líquido porque a média de gasto já conta as compras no
+  cartão. Partir do saldo cheio contaria duas vezes o em aberto, que ainda
+  vai sair das contas.
+- Painel, "Contas e compromissos": saldo e fatura em grupos separados ("O
+  que é seu" e "O que você deve"), com uma coluna abaixo de 420px. Em 375px
+  os cartões de fatura tinham 143px e o valor quebrava no meio. Abaixo deles
+  ficam o líquido e o fôlego (`ui/Folego.tsx`).
+- Folha de provas: `?tela=painel&amostra=contas`, com duas jornadas novas
+  no medidor de overflow e no a11y.
+- Fica de fora: "Próximos compromissos" ainda quebra "4 parcelas a vencer"
+  letra a letra em 375px. Já era assim, e o #44 mexe nessa peça.
+
+## Ajustes pequenos de leitura — 2026-11-01
+
+- Em `feat/ajustes-pequenos`, a partir de `feat/consumo-dividas-telas`
+  (PR #46). Cinco correções que sobraram da revisão das telas da auditoria
+  de 30/10.
+- **Percentual por idioma.** Relatórios, Minha situação, o comparativo e o
+  Painel fixavam a vírgula com `toFixed(1).replace('.', ',')`. Agora passam
+  por `domain/normalize/percentual.ts`, que lê a locale ativa e que o PDF
+  também usa.
+- **Mês no vermelho.** A leitura de economia dizia "Sobrou -R$ 500,00". Com
+  resultado negativo, a frase passa a ser "Faltaram R$ 500,00: as saídas
+  superaram as entradas em X%", com os dois números positivos.
+- **Pontos de atenção.** "Maior categoria" e "Pico de gasto" existem em todo
+  mês com gasto e passam a ser leitura neutra, dentro de "Explorar o
+  período". A faixa de atenção fica só com o que alarma, e some quando não
+  há nada a apontar.
+- **`TIM` como palavra inteira.** O novo tipo de regra `palavra` existe só nas
+  regras globais, porque o CHECK de `merchant_rules.match_type` não o aceita.
+  Ele impede que "ULTIMO" e "ESTIMATIVA" caiam em Telecom.
+- **Resultado em 375px.** O rodapé do comparativo era uma grade de duas
+  metades de 135px, e "-R$ 33.469,65" quebrava em três linhas. Agora é um
+  flex que não parte valores: os dois cabem lado a lado, e a taxa desce de
+  linha se não couber.
+
+## Consumo e dívidas fora do Painel — 2026-11-01
+
+- Em `feat/consumo-dividas-telas`, a partir de `feat/categoria-dividas` (PR
+  #41). Completa o item 1.4 da auditoria das somas de 30/10: Relatórios,
+  Minha situação financeira e o PDF mostravam só o gasto real total.
+- `ui/DetalheGasto` é a abertura que o tile do Painel já tinha, agora usada
+  também no cartão "Despesas" dos Relatórios e na linha das despesas do
+  comparativo de Minha situação. Some sem dívida. O Painel não a repete no
+  comparativo, porque o tile acima já abre.
+- PDF: `montarDadosRelatorio` leva `consumoCents` e `dividasCents`, e uma
+  linha sob o bloco "Saídas" diz "Consumo R$ X · Dívidas R$ Y" quando há
+  dívida. O percentual por categoria continua sobre o gasto real inteiro.
+- Fica igual: "Mês mais caro" e as comparações entre janelas medem o gasto
+  real total.
+
+## Alertas que o documento já permite — 2026-11-01
+
+- Em `feat/alertas-documento`, a partir de `feat/categoria-dividas` (PR #41),
+  porque o comprometimento usa a categoria `dividas`. Item 2.3 da auditoria
+  das somas de 30/10. Entra depois do #41.
+- **Fatura paga a menor** (`domain/link/quitacao-parcial.ts`): a fatura com
+  "Total a pagar" cujo pagamento encontrado ficou abaixo dele. Primeiro lê o
+  pagamento registrado na fatura seguinte do mesmo cartão; sem ele, o extrato,
+  com a unicidade da 0009 (um pagamento na janela de duas faturas em aberto
+  não é de nenhuma) e só se o extrato cobre o vencimento. Janela de 15 dias
+  antes do vencimento e 7 depois. Sem pagamento nenhum, cala. Nada é gravado.
+- Para isso `puxarSaldos` passa a ler `declared_total` (coluna que já existe,
+  sem migração).
+- **Juros de atraso:** diagnóstico `juros-atraso`, separado de "taxas altas",
+  sem limiar. Pede cobrança (juros, multa, IOF, encargo) e motivo (rotativo,
+  mora, atraso, cheque especial) em palavra inteira; "multa" sozinha só vale
+  dentro da fatura. "Juros" sem qualificativo não acusa.
+- **Comprometimento de renda** (`domain/comprometimento.ts`): (parcelas +
+  dívidas) ÷ entradas do mesmo recorte, só em Mês e Ano e só com parcela ou
+  dívida no recorte. Até 30% vai para as leituras como positivo; acima, para
+  "Pontos de atenção". O texto diz que a faixa não é norma do Banco Central.
+- Demo: `?tela=painel&amostra=alertas&ref=2026-07-15&p=mes`, e duas jornadas
+  novas nos medidores (`alertas-painel` e a clara).
+
+## Barras, meses recolhidos e um ranking só — 2026-10-30
+
+- Em `feat/ui-graficos-rankings`, a partir da `main` (`1c58b36`) com o
+  commit de dependências do PR #39. Itens U1, U5 e U6 da auditoria das somas
+  de 30/10.
+- **U1:** quando a maior categoria passa de dois terços do gasto, o donut sai
+  e a lista vira o gráfico. As barras usam a escala robusta dos outros
+  gráficos, e a que passa do teto ganha a serrilha de corte. O percentual
+  escrito continua sendo do total. A frase de cima diz por que o desenho
+  mudou. 60/40 continua donut.
+- **U5:** em Compromissos futuros, meses seguidos com as mesmas parcelas
+  (cartão, descrição, total de parcelas e valor) viram uma linha: "nov 2026 –
+  abr 2027 · 6 meses · R$ 450,00/mês". Aberta, mostra a faixa "4–9/10". O
+  gráfico ao lado continua abrindo o mês, e o grupo abre se o mês está nele.
+  A regra mora em `ui/compromissos-agrupados.ts`.
+- **U6:** "Maiores saídas" e "Onde mais saiu dinheiro" viraram um cartão,
+  "Para onde o dinheiro foi", com a alternância "Por estabelecimento / Por
+  compra". Por estabelecimento abre primeiro. A escolha não vai para a URL:
+  não muda o recorte. README, `gerar-prints.py` e AGENTS acompanham.
+- Os prints do README (`docs/img/print-rankings.png`) não foram regerados.
+
+## Mapa do que falta importar — 2026-10-30
+
+- Em `feat/mapa-cobertura`, a partir da `main` (`1c58b36`) com o commit de
+  dependências do PR #39. É o item 2.1 da auditoria das somas de 30/10.
+- `coberturaDocumentos` monta a grade fonte (banco + tipo de documento) ×
+  competência (mês do fim do período) dos últimos 12 meses. Cada célula está
+  importada, faltando, em curso ou antes da primeira importação da fonte. O
+  mês corrente nunca "falta": o extrato dele pode nem existir ainda, que é o
+  caso do relatório de 30/10.
+- A página Faturas abre com "O que falta importar": a grade, a legenda e o
+  número de documentos faltando nos meses já fechados. A grade rola dentro do
+  cartão em telas estreitas; a página não.
+- Limite conhecido: uma conta encerrada aparece faltando até sair da janela,
+  porque o histórico não sabe que ela fechou. Sem migração.
+
+## Quitação sem fatura avisada na Procedência — 2026-10-30
+
+- Em `fix/quitacao-sem-fatura`, a partir da `main` (`1c58b36`) com o commit
+  de dependências do PR #39. Corrige o item 1.5 da auditoria das somas de
+  30/10: com só o extrato importado, a quitação sai do gasto real (certo,
+  contra a dupla contagem), mas as compras daquela fatura também não estão
+  nele, e a tela não dizia nada.
+- `quitacoesSemFatura` soma os `card_payment` de extrato sem
+  `vinculo_document_id`, a evidência que a 0009 grava quando acha a fatura
+  (ADR-0021). A Procedência mostra uma linha de ressalva com o valor no
+  Painel, em Relatórios e no detalhe do relatório.
+- A frase diz "podem não estar", não "não estão": pagamento parcial também
+  fica sem evidência, com a fatura importada e as compras contadas. O
+  pagamento registrado dentro da própria fatura não entra no aviso.
+- Sem migração: só leitura de colunas que já existem.
+
+## Gasto real em consumo e dívidas — 2026-10-30
+
+- Em `feat/categoria-dividas`, a partir da `main` (`1c58b36`) com o commit
+  de dependências do PR #39. Corrige o item 1.4 da auditoria das somas de
+  30/10: a parcela de empréstimo caía em "Taxas bancárias" e era 91% do mês.
+- Nova categoria `dividas`, com regra global para empréstimo, financiamento,
+  consignado, crédito pessoal, "débito por dívida" e renegociação. Prioridade
+  105: acima de telecom, porque o padrão `TIM` casava dentro de "EMPRESTIMO"
+  e mandava a parcela para Telecom. IOF e juros subiram para 106 e continuam
+  encargo, até na descrição de um empréstimo.
+- `agregar` devolve `consumoCents` e `dividasCents`, que somam o gasto real.
+  O Painel abre o tile do gasto real nessas duas linhas quando há dívida. Os
+  diagnósticos e a leitura "maior categoria" passam a medir o consumo.
+- **Sem migração:** o catálogo vive no código e `category_slug` é texto. O
+  histórico já salvo mantém a categoria antiga; regra nova vale para
+  importações futuras, e o que já está salvo se move pela recategorização em
+  lote da edição de uma transação.
+- Ficam para depois: Relatórios, Minha situação financeira e o PDF ainda
+  mostram só o gasto real total; o donut ainda desenha a dívida como fatia
+  (item U1).
+
+## Relatório sem o mês incompleto — 2026-10-30
+
+- Em `fix/relatorio-mes-incompleto`, a partir da `main` (`1c58b36`). É
+  independente do PR #39. Corrige o item 1.3 da auditoria das somas de 30/10,
+  cujo relatório chega à `main` com o PR #39.
+- `analisarRelatorio` tira do fim da janela o mês em que falta uma fonte
+  (banco + tipo de documento) que o mês anterior tem. Ele devolve
+  `foraDaJanela`, e Relatórios e Minha situação financeira dizem qual mês saiu
+  e que documento falta. Regra e limites estão na
+  [spec 002](./specs/002-comparacao-por-competencia.md#mês-final-incompleto--2026-10-30).
+- Com a fatura de novembro importada antes do extrato, a taxa de economia volta
+  a ser 33,3% em vez de 4,2%. O caso tem teste de domínio e de tela.
+
+## Estorno de fatura e projeção de parcelas — 2026-10-30
+
+- Em `fix/estorno-e-parcelas`, a partir da `main` (`1c58b36`). Corrige os itens
+  1.1 e 1.2 da [auditoria das somas](./validacoes/2026-10-30-auditoria-somas-e-melhorias.md),
+  ambos reproduzidos antes por testes que falhavam.
+- **Estorno:** o Bradesco e o Mercado Pago gravavam o estorno como `income`, e
+  ele inflava o gasto real e as entradas juntos. Agora ele é `compra` negativa,
+  como no Nubank (termo **Estorno** no `CONTEXT.md`). O estorno real do fixture
+  do Bradesco (−R$ 56,79) continua conferindo, porque a conferência dele é por
+  sinal. No Mercado Pago o fixture não tem estorno: incluí-lo no total da
+  fatura com sinal negativo segue a fórmula do Nubank e **não foi provado
+  contra um PDF real com estorno**.
+- **Migração `0012` (dados), NÃO aplicada no Neon.** Converte os estornos já
+  gravados. Ensaiada num PostgreSQL 18.1 descartável (0001–0012, 9 cenários):
+  converte os estornos do Bradesco e do Mercado Pago de todos os usuários;
+  preserva o PAGTO desligado à mão, o crédito do Mercado Pago que não é estorno,
+  o PIX de extrato e a escolha manual; reaplicar não muda nada.
+- **Projeção de parcelas:** a série agora é banco + estabelecimento + número de
+  parcelas + competência da 1ª parcela. O rótulo deixou de partir a série (a
+  conta de outubro dobrava), duas compras na mesma loja deixaram de se fundir,
+  e a série quitada (6/6) não reprojeta mais a última parcela a partir da 5/6.
+
 ## Migrações de vínculos e regras em produção — 2026-10-20
 
 - Após autorização explícita no chat, 0009–0011 foram aplicadas juntas na

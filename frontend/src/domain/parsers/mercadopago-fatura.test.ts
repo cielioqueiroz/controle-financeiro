@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { buildLines } from '../pdf/lines'
-import { parseMercadoPagoFatura } from './mercadopago-fatura'
+import { parseMercadoPagoFatura, natureza } from './mercadopago-fatura'
 import { detectDocument } from '../pdf/detect'
 import { validar } from '../validate/checksum'
 import type { TextItem } from '../pdf/types'
@@ -10,6 +10,10 @@ const lines = buildLines(
   JSON.parse(readFileSync('tests/fixtures/mercadopago-fatura.items.json', 'utf-8')) as TextItem[],
 )
 const r = parseMercadoPagoFatura(lines)
+const linesOutubro = buildLines(
+  JSON.parse(readFileSync('tests/fixtures/mercadopago-fatura-pagamento-anterior.items.json', 'utf-8')) as TextItem[],
+)
+const outubro = parseMercadoPagoFatura(linesOutubro)
 
 describe('detecção do Mercado Pago', () => {
   it('reconhece a fatura', () => {
@@ -49,6 +53,7 @@ describe('parseMercadoPagoFatura — a data sem ano', () => {
     // vencimento. O documento diz que fechou em 11/08 e vence em 17/08 —
     // gravar o fechamento jogaria a fatura para a competência errada
     // sempre que os dois caíssem em meses diferentes.
+    expect(r.declaredCoverage).toEqual({ start: new Date(2026, 6, 11), end: new Date(2026, 7, 11) })
     expect(r.period!.end.getDate()).toBe(17)
     expect(r.period!.end.getMonth()).toBe(7) // agosto
   })
@@ -101,5 +106,45 @@ describe('parseMercadoPagoFatura — conta e compromisso futuro', () => {
   // dali seria inventar. Mesmo caso do Bradesco.
   it('não inventa saldo em aberto', () => {
     expect(r.forward.totalOpenBalance).toBeNull()
+  })
+})
+
+/** A fatura de outubro/2026, a primeira com a fatura anterior paga: o
+ *  pagamento vem num bloco próprio, ANTES do cartão, e com valor POSITIVO. */
+describe('parseMercadoPagoFatura — o pagamento da fatura anterior', () => {
+  it('o documento completo continua reconhecido como fatura do Mercado Pago', () => {
+    expect(detectDocument(linesOutubro)).toEqual({ bank: 'mercadopago', docType: 'fatura' })
+  })
+
+  it('o pagamento é crédito, não compra: a fatura confere', () => {
+    expect(outubro.declaredTotal).toBe(86779)
+    expect(validar(outubro)).toEqual(expect.objectContaining({ status: 'confere', diferenca: 0 }))
+  })
+
+  it('vira pagamento negativo, na data dele', () => {
+    const pagamento = outubro.transactions.find((t) => /Pagamento da fatura/.test(t.description))!
+    expect(pagamento).toEqual(expect.objectContaining({ kind: 'pagamento', amountCents: -82076 }))
+    expect(pagamento.date.toISOString().slice(0, 10)).toBe('2026-09-16')
+  })
+
+  it('as compras do cartão seguem compras, com o sinal delas', () => {
+    const compras = outubro.transactions.filter((t) => t.kind === 'compra')
+    expect(compras).toHaveLength(16)
+    expect(compras.every((t) => t.amountCents > 0)).toBe(true)
+  })
+})
+
+// O fixture não traz estorno, então a regra é provada na função que decide.
+describe('natureza das linhas da fatura do Mercado Pago', () => {
+  it('estorno é compra negativa, não entrada', () => {
+    expect(natureza('Estorno de compra LOJA X', -5000)).toBe('compra')
+  })
+
+  it('outro crédito continua sendo pagamento', () => {
+    expect(natureza('Pagamento da fatura', -62134)).toBe('pagamento')
+  })
+
+  it('encargo nomeado continua sendo encargo', () => {
+    expect(natureza('Juros do rotativo', 1500)).toBe('encargo')
   })
 })

@@ -1,13 +1,18 @@
 import { taxasFinanceiras } from '../../domain/trajetoria'
+import { formatarPct } from '../../domain/normalize/percentual'
 import { motion, useReducedMotion } from 'motion/react'
 
 import { useDinheiro } from '../../dados/DiscretoProvider'
 import { useT } from '../../i18n/IdiomaProvider'
+import { DetalheGasto } from '../DetalheGasto'
 
 type Props = {
   gastoCents: number
   entradasCents: number
   saldoCents: number
+  /** Quando vem, a linha das despesas se abre em consumo e dívidas. O
+   *  Painel não passa: o tile do gasto real, acima, já abre. */
+  dividasCents?: number
 }
 
 /** Compara o que entrou e saiu no mesmo recorte.
@@ -17,7 +22,7 @@ type Props = {
  * escondido na tela. As barras usam a mesma escala para a comparação ser
  * honesta, e a régua de consumo responde quanto da renda foi comprometida.
  */
-export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents }: Props) {
+export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents, dividasCents }: Props) {
   const dinheiro = useDinheiro()
   const { t } = useT()
   const semMovimento = useReducedMotion()
@@ -60,13 +65,16 @@ export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents }:
                 />
                 <span className="h-full flex-1" />
               </div>
+              {linha.chave === 'comparativo.gastos' && dividasCents !== undefined && (
+                <DetalheGasto consumoCents={gastoCents - dividasCents} dividasCents={dividasCents} />
+              )}
             </div>
           ))}
         </div>
 
         <div className="rounded-lg border border-carvao-700 bg-afundado p-4">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="rotulo !text-[10px]">{t('comparativo.consumoTitulo')}</span>
+            <span className="rotulo">{t('comparativo.consumoTitulo')}</span>
             <span className="tabular text-sm text-tinta">
               {consumo === null ? '—' : `${Math.round(consumo)}%`}
             </span>
@@ -97,17 +105,20 @@ export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents }:
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-4 border-t border-carvao-800 pt-4">
+      {/* Flex, não duas metades: em 375px a metade tem 135px e "-R$ 33.469,65"
+          quebrava em três linhas. Valor nunca se parte; se os dois não cabem
+          lado a lado, a taxa desce para a linha de baixo. */}
+      <div className="mt-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-t border-carvao-800 pt-4">
         <div>
-          <p className="rotulo !text-[10px]">{t('comparativo.resultado')}</p>
-          <p className={`tabular mt-1 text-xl ${saldoCents >= 0 ? 'text-credito' : 'text-debito'}`}>
+          <p className="rotulo">{t('comparativo.resultado')}</p>
+          <p className={`tabular mt-1 whitespace-nowrap text-xl ${saldoCents >= 0 ? 'text-credito' : 'text-debito'}`}>
             {dinheiro(saldoCents)}
           </p>
         </div>
-        <div className="text-right">
-          <p className="rotulo !text-[10px]">{t('comparativo.taxaEconomia')}</p>
-          <p className={`tabular mt-1 text-xl ${economia !== null && economia >= 0 ? 'text-credito' : 'text-debito'}`}>
-            {economia === null ? '—' : `${economia.toFixed(1).replace('.', ',')}%`}
+        <div className="ml-auto text-right">
+          <p className="rotulo">{t('comparativo.taxaEconomia')}</p>
+          <p className={`tabular mt-1 whitespace-nowrap text-xl ${economia !== null && economia >= 0 ? 'text-credito' : 'text-debito'}`}>
+            {economia === null ? '—' : formatarPct(economia)}
           </p>
         </div>
       </div>

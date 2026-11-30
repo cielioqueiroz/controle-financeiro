@@ -12,6 +12,7 @@ vi.mock('../persist/documentos', () => ({ puxarSaldos: vi.fn(() => Promise.resol
 vi.mock('../lib/relatorio-pdf', () => ({ gerarRelatorioPdf: vi.fn() }))
 
 import { puxarTudo } from '../persist/puxar'
+import { puxarSaldos } from '../persist/documentos'
 
 function tx(over: Partial<Record<string, unknown>> = {}) {
   return {
@@ -47,6 +48,12 @@ const JUNHO = [
   tx({ date: '2026-06-10', amount_cents: 17900 }),
   tx({ date: '2026-06-21', amount_cents: 40000 }),
 ]
+
+/** Entrada menor que o gasto de JUNHO (R$ 629,00): o mês fecha no vermelho. */
+const SALARIO_CURTO = tx({
+  date: '2026-06-05', amount_cents: -10000, kind: 'income', description: 'SALARIO',
+  category_slug: 'salario', doc_type: 'extrato', document_id: 'd2',
+})
 
 async function expandirAnalise() {
   fireEvent.click(await screen.findByText('Explorar o período'))
@@ -113,7 +120,7 @@ describe('Painel — os tiles respiram como cartões separados', () => {
   })
 
   it('mantém alertas visíveis e análises recolhidas até a pessoa abrir', async () => {
-    abrir(JUNHO, '/?ref=2026-06-15&p=mes')
+    abrir([...JUNHO, SALARIO_CURTO], '/?ref=2026-06-15&p=mes')
     const resumo = await screen.findByRole('group', { name: 'Resumo financeiro do período' })
     expect(resumo).toHaveTextContent('Entradas')
     expect(resumo).toHaveTextContent('Gasto real')
@@ -127,6 +134,51 @@ describe('Painel — os tiles respiram como cartões separados', () => {
     expect(screen.getByText('Saídas por dia')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Explorar o período'))
     expect(secao).not.toHaveAttribute('open')
+  })
+
+  // Maior categoria e pico existem em todo mês com gasto: como alerta, a faixa
+  // "Pontos de atenção" nunca ficava vazia e deixava de chamar atenção.
+  it('maior categoria e pico de gasto são leitura, não ponto de atenção', async () => {
+    abrir([...JUNHO, SALARIO_CURTO], '/?ref=2026-06-15&p=mes')
+    const atencao = (await screen.findByText('Pontos de atenção')).closest('section')!
+    expect(atencao).toHaveTextContent('Taxa de economia')
+    expect(atencao).not.toHaveTextContent('Maior categoria')
+    expect(atencao).not.toHaveTextContent('Pico de gasto')
+  })
+
+  it('sem nada alarmante, não há faixa de pontos de atenção', async () => {
+    abrir(JUNHO, '/?ref=2026-06-15&p=mes')
+    await screen.findByText('Explorar o período')
+    expect(screen.queryByText('Pontos de atenção')).not.toBeInTheDocument()
+  })
+
+  it('mês no vermelho diz quanto faltou, sem "Sobrou -R$"', async () => {
+    abrir([...JUNHO, SALARIO_CURTO], '/?ref=2026-06-15&p=mes')
+    expect(await screen.findByText('Faltaram R$ 529,00: as saídas superaram as entradas em 529,0%.')).toBeInTheDocument()
+    expect(screen.queryByText(/Sobrou -/)).not.toBeInTheDocument()
+  })
+
+  it('separa o que é seu do que você deve em Contas e compromissos', async () => {
+    vi.mocked(puxarSaldos).mockResolvedValueOnce([
+      {
+        id: 'e1', bank: 'bb', account_id: 'c1', doc_type: 'extrato', period_end: '2026-06-30',
+        end_balance_cents: 300000, total_open_balance: null, next_invoice_balance: null,
+        next_close_date: null, future_installments_total: null, declared_total: null,
+      },
+      {
+        id: 'f1', bank: 'nubank', account_id: 'c2', doc_type: 'fatura', period_end: '2026-06-20',
+        end_balance_cents: null, total_open_balance: 120000, next_invoice_balance: null,
+        next_close_date: null, future_installments_total: null, declared_total: 150000,
+      },
+    ])
+    abrir(JUNHO, '/?ref=2026-06-15&p=mes')
+    fireEvent.click(await screen.findByText('Contas e compromissos'))
+    const seu = screen.getByRole('region', { name: 'O que é seu' })
+    const deve = screen.getByRole('region', { name: 'O que você deve' })
+    expect(seu).toHaveTextContent('R$ 3.000,00')
+    expect(seu).not.toHaveTextContent('R$ 1.200,00')
+    expect(deve).toHaveTextContent('R$ 1.200,00')
+    expect(screen.getByText('Líquido de curto prazo')).toBeVisible()
   })
 
   it('mantém compromissos acessíveis quando o período escolhido não tem transações', async () => {

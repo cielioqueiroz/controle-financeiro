@@ -10,9 +10,10 @@ import {
   projecaoFutura,
   maioresSaidas,
   porEstabelecimento,
-  variacaoPct,
+  variacaoDoPeriodo,
   doMesCalendario,
   isoLocal,
+  composicaoDoNumero,
   type TxAgrupavel,
   type TxComEstabelecimento,
   type TxParcela,
@@ -93,6 +94,25 @@ describe('agregar', () => {
     expect(r.gastoCents).toBe(42000)
     expect(r.entradasCents).toBe(152000)
     expect(r.saldoCents).toBe(110000)
+  })
+
+  it('separa o gasto real em consumo e dívidas sem mudar o total', () => {
+    const txs = [
+      tx({ amount_cents: 4165385, category_slug: 'dividas' }),
+      tx({ amount_cents: 30000, category_slug: 'supermercado' }),
+      tx({ amount_cents: 1000, category_slug: 'taxas' }),
+      tx({ amount_cents: 200000, kind: 'card_payment', category_slug: 'dividas' }),
+    ]
+    const r = agregar(txs)
+    expect(r.gastoCents).toBe(4196385)
+    expect(r.dividasCents).toBe(4165385)
+    expect(r.consumoCents).toBe(31000)
+  })
+
+  it('sem dívida, consumo é o gasto real inteiro', () => {
+    const r = agregar([tx({ amount_cents: 5000 })])
+    expect(r.dividasCents).toBe(0)
+    expect(r.consumoCents).toBe(5000)
   })
 
   it('saldo negativo quando se gasta mais do que entra', () => {
@@ -215,6 +235,7 @@ describe('projecaoFutura', () => {
     description: 'GELADEIRA LOJA X',
     label: null,
     bank: 'nubank',
+    account_id: 'cartao-nu',
     installment: { current: 3, total: 6 },
     ...over,
   })
@@ -244,6 +265,12 @@ describe('projecaoFutura', () => {
     expect(projecaoFutura([parcela({ installment: { current: 6, total: 6 } })])).toEqual([])
   })
 
+  it('não repete um estorno numerado nos meses seguintes', () => {
+    const estorno = parcela({ amount_cents: -10000 })
+    expect(projecaoFutura([estorno])).toEqual([])
+    expect(projecaoFutura([parcela({}), estorno]).map((m) => m.totalCents)).toEqual([10000, 10000, 10000])
+  })
+
   // O gráfico dos compromissos pinta cada mês pelas cores dos cartões que o
   // compõem, então a divisão por banco precisa vir pronta do agrupamento —
   // e ordenada, senão a pilha trocaria de ordem de mês para mês e a leitura
@@ -270,6 +297,122 @@ describe('projecaoFutura', () => {
   it('cada item projetado carrega o banco de origem', () => {
     const f = projecaoFutura([parcela({ bank: 'bradesco' })])
     expect(f[0].itens[0].bank).toBe('bradesco')
+  })
+
+  // O rótulo nunca agrupa (CONTEXT.md). Renomear a 3/6 e não a 4/6 já fez a
+  // mesma compra virar duas séries, e cada uma projetava as suas parcelas.
+  it('rótulo numa parcela só não parte a série em duas', () => {
+    const f = projecaoFutura([
+      parcela({ competencia: '2026-06', label: 'Geladeira', installment: { current: 3, total: 6 } }),
+      parcela({ competencia: '2026-07', label: null, installment: { current: 4, total: 6 } }),
+    ])
+    expect(f.map((m) => m.totalCents)).toEqual([10000, 10000])
+    expect(f[0].itens[0].descricao).toBe('Geladeira Loja X')
+  })
+
+  it('exibe o rótulo da parcela mais recente quando ela tem um', () => {
+    const f = projecaoFutura([
+      parcela({ competencia: '2026-06', installment: { current: 3, total: 6 } }),
+      parcela({ competencia: '2026-07', label: 'Geladeira', installment: { current: 4, total: 6 } }),
+    ])
+    expect(f[0].itens[0].descricao).toBe('Geladeira')
+  })
+
+  it('duas compras na mesma loja, com o mesmo número de parcelas, são duas séries', () => {
+    const f = projecaoFutura([
+      parcela({ competencia: '2026-09', description: 'AMAZON', amount_cents: 5000, installment: { current: 2, total: 10 } }),
+      parcela({ competencia: '2026-09', description: 'AMAZON', amount_cents: 8000, installment: { current: 5, total: 10 } }),
+    ])
+    expect(f[0].competencia).toBe('2026-10')
+    expect(f[0].totalCents).toBe(13000)
+  })
+
+  it('preserva a outra compra da mesma origem quando só uma avança', () => {
+    const origem = { date: '2026-06-01', document_id: 'fatura-jun', installment: { current: 1, total: 4 } }
+    const f = projecaoFutura([
+      parcela({ ...origem, amount_cents: 5000 }),
+      parcela({ ...origem, amount_cents: 8003 }),
+      parcela({
+        date: origem.date,
+        document_id: 'fatura-jul',
+        competencia: '2026-07',
+        amount_cents: 8000,
+        installment: { current: 2, total: 4 },
+      }),
+    ])
+    expect(f.filter((m) => m.competencia > '2026-07').map((m) => m.itens.map((it) => it.amountCents)))
+      .toEqual([[8000, 5000], [8000, 5000]])
+  })
+
+  it('usa a data da compra para associar parcelas de mesmo valor', () => {
+    const f = projecaoFutura([
+      parcela({ date: '2026-03-15', document_id: 'fatura-jun', label: 'Segunda compra' }),
+      parcela({ date: '2026-03-03', document_id: 'fatura-jun', label: 'Primeira compra' }),
+      parcela({
+        date: '2026-03-15',
+        document_id: 'fatura-jul',
+        competencia: '2026-07',
+        label: 'Segunda compra atualizada',
+        installment: { current: 4, total: 6 },
+      }),
+    ])
+    expect(f.find((m) => m.competencia === '2026-08')?.itens.map((it) => it.descricao).sort())
+      .toEqual(['Primeira compra', 'Segunda compra atualizada'])
+  })
+
+  it('associa parcelas consecutivas com diferença de um centavo', () => {
+    const f = projecaoFutura([
+      parcela({ date: '2026-03-15', document_id: 'fatura-jul', competencia: '2026-07', installment: { current: 4, total: 6 } }),
+      parcela({ date: '2026-03-15', document_id: 'fatura-jun', amount_cents: 10001 }),
+    ])
+    expect(f.map((m) => [m.competencia, m.totalCents])).toEqual([['2026-08', 10000], ['2026-09', 10000]])
+  })
+
+  it('associa parcelas quando a fatura registra a data da cobrança', () => {
+    const f = projecaoFutura([
+      parcela({ date: '2026-04-20', document_id: 'fatura-jun' }),
+      parcela({ date: '2026-05-20', document_id: 'fatura-jul', competencia: '2026-07', installment: { current: 4, total: 6 } }),
+    ])
+    expect(f.map((m) => [m.competencia, m.totalCents])).toEqual([['2026-08', 10000], ['2026-09', 10000]])
+  })
+
+  it('duas compras iguais no mesmo dia continuam sendo duas', () => {
+    const igual = { competencia: '2026-09', description: 'AMAZON', installment: { current: 2, total: 4 } }
+    const f = projecaoFutura([parcela(igual), parcela(igual)])
+    expect(f.map((m) => m.totalCents)).toEqual([20000, 20000])
+  })
+
+  it('a mesma descrição em dois cartões são duas séries', () => {
+    const f = projecaoFutura([
+      parcela({ bank: 'nubank' }),
+      parcela({ bank: 'bradesco' }),
+    ])
+    expect(f[0].totalCents).toBe(20000)
+  })
+
+  it('a mesma descrição em dois cartões do mesmo banco são duas séries', () => {
+    const f = projecaoFutura([
+      parcela({ account_id: 'nu-1' }),
+      parcela({ account_id: 'nu-2' }),
+    ])
+    expect(f[0].totalCents).toBe(20000)
+    expect(f[0].itens.map((item) => item.accountId)).toEqual(['nu-1', 'nu-2'])
+  })
+
+  it('série quitada não volta a projetar a última parcela', () => {
+    const f = projecaoFutura([
+      parcela({ competencia: '2026-06', installment: { current: 5, total: 6 } }),
+      parcela({ competencia: '2026-07', installment: { current: 6, total: 6 } }),
+    ])
+    expect(f).toEqual([])
+  })
+
+  it('a parcela mais recente vence mesmo com centavos diferentes na primeira', () => {
+    const f = projecaoFutura([
+      parcela({ competencia: '2026-06', amount_cents: 10003, installment: { current: 1, total: 3 } }),
+      parcela({ competencia: '2026-07', amount_cents: 10000, installment: { current: 2, total: 3 } }),
+    ])
+    expect(f.map((m) => [m.competencia, m.totalCents])).toEqual([['2026-08', 10000]])
   })
 })
 
@@ -380,34 +523,36 @@ describe('porEstabelecimento', () => {
     expect(g[0].totalCents).toBe(12000)
   })
 
+  // A chave segue crua (é ela que a busca recebe no clique); só o nome a
+  // exibir desce a caixa. O rótulo do usuário fica como ele escreveu.
+  it('exibe a chave em caixa de título, mas o rótulo como o usuário escreveu', () => {
+    const [sem] = porEstabelecimento([compra({ description: 'SUPERMERCADO BOM PRECO' })])
+    expect(sem.merchant).toBe('SUPERMERCADO BOM PRECO')
+    expect(sem.rotulo).toBe('Supermercado Bom Preco')
+    const [com] = porEstabelecimento([compra({ description: 'NETFLIX.COM', label: 'NETFLIX DA CASA' })])
+    expect(com.rotulo).toBe('NETFLIX DA CASA')
+  })
+
   it('sem nada gasto, devolve lista vazia', () => {
     expect(porEstabelecimento([])).toEqual([])
   })
 })
 
-// Bloco 1 do spec: "variação percentual contra o período anterior".
-describe('variacaoPct', () => {
-  it('calcula a variação como fração com sinal', () => {
-    expect(variacaoPct(12200, 10000)).toBeCloseTo(0.22)
-    expect(variacaoPct(8000, 10000)).toBeCloseTo(-0.2)
+describe('variacaoDoPeriodo', () => {
+  it('usa uma fração com sinal quando a base é positiva', () => {
+    expect(variacaoDoPeriodo(12200, 10000)).toEqual({ tipo: 'percentual', fracao: 0.22 })
+    expect(variacaoDoPeriodo(8000, 10000)).toEqual({ tipo: 'percentual', fracao: -0.2 })
   })
 
-  // O caso que decide se o número informa ou engana. Sem período anterior
-  // (primeira importação, ou mês sem dado) não existe variação: qualquer
-  // gasto seria "+∞%". `null` é o que faz a UI esconder em vez de mostrar
-  // um número inventado — a regra de "estado vazio, nunca zero".
-  it('devolve null quando não há período anterior com que comparar', () => {
-    expect(variacaoPct(5000, 0)).toBeNull()
+  it.each([
+    [5000, 0, 5000], [10000, -10000, 20000], [-3000, -2000, -1000], [0, 0, 0],
+  ])('usa centavos para comparar %i com a base %i', (atual, anterior, diferencaCents) => {
+    expect(variacaoDoPeriodo(atual, anterior)).toEqual({ tipo: 'valor', diferencaCents })
   })
 
-  it('devolve 0 quando os dois períodos empatam', () => {
-    expect(variacaoPct(5000, 5000)).toBe(0)
-  })
-
-  // Período anterior COM dado e atual zerado é comparação legítima: gastou
-  // tudo antes e nada agora, ou seja -100%.
-  it('trata o período atual zerado como queda de 100%', () => {
-    expect(variacaoPct(0, 5000)).toBe(-1)
+  it('preserva igualdade e queda de 100% com base positiva', () => {
+    expect(variacaoDoPeriodo(5000, 5000)).toEqual({ tipo: 'percentual', fracao: 0 })
+    expect(variacaoDoPeriodo(0, 5000)).toEqual({ tipo: 'percentual', fracao: -1 })
   })
 })
 
@@ -452,5 +597,53 @@ describe('isoLocal', () => {
     const ref = new Date(2026, 6, 14)
     const t = tx({ date: isoLocal(ref) })
     expect(pertence(t, 'dia', ref)).toBe(true)
+  })
+})
+
+describe('composicaoDoNumero', () => {
+  const recorte = [
+    tx({ kind: 'income', amount_cents: -600000, category_slug: null }),
+    tx({ kind: 'income', amount_cents: -50000, category_slug: null }),
+    tx({ kind: 'expense', amount_cents: 30000 }),
+    // Estorno: compra voltando, abate o gasto e não vira entrada.
+    tx({ kind: 'expense', amount_cents: -5000 }),
+    tx({ kind: 'expense', amount_cents: 4165385, category_slug: 'dividas' }),
+    // Vínculos: dinheiro que só mudou de lugar não compõe número nenhum.
+    tx({ kind: 'card_payment', amount_cents: 120000, category_slug: null }),
+    tx({ kind: 'internal_transfer', amount_cents: 80000, category_slug: null }),
+  ]
+  const resumo = agregar(recorte)
+
+  it('entradas: só as transações income, somando o que o tile mostra', () => {
+    const composicao = composicaoDoNumero(recorte, 'entradas')
+    expect(composicao.itens.map((t) => t.kind)).toEqual(['income', 'income'])
+    expect(composicao.totalCents).toBe(resumo.entradasCents)
+    expect(composicao.itens.map(composicao.contribuicao)).toEqual([600000, 50000])
+  })
+
+  it('gasto real: só as despesas, com o estorno abatendo', () => {
+    const composicao = composicaoDoNumero(recorte, 'gasto')
+    expect(composicao.itens).toHaveLength(3)
+    expect(composicao.itens.every((t) => t.kind === 'expense')).toBe(true)
+    expect(composicao.totalCents).toBe(resumo.gastoCents)
+    expect(composicao.itens.map(composicao.contribuicao)).toEqual([30000, -5000, 4165385])
+  })
+
+  it('resultado: entradas somam e despesas subtraem', () => {
+    const composicao = composicaoDoNumero(recorte, 'resultado')
+    expect(composicao.itens).toHaveLength(5)
+    expect(composicao.totalCents).toBe(resumo.saldoCents)
+    expect(composicao.itens.map(composicao.contribuicao)).toEqual([600000, 50000, -30000, 5000, -4165385])
+  })
+
+  it('a soma das contribuições fecha com o total, para qualquer número', () => {
+    for (const numero of ['entradas', 'gasto', 'resultado'] as const) {
+      const composicao = composicaoDoNumero(recorte, numero)
+      expect(composicao.itens.reduce((soma, t) => soma + composicao.contribuicao(t), 0)).toBe(composicao.totalCents)
+    }
+  })
+
+  it('recorte sem transações devolve composicao vazia e total zero', () => {
+    expect(composicaoDoNumero([], 'gasto')).toMatchObject({ itens: [], totalCents: 0 })
   })
 })

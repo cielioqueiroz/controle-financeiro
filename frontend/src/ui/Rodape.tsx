@@ -18,19 +18,24 @@ type Props = {
  *  muda com o modo: antes esta linha explicava a privacidade e tinha uma
  *  versão para cada modo (com e sem Neon), o que fazia o rodapé depender de
  *  configuração para dizer a mesma coisa. */
+/** O ano do copyright, lido uma vez quando a página carrega. Ler a data
+ *  durante a pintura é impuro (o oxlint 1.90 recusa), e uma aba aberta na
+ *  virada do ano mostrar o ano anterior não engana ninguém. */
+const ANO = new Date().getFullYear()
+
 export function Rodape({ className = '' }: Props) {
   const { t } = useT()
   return (
     <footer className={`space-y-4 ${className}`.trim()}>
       <div className="screen-only flex items-center gap-3">
         <span className="h-px flex-1 bg-carvao-800" />
-        <p className="tabular text-[10px] uppercase tracking-widest text-tinta-tenue">
+        <p className="tabular text-xs uppercase tracking-widest text-tinta-tenue">
           {t('rodape.lema')}
         </p>
         <span className="h-px flex-1 bg-carvao-800" />
       </div>
       <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-tinta-tenue">
-        <span className="tabular">© {new Date().getFullYear()}</span>
+        <span className="tabular">© {ANO}</span>
         <span aria-hidden>·</span>
         <span>{t('rodape.criadoPor')}</span>
         {/* A assinatura é o único nome próprio da página: ganha corpo,

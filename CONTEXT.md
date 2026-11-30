@@ -52,6 +52,16 @@ possíveis: `confere`, `diverge`, `sem-gabarito`. É o mecanismo de confiança d
 sistema — divergir faz o app avisar em vez de mostrar número errado.
 _Evitar_: validação, checagem, verificação
 
+**Linha suspeita**:
+Na **conferência** que diverge, a linha que explicaria sozinha a diferença:
+o valor dela é exatamente a diferença (entrou numa soma em que não devia) ou
+a metade dela (entrou com o sinal trocado). Só aponta — quem decide é a
+pessoa, com o PDF. Diferença para menos em entradas ou saídas é linha que não
+foi lida, e não tem o que apontar; mais de três candidatas é chute, e a tela
+cala.
+_Em código_: `linhasSuspeitas`, `LinhaSuspeita` (`domain/validate/suspeitas.ts`)
+_Evitar_: erro, culpada, linha errada
+
 ## Conta e saldo
 
 **Conta**:
@@ -74,6 +84,24 @@ O que já está comprado e ainda vai ser cobrado em faturas futuras — tipicame
 parcelas. Responde uma pergunta **diferente** de *em aberto*, ainda que a tela use
 um rótulo só para os dois e desça a distinção para a linha de detalhe.
 _Evitar_: futuro, a vencer, pendente
+
+**Líquido de curto prazo**:
+A soma dos **saldos** menos o **em aberto** declarado pelos cartões. **Próximas
+faturas** não entram: parcela futura não vence agora. Cartão que só declara
+próximas faturas fica fora da conta, e a tela diz qual.
+_Em código_: `liquidoCurtoPrazo` (`domain/folego.ts`)
+_Evitar_: patrimônio, saldo líquido, disponível
+
+**Dias de fôlego**:
+Estimativa de quantos dias duraria o **Saldo** ao ritmo do **gasto real**
+médio, sem novas entradas. A janela tem de 30 a 90 dias, cobertos por
+extratos da mesma conta de cada saldo. Os saldos precisam da mesma data-base.
+A presença de cartão exige cobertura contínua dos ciclos por conta e uma
+fatura conferida que fechou na data-base. O total a pagar do fechamento
+fica reservado antes de dividir pelo gasto real médio. Uma quitação sem
+vínculo ou na data do fechamento pode impedir a estimativa.
+_Em código_: `diasDeFolego` (`domain/folego.ts`)
+_Evitar_: autonomia, reserva, runway (em código)
 
 ## Transação
 
@@ -98,6 +126,14 @@ Gasto cuja contraparte é o próprio banco — IOF, anuidade, tarifa, juros. **�
 seu**: compõe o "Total a pagar" da fatura e cai na categoria `taxas`.
 _Evitar_: taxa (ambíguo com o nome da categoria), custo bancário, tarifa
 
+**Estorno**:
+O crédito na fatura que devolve uma compra. É a compra voltando, não renda:
+fica como `compra` com valor negativo (`expense` depois de salvo), abate o gasto
+da categoria e entra no "Total a pagar" com o sinal dele. Como `entrada`, inflaria
+o gasto real e as entradas ao mesmo tempo — foi o defeito do Bradesco e do
+Mercado Pago até 2026-10-30, corrigido no histórico pela migração `0012`.
+_Evitar_: reembolso, devolução, crédito (sozinho)
+
 **Vínculo**:
 Marca que tira uma transação da contagem de gastos porque o dinheiro só mudou de
 lugar, não foi consumido. Três causas: quitação de fatura, transferência entre
@@ -119,6 +155,34 @@ A mesma soma **sem** descontar os vínculos. Existe só para mostrar ao usuário
 quanto de dupla contagem desapareceu na importação.
 _Evitar_: total bruto, gasto aparente
 
+**Dívida**:
+A categoria `dividas`: amortização de empréstimo, financiamento, consignado ou
+renegociação. É gasto real, mas não é consumo nem **encargo** — IOF e juros,
+mesmo os de um empréstimo, continuam em `taxas`.
+_Em código_: `ehDivida`, `dividasCents`
+_Evitar_: taxa, prestação, parcela (parcela é `installment`)
+
+**Consumo**:
+O gasto real sem as dívidas: o que o mês custou para ser vivido.
+`consumoCents + dividasCents === gastoCents`, então separar não esconde
+dinheiro. Diagnósticos e "maior categoria" medem o consumo; sem isso, a
+parcela de um empréstimo seria a resposta de todo mês. ("Consumo da renda", no
+comparativo, é outra conta — gasto real ÷ entradas — e é frase de tela.)
+_Em código_: `consumoCents`
+_Evitar_: gasto do dia a dia, despesa corrente
+
+**Gasto atípico**:
+A compra avulsa de consumo que destoa da rotina da própria categoria: vale
+pelo menos 5× a mediana das outras compras avulsas da categoria no histórico
+inteiro **e** pelo menos R$ 300. Com menos de cinco outras compras na
+categoria, nada é atípico. Parcela, recorrência, dívida, estorno, entrada e
+vínculo nunca são. Atípico é leitura, não exclusão: sai dos gráficos do
+período quando a pessoa pede, e o gasto real continua com ele. Nos
+Relatórios sai só do gráfico de categorias: o **Fluxo do período** fecha no
+Resultado, e o Resultado conta a compra atípica.
+_Em código_: `gastosAtipicos`, `LIMIAR_ATIPICO` (`domain/atipicos.ts`)
+_Evitar_: outlier (em código), extraordinário, fora da curva, pontual
+
 **installment**:
 Uma das cobranças de uma compra dividida, com o número e o total (`03/10`).
 _Em português_: parcela
@@ -129,6 +193,56 @@ A projeção das parcelas que ainda vão cair, mês a mês. Nunca é salvo no ba
 sempre cálculo, feito a partir da parcela mais recente conhecida de cada série.
 _Evitar_: previsão, agendado, conta a pagar
 
+**Fluxo do período**:
+O caminho do dinheiro no período do relatório, em dois lados que fecham no
+mesmo total. À esquerda, as **origens**: as entradas por banco, os
+**estornos** das categorias que terminaram negativas e, se o gasto passou
+das entradas, o que **faltou**. À direita, os **destinos**: as oito maiores
+categorias de gasto, as outras juntas e, se as entradas passaram do gasto, o
+que **sobrou**. Entradas + estornos + faltou = categorias positivas +
+sobrou, e o sobrou é o resultado do relatório. Não diz qual banco pagou qual
+categoria: o documento não sabe, e o desenho passa tudo por um total no
+meio. **Não é o mesmo que o gráfico "Fluxo financeiro"**, que compara
+entradas e saídas mês a mês.
+_Em código_: `fluxoDoPeriodo` (`domain/fluxo-periodo.ts`)
+_Evitar_: sankey (em código de domínio), DRE, fluxo de caixa, orçamento
+
+**Calendário do próximo mês**:
+O que deve cair, dia a dia, no mês seguinte à competência mais recente com
+dado: as **recorrências** ativas no dia típico delas (de saída e de entrada)
+e as parcelas do **compromisso futuro**, somadas por cartão no dia de
+vencimento da última fatura dele. É projeção, nunca gravada. A régua é o
+histórico, não o relógio: quem importou até agosto vê setembro. A
+recorrência entra com o valor típico, ou com o último quando o alerta de
+valor mudou o acusa — e então diz quanto era antes.
+_Em código_: `calendarioDoProximoMes` (`domain/calendario.ts`)
+_Evitar_: agenda (em código), previsão, contas a pagar
+
+**Comprometimento de renda**:
+Quanto das entradas do recorte foi para parcelas e dívidas: (parcelas +
+dívidas) ÷ entradas. Mede o que já saiu, no mesmo recorte das entradas; a
+dívida que vem com número de parcela conta uma vez só. As faixas (até 30%,
+até 40%, acima) são referência de educação financeira, **não norma do Banco
+Central**, e a tela diz isso. Sem entradas não há fração.
+_Em código_: `comprometimentoDeRenda` (`domain/comprometimento.ts`)
+_Evitar_: endividamento (é o estoque da dívida, não a parcela do mês), consumo da renda
+
+**Fatura paga a menor**:
+Fatura cujo pagamento encontrado nos documentos ficou abaixo do "Total a
+pagar"; a diferença vai para o rotativo. O pagamento vem do registro na fatura
+seguinte do mesmo cartão ou, sem ele, do extrato, com a mesma unicidade da
+quitação. Sem pagamento nenhum, o app cala: não sabe se a conta que pagou foi
+importada.
+_Em código_: `faturasPagasAMenor` (`domain/link/quitacao-parcial.ts`)
+_Evitar_: inadimplência, pagamento mínimo (o valor pode estar acima dele)
+
+**Juros de atraso**:
+O **encargo** que só existe porque uma conta não foi paga inteira até o
+vencimento: juros e IOF do rotativo, juros do cheque especial, mora e multa.
+Continua em `taxas`; o diagnóstico próprio só o separa do "taxas altas".
+_Em código_: tipo `juros-atraso` em `diagnosticar`
+_Evitar_: taxas (sozinho), tarifa
+
 **Estabelecimento**:
 Quem recebeu o dinheiro, reduzido a uma chave estável a partir da descrição do
 banco — sem prefixo de adquirente, sem cidade, sem parcela.
@@ -137,7 +251,9 @@ _Evitar_: loja, fornecedor, comerciante
 
 **Descrição**:
 O texto original do banco para a transação. Imutável — é o que permite auditar
-contra o PDF, e é por ela que o ranking de estabelecimentos agrupa.
+contra o PDF, e é por ela que o ranking de estabelecimentos agrupa. Na tela,
+quando vem toda em caixa alta, aparece em caixa de título; gravada, não muda.
+_Em código_: `caixaDeTitulo`, `nomeExibido` (`domain/normalize/descricao.ts`)
 _Evitar_: título, nome da compra, histórico
 
 **Rótulo**:
@@ -167,6 +283,17 @@ Ver [ADR-0015](./docs/adr/0015-registro-de-falhas-do-cliente.md).
 _Em código_: `registrarFalha`, `ContextoFalha` (`persist/falhas.ts`)
 _Evitar_: telemetria, log, evento, monitoramento, crash
 
+**Preferências**:
+As escolhas da pessoa sobre como o app se comporta e a chama: apelido, cor do
+avatar, idioma, tema, modo discreto e o período com que as telas abrem. Valem
+em todo aparelho: a conta guarda (tabela `preferencias`) e o aparelho tem uma
+cópia, porque o tema precisa valer antes da primeira pintura. No login vence a
+conta. Nulo é "não escolheu", e o app cai no padrão dele. Ver
+[ADR-0023](./docs/adr/0023-preferencias-em-tabela-propria.md).
+_Em código_: `Preferencias`, `sincronizarPreferencias`, `gravarPreferencias`
+(`lib/preferencias.ts`, `aplicacao/comandos/preferencias.ts`)
+_Evitar_: configurações, settings, ajustes, opções
+
 **Integridade do recorte**:
 A garantia de que o recorte contém **tudo** o que o histórico tem para aquele
 filtro — nem uma transação a menos. É irmã da **Conferência** e responde a outra
@@ -188,9 +315,32 @@ Os documentos que sustentam os números do recorte — quantos, de que tipo e de
 quais bancos. É a promessa de o app ser retrospectivo, dita na tela: todo número
 veio de um documento. **Não é o mesmo que Filtros**: filtro é o que foi
 *escolhido*, procedência é o que foi *encontrado*, e os dois divergem sempre que
-o recorte cai num mês cuja fatura ninguém importou.
-_Em código_: `Procedencia`
+o recorte cai num mês cuja fatura ninguém importou. Ela também diz o que o
+recorte **sabe que falta**: a quitação de fatura, vinda de extrato, que não
+achou a fatura que pagou. A quitação sai do gasto real contra a dupla
+contagem, e sem a fatura as compras dela podem não estar no número.
+_Em código_: `Procedencia`, `quitacoesSemFatura`
 _Evitar_: origem, fonte, lastro, cobertura
+
+**Composição**:
+As transações que formam **um** número do resumo — entradas, gasto real ou
+resultado — e quanto cada uma contribui para ele, no sinal do número: no
+resultado, a entrada soma e a despesa subtrai. Segue a regra de `agregar`, e
+por isso nenhum vínculo entra. **Não é o mesmo que Procedência**: a
+procedência descreve o recorte inteiro; a composição abre um número só, e é
+ela que a tela mostra em "De onde vem".
+_Em código_: `composicaoDoNumero`, `contribuicao` (`domain/agrupar.ts`)
+_Evitar_: origem, detalhamento, parcela (parcela é `installment`)
+
+**Cobertura**:
+A grade **conta e tipo de documento × competência** do histórico inteiro.
+Mostra o que foi importado, o que falta e quantos meses têm cobertura parcial
+ou datas de extrato sem comprovação. Documentos sem conta identificada ficam
+agrupados pelo banco e tipo.
+**Não é o mesmo que Procedência**: a procedência descreve o recorte na tela; a
+cobertura descreve o histórico e responde "o que eu ainda não importei?".
+_Em código_: `coberturaDocumentos` (`domain/cobertura.ts`), `CoberturaDocumentos`
+_Evitar_: completude, matriz, checklist
 
 **Operador**:
 O pedaço da busca que restringe por algo que não é texto — `>100`, `<50`,

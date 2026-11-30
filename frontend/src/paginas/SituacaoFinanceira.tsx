@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { variacaoPct } from '../domain/agrupar'
+import { variacaoDoPeriodo } from '../domain/agrupar'
 import { analisarTrajetoria, resultadoMensal as resultado, taxasFinanceiras } from '../domain/trajetoria'
 import { analisarRelatorio, type JanelaRelatorio } from '../domain/relatorios'
 import { nomeCategoria } from '../domain/categorize/categorias'
 import { mesAbrev } from '../domain/normalize/data'
+import { formatarDecimal, formatarPct } from '../domain/normalize/percentual'
 import { saldosPorConta } from '../domain/saldos'
 import { useDados } from '../dados/DadosProvider'
 import { useRecorte } from '../dados/useRecorte'
@@ -22,7 +23,24 @@ import { MesesRelatorio } from '../ui/MesesRelatorio'
 import { SaldoImportado } from '../ui/SaldoImportado'
 import { TransacoesDoMes } from '../ui/TransacoesDoMes'
 import { Cartao } from '../ui/Cartao'
+import { VariacaoEmReais } from '../ui/VariacaoEmReais'
+import { caixaSemanal } from '../domain/caixa-semanal'
+import { intervaloDeclarado } from '../domain/cobertura'
+import { CaixaSemanal } from '../ui/CaixaSemanal'
 
+const rotuloComparacao = {
+  disponivel: 'situacao.comparacaoDisponivel',
+  'meses-insuficientes': 'situacao.comparacaoIndisponivel',
+  'fontes-diferentes': 'situacao.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'situacao.comparacaoCoberturaIncompleta',
+} as const
+
+const ajudaComparacao = {
+  disponivel: 'situacao.comparacaoAjuda',
+  'meses-insuficientes': 'situacao.comparacaoAjuda',
+  'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
+} as const
 
 function rotuloMes(competencia: string): string {
   const [ano, mes] = competencia.split('-').map(Number)
@@ -40,7 +58,7 @@ export function SituacaoFinanceira() {
   const { t } = useT()
   const navigate = useNavigate()
   const dinheiro = useDinheiro()
-  const { docsSaldo, recarregar } = useDados()
+  const { docsSaldo, recarregar, errosParciais } = useDados()
   const { visiveis, filtros, carregando, erro } = useRecorte()
   const [search, setSearch] = useSearchParams()
   const parametroJanela = search.get('janela')
@@ -55,18 +73,40 @@ export function SituacaoFinanceira() {
   }
 
   const historico = useMemo(() => visiveis ?? [], [visiveis])
-  const relatorio = useMemo(() => analisarRelatorio(historico, janela), [historico, janela])
+  // Os documentos no mesmo recorte de banco das transações: o mês com o
+  // extrato de uma conta parada fica na janela (ver `analisarRelatorio`).
+  const docsDoRecorte = useMemo(
+    () => (filtros.banco === 'geral' ? docsSaldo : docsSaldo.filter((doc) => doc.bank === filtros.banco)),
+    [docsSaldo, filtros.banco],
+  )
+  const relatorio = useMemo(() => analisarRelatorio(historico, janela, docsDoRecorte), [historico, janela, docsDoRecorte])
   const txsJanela = useMemo(() => relatorio?.atual.transacoes ?? [], [relatorio])
   const { serie, melhorMes, mesMaisCaro: piorMes, categoriasMesMaisCaro: categoriasPiorMes } = useMemo(() => analisarTrajetoria(txsJanela), [txsJanela])
   const maiorResultadoMensal = Math.max(1, ...serie.map((ponto) => Math.abs(resultado(ponto))))
   const competencias = useMemo(() => relatorio?.atual.meses.map((mes) => mes.competencia) ?? [], [relatorio])
   const resumo = relatorio?.atual.resumo
   const resumoAnterior = relatorio?.anterior.resumo
-  const saldos = useMemo(() => saldosPorConta(
-    filtros.banco === 'geral' ? docsSaldo : docsSaldo.filter((doc) => doc.bank === filtros.banco),
-  ), [docsSaldo, filtros.banco])
+  const saldos = useMemo(() => saldosPorConta(docsDoRecorte), [docsDoRecorte])
   const mesAtivo = search.get('mes')
-  const ativo = mesAtivo && serie.some((p) => p.competencia === mesAtivo) ? mesAtivo : serie.at(-1)?.competencia ?? ''
+  const mesSelecionado = mesAtivo && competencias.includes(mesAtivo) ? mesAtivo : null
+  const ativo = mesSelecionado ?? serie.at(-1)?.competencia ?? ''
+  const periodosDeExtrato = useMemo(
+    () => docsDoRecorte.flatMap((doc) => {
+      const periodo = doc.doc_type === 'extrato' ? intervaloDeclarado(doc) : null
+      return periodo ? [periodo] : []
+    }),
+    [docsDoRecorte],
+  )
+  const ultimoExtrato = useMemo(
+    () => periodosDeExtrato.reduce((ultimo, periodo) => periodo.fim > ultimo ? periodo.fim : ultimo, '').slice(0, 7),
+    [periodosDeExtrato],
+  )
+  const mesDoCaixa = ativo || ultimoExtrato
+  const mostrarTransacoesDoMes = serie.some((p) => p.competencia === ativo)
+  const caixa = useMemo(
+    () => mesDoCaixa ? caixaSemanal(historico, docsDoRecorte, mesDoCaixa) : [],
+    [historico, docsDoRecorte, mesDoCaixa],
+  )
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
 
@@ -119,12 +159,14 @@ export function SituacaoFinanceira() {
       ) : erro ? (
         <ErroCarregar mensagem={t(erro)} onTentar={recarregar} />
       ) : !relatorio || !resumo ? (
-        <EstadoVazio titulo={t('estado.vazioTitulo')} descricao={t('situacao.semDados')}
-          acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>} />
+        caixa.length ? <CaixaSemanal contas={caixa} competencia={mesDoCaixa} /> : (
+          <EstadoVazio titulo={t('estado.vazioTitulo')} descricao={t('situacao.semDados')}
+            acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>} />
+        )
       ) : (
         <>
-          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparavel={relatorio.comparavel}
-            titulo={t('situacao.mesesTitulo')} />
+          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
+            foraDaJanela={relatorio.foraDaJanela} titulo={t('situacao.mesesTitulo')} />
           {comparar && (
             <Cartao>
               <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -132,8 +174,8 @@ export function SituacaoFinanceira() {
                   <p className="rotulo">{t('situacao.comparacaoTitulo')}</p>
                   <p className="mt-1 text-xs text-tinta-fraca">{t('situacao.comparacaoDescricao', { n: janela })}</p>
                 </div>
-                <span className="text-[11px] text-tinta-tenue">
-                  {relatorio.comparavel ? t('situacao.comparacaoDisponivel') : t('situacao.comparacaoIndisponivel')}
+                <span className="text-xs text-tinta-tenue">
+                  {t(rotuloComparacao[relatorio.comparacao])}
                 </span>
               </div>
               {relatorio.comparavel && resumoAnterior ? (
@@ -155,12 +197,12 @@ export function SituacaoFinanceira() {
                     pontosPercentuais
                     atual={taxaAtual}
                     anterior={taxaAnterior}
-                    formatar={(valor) => (valor === null ? '—' : `${valor.toFixed(1).replace('.', ',')}%`)}
+                    formatar={(valor) => (valor === null ? '—' : formatarPct(valor))}
                   />
                 </div>
               ) : (
                 <p className="mt-5 rounded-lg border border-dashed border-carvao-600 bg-afundado p-4 text-sm text-tinta-fraca">
-                  {t('situacao.comparacaoAjuda')}
+                  {t(ajudaComparacao[relatorio.comparacao])}
                 </p>
               )}
             </Cartao>
@@ -172,6 +214,7 @@ export function SituacaoFinanceira() {
               gastoCents={resumo.gastoCents}
               entradasCents={resumo.entradasCents}
               saldoCents={resumo.saldoCents}
+              dividasCents={resumo.dividasCents}
             />
           </section>
 
@@ -182,7 +225,7 @@ export function SituacaoFinanceira() {
                 <p className="mt-1 text-xs text-tinta-fraca">{t('situacao.linhaTempoDescricao')}</p>
               </div>
               {relatorio && (
-                <span className="text-[11px] text-tinta-tenue">
+                <span className="text-xs text-tinta-tenue">
                   {rotuloMes(relatorio.atual.inicio)} — {rotuloMes(relatorio.atual.fim)}
                 </span>
               )}
@@ -190,13 +233,28 @@ export function SituacaoFinanceira() {
             <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                 {relatorio.atual.meses.map((mes) => {
                   const ponto = serie.find((item) => item.competencia === mes.competencia)
+                  const temExtrato = periodosDeExtrato.some((p) =>
+                    p.inicio.slice(0, 7) <= mes.competencia && mes.competencia <= p.fim.slice(0, 7),
+                  )
+                  if (!ponto && temExtrato) return (
+                    <button
+                      key={mes.competencia}
+                      type="button"
+                      onClick={() => atualizarBusca('mes', mes.competencia)}
+                      aria-pressed={mes.competencia === mesDoCaixa}
+                      className={`min-w-0 rounded-lg border bg-afundado p-3 text-left ${mes.competencia === mesDoCaixa ? 'border-marca/60' : 'border-carvao-700 hover:border-carvao-600'}`}
+                    >
+                      <span className="block truncate text-xs text-tinta">{rotuloMes(mes.competencia)}</span>{' '}
+                      <span className="mt-2 block text-xs text-tinta-fraca">{t('caixa.titulo')}</span>
+                    </button>
+                  )
                   if (!ponto) return <div key={mes.competencia}
                     role="img"
                     aria-label={t('fluxo.mesSemDados', { mes: rotuloMes(mes.competencia) })}
                     className="min-w-0 rounded-lg border border-dashed border-carvao-700 bg-afundado/50 p-3">
-                    <span className="block truncate text-[11px] text-tinta-fraca">{rotuloMes(mes.competencia)}</span>
+                    <span className="block truncate text-xs text-tinta-fraca">{rotuloMes(mes.competencia)}</span>
                     <span aria-hidden className="mt-3 flex h-14 items-center justify-center text-xl text-tinta-tenue">—</span>
-                    <span className="mt-2 block min-h-8 text-[10px] leading-relaxed text-tinta-fraca">{t('relatorios.mesSemDados')}</span>
+                    <span className="mt-2 block min-h-8 text-xs leading-relaxed text-tinta-fraca">{t('relatorios.mesSemDados')}</span>
                   </div>
                   const ehMelhor = ponto.competencia === melhorMes?.competencia
                   const ehPior = ponto.competencia === piorMes?.competencia
@@ -209,29 +267,30 @@ export function SituacaoFinanceira() {
                       type="button"
                       onClick={() => atualizarBusca('mes', ponto.competencia)}
                       aria-pressed={selecionado}
-                      aria-label={t('situacao.selecionarMes', { mes: rotuloMes(ponto.competencia), valor: dinheiro(saldoMes) })}
                       className={`group min-w-0 rounded-lg border p-3 text-left transition-colors ${selecionado ? 'border-marca/60 bg-carvao-850' : 'border-carvao-700 bg-afundado hover:border-carvao-600'}`}
                     >
-                      <span className={`block truncate text-[11px] ${selecionado ? 'font-semibold text-tinta' : 'text-tinta-fraca'}`}>
+                      <span className={`block truncate text-xs ${selecionado ? 'font-semibold text-tinta' : 'text-tinta-fraca'}`}>
                         {rotuloMes(ponto.competencia)}
-                      </span>
+                      </span>{' '}
                       <span aria-hidden className="relative mt-3 block h-14">
                         <span className="absolute inset-x-0 top-1/2 h-px bg-carvao-700" />
                         <span className={`absolute left-1/2 w-3 -translate-x-1/2 rounded-sm ${saldoMes >= 0 ? 'bottom-1/2 bg-credito' : 'top-1/2 bg-debito'}`}
                           style={{ height: `${alturaBarra / 2}%` }} />
                       </span>
-                      <span className={`tabular mt-2 block truncate text-[11px] ${saldoMes >= 0 ? 'text-credito' : 'text-debito'}`}>
+                      <span className={`tabular mt-2 block truncate text-xs ${saldoMes >= 0 ? 'text-credito' : 'text-debito'}`}>
                         {dinheiro(saldoMes)}
-                      </span>
-                      <span className="mt-1 block min-h-4 truncate text-[9px] text-tinta-tenue">
+                      </span>{' '}
+                      <span className="mt-1 block min-h-4 truncate text-xs text-tinta-tenue">
                         {ehMelhor ? t('situacao.melhorMes') : ehPior ? t('situacao.mesMaisCaro') : ''}
                       </span>
                     </button>
                   )
                 })}
             </div>
-            {ativo && <TransacoesDoMes competencia={ativo} />}
+            {mostrarTransacoesDoMes && <TransacoesDoMes competencia={ativo} />}
           </Cartao>
+
+          {!errosParciais.saldos && <CaixaSemanal contas={caixa} competencia={mesDoCaixa} />}
 
           <Cartao>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -239,36 +298,36 @@ export function SituacaoFinanceira() {
                 <p className="rotulo">{t('situacao.momentosTitulo')}</p>
                 <p className="mt-1 text-xs text-tinta-fraca">{t('situacao.momentosDescricao', { n: relatorio.atual.mesesComDados })}</p>
               </div>
-              <span className="text-[11px] text-tinta-tenue">{t('situacao.documentosAviso')}</span>
+              <span className="text-xs text-tinta-tenue">{t('situacao.documentosAviso')}</span>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {melhorMes && (
                 <article className="rounded-lg border border-carvao-700 bg-afundado p-4">
-                  <p className="rotulo !text-[10px]">{t('situacao.melhorMes')}</p>
+                  <p className="rotulo">{t('situacao.melhorMes')}</p>
                   <p className="mt-2 text-lg font-medium text-tinta">{rotuloMes(melhorMes.competencia)}</p>
                   <p className="mt-2 text-sm text-tinta-fraca">
                     {t('situacao.melhorMesTexto', { valor: dinheiro(resultado(melhorMes)) })}
                   </p>
                   <div className="mt-5 grid grid-cols-2 gap-3 border-t border-carvao-700 pt-4 sm:grid-cols-4">
                     <div>
-                      <p className="rotulo !text-[9px]">{t('situacao.receitas')}</p>
+                      <p className="rotulo">{t('situacao.receitas')}</p>
                       <p className="tabular mt-1 text-sm text-tinta">{dinheiro(melhorMes.entradasCents)}</p>
                     </div>
                     <div>
-                      <p className="rotulo !text-[9px]">{t('situacao.despesas')}</p>
+                      <p className="rotulo">{t('situacao.despesas')}</p>
                       <p className="tabular mt-1 text-sm text-tinta">{dinheiro(melhorMes.gastoCents)}</p>
                     </div>
                     <div>
-                      <p className="rotulo !text-[9px]">{t('situacao.economia')}</p>
+                      <p className="rotulo">{t('situacao.economia')}</p>
                       <p className={`tabular mt-1 text-sm ${resultado(melhorMes) >= 0 ? 'text-credito' : 'text-debito'}`}>
                         {dinheiro(resultado(melhorMes))}
                       </p>
                     </div>
                     <div>
-                      <p className="rotulo !text-[9px]">{t('situacao.taxaEconomia')}</p>
+                      <p className="rotulo">{t('situacao.taxaEconomia')}</p>
                       <p className={`tabular mt-1 text-sm ${resultado(melhorMes) >= 0 ? 'text-credito' : 'text-debito'}`}>
                         {melhorMes.entradasCents > 0
-                          ? `${(taxasFinanceiras(melhorMes.entradasCents, melhorMes.gastoCents).economiaPct!).toFixed(1).replace('.', ',')}%`
+                          ? formatarPct(taxasFinanceiras(melhorMes.entradasCents, melhorMes.gastoCents).economiaPct!)
                           : '—'}
                       </p>
                     </div>
@@ -277,14 +336,14 @@ export function SituacaoFinanceira() {
               )}
               {piorMes && (
                 <article className="rounded-lg border border-carvao-700 bg-afundado p-4">
-                  <p className="rotulo !text-[10px]">{t('situacao.mesMaisCaro')}</p>
+                  <p className="rotulo">{t('situacao.mesMaisCaro')}</p>
                   <p className="mt-2 text-lg font-medium text-tinta">{rotuloMes(piorMes.competencia)}</p>
                   <p className="mt-2 text-sm text-tinta-fraca">
                     {t('situacao.mesMaisCaroTexto', { valor: dinheiro(piorMes.gastoCents) })}
                   </p>
                   {categoriasPiorMes.length > 0 && (
                     <div className="mt-5 border-t border-carvao-700 pt-4">
-                      <p className="rotulo !text-[9px]">{t('situacao.mesMaisCaroCategorias')}</p>
+                      <p className="rotulo">{t('situacao.mesMaisCaroCategorias')}</p>
                       <ul className="mt-3 space-y-2.5">
                         {categoriasPiorMes.map((item) => (
                           <li key={item.cat.slug} className="flex items-center gap-2 text-xs">
@@ -315,7 +374,7 @@ export function SituacaoFinanceira() {
 
           <Cartao>
             <GraficoFluxo serie={serie} competencias={competencias} ativo={ativo} onSelecionar={(mes) => atualizarBusca('mes', mes)} />
-            {ativo && <TransacoesDoMes competencia={ativo} />}
+            {mostrarTransacoesDoMes && <TransacoesDoMes competencia={ativo} />}
           </Cartao>
 
           {resumo.porCategoria.length > 0 && (
@@ -351,13 +410,18 @@ function ComparacaoCard({
 }) {
   const mostrar = formatar ?? ((valor: number | null) => (valor === null || !dinheiro ? '—' : dinheiro(valor)))
   const { t } = useT()
-  const fracao = atual !== null && anterior !== null ? variacaoPct(atual, anterior) : null
-  const variacao = pontosPercentuais && atual !== null && anterior !== null ? atual - anterior : fracao === null ? null : fracao * 100
+  const variacao = atual !== null && anterior !== null && !pontosPercentuais
+    ? variacaoDoPeriodo(atual, anterior) : null
+  const emPontos = pontosPercentuais && atual !== null && anterior !== null ? atual - anterior : null
+  const percentual = variacao?.tipo === 'percentual' ? variacao.fracao * 100 : emPontos
+  const detalhe = variacao?.tipo === 'valor' ? <VariacaoEmReais diferencaCents={variacao.diferencaCents} />
+    : percentual === null ? null
+      : `${percentual >= 0 ? '+' : ''}${formatarDecimal(percentual)}${pontosPercentuais ? ` ${t('grafico.pontosPercentuais')}` : '%'}`
   return (
     <article className="rounded-lg border border-carvao-700 bg-afundado p-4">
-      <p className="rotulo !text-[10px]">{titulo}</p>
+      <p className="rotulo">{titulo}</p>
       <p className="tabular mt-2 text-xl text-tinta">{mostrar(atual)}</p>
-      <p className="mt-1 text-[11px] text-tinta-tenue">{mostrar(anterior)} {variacao === null ? '' : `· ${variacao >= 0 ? '+' : ''}${variacao.toFixed(1).replace('.', ',')}${pontosPercentuais ? ` ${t('grafico.pontosPercentuais')}` : '%'}`}</p>
+      <p className="mt-1 text-xs text-tinta-tenue">{mostrar(anterior)}{detalhe !== null && <> · <span>{detalhe}</span></>}</p>
     </article>
   )
 }

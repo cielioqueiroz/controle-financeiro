@@ -12,10 +12,13 @@ const rec = (over: Partial<Recorrencia>): Recorrencia => ({
   valorTipicoCents: 3990,
   valorAnteriorCents: 3990,
   diaTipico: 5,
+  mesTipico: null,
+  cadencia: 'mensal',
   variacao: 'fixo',
   competencias: ['2026-03', '2026-04', '2026-05'],
   ultimoValorCents: 3990,
   ultimaCompetencia: '2026-05',
+  ocorrenciasNaUltima: 1,
   ...over,
 })
 
@@ -35,6 +38,11 @@ describe('Recorrencias', () => {
   it('marca as de valor variável', () => {
     render(<Recorrencias recorrencias={[rec({ variacao: 'variavel' })]} alertas={[]} />)
     expect(screen.getByText('valor varia')).toBeInTheDocument()
+  })
+
+  it('identifica uma assinatura anual pelo mês e pelo dia', () => {
+    render(<Recorrencias recorrencias={[rec({ cadencia: 'anual', mesTipico: 6 })]} alertas={[]} />)
+    expect(screen.getByText(/anual.*jun.*dia 5/i)).toBeInTheDocument()
   })
 
   it('não marca as de valor fixo', () => {
@@ -64,7 +72,7 @@ describe('Recorrencias', () => {
       desdeCompetencia: '2026-05',
     }
     render(<Recorrencias recorrencias={[rec({})]} alertas={[a]} />)
-    expect(screen.getByText(/ACADEMIA SMART não veio neste mês/)).toBeInTheDocument()
+    expect(screen.getByText(/ACADEMIA SMART não aparece nas transações importadas do mês mais recente/)).toBeInTheDocument()
   })
 
   it('corta em 5 e expande com o botão', async () => {

@@ -1,4 +1,5 @@
 import { normalizeMerchant } from './normalize/merchant'
+import { nomeExibido } from './normalize/descricao'
 
 /** Recorrências detectadas: o que se repete mês a mês sem ninguém cadastrar.
  *
@@ -30,6 +31,11 @@ export type Recorrencia = {
   descricao: string
   categoriaSlug: string
   tipo: 'saida' | 'entrada'
+  /** Mensal é a recorrência comum; anual exige a categoria Assinaturas e
+   * cobranças separadas por aproximadamente doze meses. */
+  cadencia: 'mensal' | 'anual'
+  /** Mês típico (1–12) apenas para a cadência anual. */
+  mesTipico: number | null
   /** Mediana dos totais por competência, em centavos (sempre positivo). */
   valorTipicoCents: number
   /** Mediana das competências ANTERIORES à última. É a linha de base contra
@@ -44,19 +50,64 @@ export type Recorrencia = {
   competencias: string[]
   ultimoValorCents: number
   ultimaCompetencia: string
+  /** Quantas cobranças somam o `ultimoValorCents`. Com duas (salário e
+   *  férias, cobrança em dobro), o último valor não é o valor de um mês. */
+  ocorrenciasNaUltima: number
 }
 
 /** Mínimo de meses distintos para algo ser considerado recorrente. Dois
  *  meses seguidos podem ser coincidência; três já é padrão. */
 const MIN_COMPETENCIAS = 3
+const MIN_COMPETENCIAS_ANUAL = 2
 
 /** Tolerância para classificar como valor fixo. */
 const TOLERANCIA_FIXO = 0.05
+
+/** Mudança de valor só vira novo patamar acima de 10% E de R$ 5,00. */
+const MIN_VARIACAO_PCT = 0.1
+const MIN_VARIACAO_CENTS = 500
 
 function mediana(ns: number[]): number {
   const s = [...ns].sort((a, b) => a - b)
   const m = Math.floor(s.length / 2)
   return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2)
+}
+
+function valoresEstaveis(valores: number[]): boolean {
+  const base = mediana(valores)
+  return base > 0 && valores.every((valor) => Math.abs(valor - base) / base <= TOLERANCIA_FIXO)
+}
+
+function numeroDaCompetencia(competencia: string): number {
+  const [ano, mes] = competencia.split('-').map(Number)
+  return ano * 12 + mes - 1
+}
+
+function ehAssinaturaAnual(grupo: Grupo, competencias: string[]): boolean {
+  if (grupo.tipo !== 'saida' || competencias.length < MIN_COMPETENCIAS_ANUAL) return false
+  if (!grupo.ocorrencias.every((tx) => tx.category_slug === 'assinaturas')) return false
+  const intervalos = competencias.slice(1).map((competencia, indice) =>
+    numeroDaCompetencia(competencia) - numeroDaCompetencia(competencias[indice]),
+  )
+  return intervalos.every((meses) => meses >= 11 && meses <= 13)
+}
+
+/** Um reajuste deixa de ser uma anomalia quando há pelo menos três meses no
+ * patamar anterior e dois no novo. Exigir estabilidade dos dois lados evita
+ * transformar uma conta naturalmente variável em valor fixo. */
+function patamarConsolidado(valores: number[]): { anterior: number; atual: number } | null {
+  for (let corte = 3; corte <= valores.length - 2; corte += 1) {
+    const anteriores = valores.slice(0, corte)
+    const atuais = valores.slice(corte)
+    if (!valoresEstaveis(anteriores) || !valoresEstaveis(atuais)) continue
+    const anterior = mediana(anteriores)
+    const atual = mediana(atuais)
+    const delta = Math.abs(atual - anterior)
+    if (delta >= MIN_VARIACAO_CENTS && delta / anterior >= MIN_VARIACAO_PCT) {
+      return { anterior, atual }
+    }
+  }
+  return null
 }
 
 /** Competência mais recente presente nos dados. É a régua dos alertas: sem
@@ -71,6 +122,17 @@ type Grupo = {
   chave: string
   tipo: 'saida' | 'entrada'
   ocorrencias: TxRecorrente[]
+}
+
+export function identificarRecorrencia(tx: TxRecorrente): { chave: string; tipo: Recorrencia['tipo']; id: string } | null {
+  if (tx.installment) return null
+  if (tx.kind !== 'expense' && tx.kind !== 'income') return null
+  // Estorno de fatura é expense negativo: devolve uma compra, não cobra.
+  if (tx.kind === 'expense' && tx.amount_cents < 0) return null
+  const chave = normalizeMerchant(tx.description)
+  if (!chave) return null
+  const tipo = tx.kind === 'income' ? 'entrada' : 'saida'
+  return { chave, tipo, id: `${tipo}|${chave}` }
 }
 
 /** Detecta o que se repete. Devolve ordenado por valor típico desc.
@@ -92,14 +154,9 @@ export function detectarRecorrencias(txs: TxRecorrente[]): Recorrencia[] {
   const grupos = new Map<string, Grupo>()
 
   for (const t of txs) {
-    if (t.installment) continue
-    if (t.kind !== 'expense' && t.kind !== 'income') continue
-    const tipo = t.kind === 'income' ? 'entrada' : 'saida'
-    const chave = normalizeMerchant(t.description)
-    if (!chave) continue
-    // O tipo entra na chave do grupo: um estorno de mesmo nome não pode
-    // entrar na mesma série da cobrança.
-    const id = `${tipo}|${chave}`
+    const identidade = identificarRecorrencia(t)
+    if (!identidade) continue
+    const { chave, tipo, id } = identidade
     const g = grupos.get(id) ?? { chave, tipo, ocorrencias: [] }
     g.ocorrencias.push(t)
     grupos.set(id, g)
@@ -118,18 +175,20 @@ export function detectarRecorrencias(txs: TxRecorrente[]): Recorrencia[] {
     }
 
     const competencias = [...porComp.keys()].sort()
-    if (competencias.length < MIN_COMPETENCIAS) continue
+    const anual = ehAssinaturaAnual(g, competencias)
+    if (!anual && competencias.length < MIN_COMPETENCIAS) continue
     if (mediana(competencias.map((c) => porComp.get(c)!.qtd)) !== 1) continue
 
     const somas = competencias.map((c) => porComp.get(c)!.soma)
     const anteriores = somas.slice(0, -1)
-    const base = mediana(anteriores)
+    const patamar = anual ? null : patamarConsolidado(somas)
+    const base = anual ? somas[somas.length - 2] : patamar?.anterior ?? mediana(anteriores)
     // A última ocorrência fica FORA do cálculo da linha de base de propósito:
     // ela é justamente a candidata a ser a mudança que o alerta anuncia, e
     // incluí-la faria o aumento se esconder reclassificando a série como
     // variável.
     const variacao =
-      base > 0 && anteriores.every((v) => Math.abs(v - base) / base <= TOLERANCIA_FIXO)
+      anual || patamar || valoresEstaveis(anteriores)
         ? 'fixo'
         : 'variavel'
 
@@ -142,16 +201,19 @@ export function detectarRecorrencias(txs: TxRecorrente[]): Recorrencia[] {
 
     recorrencias.push({
       chave: g.chave,
-      descricao: maisNova.label ?? maisNova.description,
+      descricao: nomeExibido(maisNova),
       categoriaSlug: maisNova.category_slug ?? 'outros',
       tipo: g.tipo,
-      valorTipicoCents: mediana(somas),
+      cadencia: anual ? 'anual' : 'mensal',
+      mesTipico: anual ? Number(ultimaCompetencia.slice(5, 7)) : null,
+      valorTipicoCents: anual ? somas[somas.length - 1] : patamar?.atual ?? mediana(somas),
       valorAnteriorCents: base,
       diaTipico: mediana(g.ocorrencias.map((t) => Number(t.date.slice(8, 10)))),
       variacao,
       competencias,
       ultimoValorCents: somas[somas.length - 1],
       ultimaCompetencia,
+      ocorrenciasNaUltima: porComp.get(ultimaCompetencia)!.qtd,
     })
   }
 
@@ -186,17 +248,20 @@ export type Alerta =
  *  condições juntas: só o percentual faria uma assinatura de R$ 9,90 gritar
  *  por R$ 1,00; só o valor absoluto faria uma conta de R$ 800 ignorar R$ 6,00
  *  de aumento. */
-const MIN_VARIACAO_PCT = 0.1
-const MIN_VARIACAO_CENTS = 500
-
-/** Quantos meses de atraso ainda contam como "sumiu". Sem esse teto, uma
- *  série que existiu por 3 meses em 2024 alertaria para sempre. */
+/** Quantos meses de atraso ainda geram alertas. Sem esse teto, uma série
+ *  antiga ou seu último reajuste alertariam para sempre. */
 const MAX_MESES_SUMIDO = 3
 
 function mesesEntre(a: string, b: string): number {
   const [ay, am] = a.split('-').map(Number)
   const [by, bm] = b.split('-').map(Number)
   return (by - ay) * 12 + (bm - am)
+}
+
+function somarMeses(competencia: string, quantidade: number): string {
+  const [ano, mes] = competencia.split('-').map(Number)
+  const data = new Date(ano, mes - 1 + quantidade, 1)
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`
 }
 
 /** Alertas derivados das recorrências. `competenciaAtual` é a competência
@@ -210,9 +275,20 @@ export function alertasDe(
   const alertas: Alerta[] = []
 
   for (const r of recorrencias) {
-    // 1. Mudou de valor. Só para série de valor fixo: a conta de luz varia
-    //    por natureza e alertaria todo mês, ensinando a ignorar o alerta.
-    if (r.variacao === 'fixo' && r.valorAnteriorCents > 0) {
+    const mesesDesdeUltima = mesesEntre(r.ultimaCompetencia, competenciaAtual)
+    const atraso = r.cadencia === 'anual'
+      ? mesesEntre(somarMeses(r.ultimaCompetencia, 12), competenciaAtual)
+      : mesesDesdeUltima
+    if (atraso > MAX_MESES_SUMIDO) continue
+
+    // 1. Mudou de valor. Só para série de valor fixo e uma ocorrência no
+    //    último mês: a conta de luz varia por natureza; salário + férias é
+    //    uma soma excepcional, não o novo salário mensal.
+    if (
+      r.variacao === 'fixo' &&
+      r.valorAnteriorCents > 0 &&
+      r.ocorrenciasNaUltima === 1
+    ) {
       const delta = Math.abs(r.ultimoValorCents - r.valorAnteriorCents)
       if (
         delta >= MIN_VARIACAO_CENTS &&
@@ -231,8 +307,7 @@ export function alertasDe(
     }
 
     // 2. Sumiu. Faltou no mês mais recente com dado, e o atraso é recente.
-    const atraso = mesesEntre(r.ultimaCompetencia, competenciaAtual)
-    if (atraso >= 1 && atraso <= MAX_MESES_SUMIDO) {
+    if (r.cadencia === 'anual' ? atraso >= 0 : atraso >= 1) {
       alertas.push({
         tipo: 'sumiu',
         chave: r.chave,

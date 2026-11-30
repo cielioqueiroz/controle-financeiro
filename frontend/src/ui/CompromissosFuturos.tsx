@@ -2,10 +2,10 @@ import { motion, AnimatePresence } from 'motion/react'
 
 import { mesAbrev } from '../domain/normalize/data'
 import { useT } from '../i18n/IdiomaProvider'
-import { BANCOS } from '../domain/banks'
-import type { Bank } from '../domain/pdf/detect'
 import type { MesFuturo } from '../domain/agrupar'
 import { useDinheiro } from '../dados/DiscretoProvider'
+import { agruparMesesIguais } from './compromissos-agrupados'
+import { LogoBanco } from './LogoBanco'
 
 type Props = {
   meses: MesFuturo[]
@@ -37,9 +37,9 @@ export function CompromissosFuturos({ meses, aberto, onAlternar }: Props) {
     // recusa encolher abaixo do min-content — o card ficava 414px numa
     // coluna de 342 e rolava a pagina de lado a 390px.
     <div className="screen-only min-w-0 cartao">
-      <div className="flex items-baseline justify-between border-b border-carvao-800 px-5 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-b border-carvao-800 px-4 py-4 sm:px-5">
         <div>
-          <p className="tabular text-[10px] uppercase tracking-widest text-tinta-tenue">
+          <p className="rotulo">
             {t('comp.titulo')}
           </p>
           <p className="text-xs text-tinta-fraca">
@@ -53,19 +53,34 @@ export function CompromissosFuturos({ meses, aberto, onAlternar }: Props) {
       </div>
 
       <ul className="divide-y divide-carvao-800">
-        {meses.map((m) => {
-          const open = aberto === m.competencia
+        {agruparMesesIguais(meses).map((g) => {
+          // O gráfico ao lado abre um MÊS; o grupo abre se o mês está nele.
+          const open = g.meses.some((m) => m.competencia === aberto)
+          const varios = g.meses.length > 1
+          const porMes = g.meses[0].totalCents
           return (
-            <li key={m.competencia}>
+            <li key={g.inicio}>
               <button
-                onClick={() => onAlternar(open ? null : m.competencia)}
-                className="flex w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-carvao-850"
+                type="button"
+                aria-expanded={open}
+                onClick={() => onAlternar(open ? null : g.inicio)}
+                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 text-left transition-colors hover:bg-carvao-850 sm:px-5"
               >
-                <span className="min-w-0 flex-1 truncate text-sm capitalize text-tinta">
-                  {rotuloMes(m.competencia)}
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="min-w-0">
+                    <span className="block text-sm text-tinta">
+                      <time dateTime={g.inicio} className="inline-block">{rotuloMes(g.inicio)}</time>
+                      {varios && <> – <time dateTime={g.fim} className="inline-block">{rotuloMes(g.fim)}</time></>}
+                    </span>{' '}
+                    <span className="tabular block text-[11px] text-tinta-tenue">
+                      {varios ? t('comp.nMeses', { n: g.meses.length }) : `${g.itens.length}×`}
+                    </span>
+                  </span>{' '}
+                  <span className="tabular ml-auto whitespace-nowrap text-sm text-tinta">
+                    {formatBRL(porMes)}
+                    {varios && <span className="text-[11px] text-tinta-tenue">{t('comp.porMes')}</span>}
+                  </span>
                 </span>
-                <span className="tabular text-[11px] text-tinta-tenue">{m.itens.length}×</span>
-                <span className="tabular text-sm text-tinta">{formatBRL(m.totalCents)}</span>
                 <motion.span animate={{ rotate: open ? 90 : 0 }} className="text-tinta-tenue" aria-hidden>
                   ›
                 </motion.span>
@@ -77,22 +92,20 @@ export function CompromissosFuturos({ meses, aberto, onAlternar }: Props) {
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.22 }}
-                    className="overflow-hidden bg-carvao-950/40 px-5 py-1"
+                    className="overflow-hidden bg-carvao-950/40 px-4 py-1 sm:px-5"
                   >
-                    {m.itens.map((it, i) => (
-                      <li key={i} className="flex items-center gap-3 py-1.5 text-sm">
-                        {/* Mesmo ponto colorido do filtro e do gráfico ao
-                            lado: de qual cartão é esta parcela. */}
-                        <span
-                          aria-hidden
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ background: (BANCOS[it.bank as Bank] ?? BANCOS.desconhecido).accent }}
-                        />
-                        <span className="tabular shrink-0 rounded-sm bg-carvao-800 px-1.5 py-0.5 text-[10px] text-tinta-fraca">
-                          {it.parcela}/{it.total}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-tinta-fraca">{it.descricao}</span>
-                        <span className="tabular shrink-0 text-tinta">{formatBRL(it.amountCents)}</span>
+                    {g.itens.map((it, i) => (
+                      <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 py-1.5 text-sm">
+                        <LogoBanco bank={it.bank} tamanho="xs" />
+                        <div className="min-w-0">
+                          <p className="wrap-anywhere text-tinta-fraca">{it.descricao}</p>
+                          <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2">
+                            <span className="tabular rounded-sm bg-carvao-800 px-1.5 py-0.5 text-[10px] text-tinta-fraca">
+                              {it.de === it.ate ? it.de : `${it.de}–${it.ate}`}/{it.total}
+                            </span>
+                            <span className="tabular whitespace-nowrap text-tinta">{formatBRL(it.amountCents)}</span>
+                          </div>
+                        </div>
                       </li>
                     ))}
                   </motion.ul>
