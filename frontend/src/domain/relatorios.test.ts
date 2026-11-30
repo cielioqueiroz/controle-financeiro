@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { analisarRelatorio, competenciasComMesmasFontes } from './relatorios'
 import type { TxAgrupavel } from './agrupar'
 
-type TxComFonte = TxAgrupavel & { bank?: string; doc_type?: string }
+type TxComFonte = TxAgrupavel & { bank?: string; doc_type?: string; account_id?: string }
 
 function tx(competencia: string, over: Partial<TxComFonte> = {}): TxComFonte {
   return { competencia, date: `${competencia}-10`, amount_cents: 10000,
@@ -185,6 +185,50 @@ describe('Comparação mensal por fonte', () => {
   it('reconhece o extrato importado mesmo sem transações', () => {
     expect(competenciasComMesmasFontes(atual, anterior, [
       { ...extrato, period_end: '2026-06-30' },
+    ])).toBe(true)
+  })
+})
+
+describe('Comparação entre janelas por conta', () => {
+  const meses = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']
+  const conta = { bank: 'bb', doc_type: 'extrato', account_id: 'conta-1' }
+  const outraConta = { ...conta, account_id: 'conta-2' }
+
+  it.each([
+    ['uma conta falta num mês interno', meses.filter((mes) => mes !== '2026-02')],
+    ['uma conta começa no segundo intervalo', meses.slice(3)],
+    ['uma conta termina antes do segundo intervalo', meses.slice(0, 3)],
+  ] as const)('oculta a variação quando %s', (_, mesesDaOutraConta) => {
+    const relatorio = analisarRelatorio([
+      ...meses.map((mes) => tx(mes, conta)),
+      ...mesesDaOutraConta.map((mes) => tx(mes, outraConta)),
+    ], 3)!
+
+    expect(relatorio.atual.fim).toBe('2026-06')
+    expect(relatorio.atual.mesesComDados).toBe(3)
+    expect(relatorio.anterior.mesesComDados).toBe(3)
+    expect(relatorio.comparavel).toBe(false)
+    expect(relatorio.variacaoGastoPct).toBeNull()
+    expect(relatorio.taxaEconomiaAnteriorPct).toBeNull()
+  })
+
+  it('compara quando o extrato da mesma conta foi importado sem transações', () => {
+    const relatorio = analisarRelatorio([
+      ...meses.map((mes) => tx(mes, conta)),
+      ...meses.slice(1).map((mes) => tx(mes, outraConta)),
+    ], 3, [{ ...outraConta, period_end: '2026-01-31' }])!
+
+    expect(relatorio.comparavel).toBe(true)
+    expect(relatorio.variacaoGastoPct).toBe(20)
+  })
+
+  it('o Painel distingue duas contas do mesmo banco no comparativo mensal', () => {
+    const anterior = { competencia: '2026-05', transacoes: [tx('2026-05', conta), tx('2026-05', outraConta)] }
+    const atual = { competencia: '2026-06', transacoes: [tx('2026-06', conta)] }
+
+    expect(competenciasComMesmasFontes(atual, anterior, [])).toBe(false)
+    expect(competenciasComMesmasFontes(atual, anterior, [
+      { ...outraConta, period_end: '2026-06-30' },
     ])).toBe(true)
   })
 })

@@ -1,7 +1,7 @@
 # Retomada — Capital Financeiro
 
 Roteiro para quem pega o projeto sem o contexto das conversas anteriores (outro
-agente, outro editor, ou o dono daqui a semanas). Atualizado em **08/11/2026**.
+agente, outro editor, ou o dono daqui a semanas). Atualizado em **30/11/2026**.
 O histórico completo, com o porquê de cada decisão, está em
 [`ESTADO-ATUAL.md`](./ESTADO-ATUAL.md); as regras de código, em
 [`../AGENTS.md`](../AGENTS.md); os nomes do domínio, em
@@ -35,9 +35,13 @@ O histórico completo, com o porquê de cada decisão, está em
 - Teste de domínio PRIMEIRO, reproduzindo o caso; depois mutação para provar que o
   teste pega o defeito.
 
-## Estado em 08/11/2026
+## Estado em 30/11/2026
 
-- As implementações de produto até o **#76** (`1253e9f`) estão na `main`.
+- O **#78** (`47dc511`) levou à `main` os logos dos sete bancos, a detecção
+  de assinaturas anuais e a medição de contraste e daltonismo dos gráficos.
+- A revisão de 30/11 confere fontes por conta nos comparativos financeiros
+  e amplia os textos da linha do tempo. Ver o topo de
+  [ESTADO-ATUAL.md](./ESTADO-ATUAL.md).
 - **Neon (produção, branch `production`):** migrações 0001–**0015** aplicadas. A
   0014 (PIX/boleto que cita o emissor do cartão quita a fatura) foi aplicada em
   03/11, em transação única, com 6 → 10 quitações. O branch de teste
@@ -72,10 +76,9 @@ O histórico completo, com o porquê de cada decisão, está em
   mentira).
 ## Fila de trabalho, em ordem
 
-1. Implementado e verificado localmente na `codex/logos-bancos-recorrencias`:
-   logos dos sete bancos em toda a leitura, assinatura anual na recorrência e
-   medição de contraste não-texto/daltonismo dos gráficos. Publicação pendente
-   de PR, checks e merge autorizados pelo dono em 12/11/2026.
+1. Revisar Dias de fôlego com documentos que indiquem de forma confiável
+   o início e o fim da cobertura diária. Para faturas, o vencimento
+   persistido serve à competência. Ver os limites na ADR-0027.
 
 ## Rotina de verificação
 

@@ -24,6 +24,11 @@ import { SaldoImportado } from '../ui/SaldoImportado'
 import { TransacoesDoMes } from '../ui/TransacoesDoMes'
 import { Cartao } from '../ui/Cartao'
 
+const rotuloComparacao = {
+  disponivel: 'situacao.comparacaoDisponivel',
+  'meses-insuficientes': 'situacao.comparacaoIndisponivel',
+  'fontes-diferentes': 'situacao.comparacaoFontesDiferentes',
+} as const
 
 function rotuloMes(competencia: string): string {
   const [ano, mes] = competencia.split('-').map(Number)
@@ -128,7 +133,7 @@ export function SituacaoFinanceira() {
           acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>} />
       ) : (
         <>
-          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparavel={relatorio.comparavel}
+          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
             foraDaJanela={relatorio.foraDaJanela} titulo={t('situacao.mesesTitulo')} />
           {comparar && (
             <Cartao>
@@ -137,8 +142,8 @@ export function SituacaoFinanceira() {
                   <p className="rotulo">{t('situacao.comparacaoTitulo')}</p>
                   <p className="mt-1 text-xs text-tinta-fraca">{t('situacao.comparacaoDescricao', { n: janela })}</p>
                 </div>
-                <span className="text-[11px] text-tinta-tenue">
-                  {relatorio.comparavel ? t('situacao.comparacaoDisponivel') : t('situacao.comparacaoIndisponivel')}
+                <span className="text-xs text-tinta-tenue">
+                  {t(rotuloComparacao[relatorio.comparacao])}
                 </span>
               </div>
               {relatorio.comparavel && resumoAnterior ? (
@@ -165,7 +170,9 @@ export function SituacaoFinanceira() {
                 </div>
               ) : (
                 <p className="mt-5 rounded-lg border border-dashed border-carvao-600 bg-afundado p-4 text-sm text-tinta-fraca">
-                  {t('situacao.comparacaoAjuda')}
+                  {t(relatorio.comparacao === 'fontes-diferentes'
+                    ? 'relatorios.comparacaoFontesDiferentes'
+                    : 'situacao.comparacaoAjuda')}
                 </p>
               )}
             </Cartao>
@@ -188,7 +195,7 @@ export function SituacaoFinanceira() {
                 <p className="mt-1 text-xs text-tinta-fraca">{t('situacao.linhaTempoDescricao')}</p>
               </div>
               {relatorio && (
-                <span className="text-[11px] text-tinta-tenue">
+                <span className="text-xs text-tinta-tenue">
                   {rotuloMes(relatorio.atual.inicio)} — {rotuloMes(relatorio.atual.fim)}
                 </span>
               )}
@@ -200,9 +207,9 @@ export function SituacaoFinanceira() {
                     role="img"
                     aria-label={t('fluxo.mesSemDados', { mes: rotuloMes(mes.competencia) })}
                     className="min-w-0 rounded-lg border border-dashed border-carvao-700 bg-afundado/50 p-3">
-                    <span className="block truncate text-[11px] text-tinta-fraca">{rotuloMes(mes.competencia)}</span>
+                    <span className="block truncate text-xs text-tinta-fraca">{rotuloMes(mes.competencia)}</span>
                     <span aria-hidden className="mt-3 flex h-14 items-center justify-center text-xl text-tinta-tenue">—</span>
-                    <span className="mt-2 block min-h-8 text-[10px] leading-relaxed text-tinta-fraca">{t('relatorios.mesSemDados')}</span>
+                    <span className="mt-2 block min-h-8 text-xs leading-relaxed text-tinta-fraca">{t('relatorios.mesSemDados')}</span>
                   </div>
                   const ehMelhor = ponto.competencia === melhorMes?.competencia
                   const ehPior = ponto.competencia === piorMes?.competencia
@@ -217,7 +224,7 @@ export function SituacaoFinanceira() {
                       aria-pressed={selecionado}
                       className={`group min-w-0 rounded-lg border p-3 text-left transition-colors ${selecionado ? 'border-marca/60 bg-carvao-850' : 'border-carvao-700 bg-afundado hover:border-carvao-600'}`}
                     >
-                      <span className={`block truncate text-[11px] ${selecionado ? 'font-semibold text-tinta' : 'text-tinta-fraca'}`}>
+                      <span className={`block truncate text-xs ${selecionado ? 'font-semibold text-tinta' : 'text-tinta-fraca'}`}>
                         {rotuloMes(ponto.competencia)}
                       </span>{' '}
                       <span aria-hidden className="relative mt-3 block h-14">
@@ -225,10 +232,10 @@ export function SituacaoFinanceira() {
                         <span className={`absolute left-1/2 w-3 -translate-x-1/2 rounded-sm ${saldoMes >= 0 ? 'bottom-1/2 bg-credito' : 'top-1/2 bg-debito'}`}
                           style={{ height: `${alturaBarra / 2}%` }} />
                       </span>
-                      <span className={`tabular mt-2 block truncate text-[11px] ${saldoMes >= 0 ? 'text-credito' : 'text-debito'}`}>
+                      <span className={`tabular mt-2 block truncate text-xs ${saldoMes >= 0 ? 'text-credito' : 'text-debito'}`}>
                         {dinheiro(saldoMes)}
                       </span>{' '}
-                      <span className="mt-1 block min-h-4 truncate text-[9px] text-tinta-tenue">
+                      <span className="mt-1 block min-h-4 truncate text-xs text-tinta-tenue">
                         {ehMelhor ? t('situacao.melhorMes') : ehPior ? t('situacao.mesMaisCaro') : ''}
                       </span>
                     </button>
@@ -244,7 +251,7 @@ export function SituacaoFinanceira() {
                 <p className="rotulo">{t('situacao.momentosTitulo')}</p>
                 <p className="mt-1 text-xs text-tinta-fraca">{t('situacao.momentosDescricao', { n: relatorio.atual.mesesComDados })}</p>
               </div>
-              <span className="text-[11px] text-tinta-tenue">{t('situacao.documentosAviso')}</span>
+              <span className="text-xs text-tinta-tenue">{t('situacao.documentosAviso')}</span>
             </div>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {melhorMes && (
@@ -362,7 +369,7 @@ function ComparacaoCard({
     <article className="rounded-lg border border-carvao-700 bg-afundado p-4">
       <p className="rotulo">{titulo}</p>
       <p className="tabular mt-2 text-xl text-tinta">{mostrar(atual)}</p>
-      <p className="mt-1 text-[11px] text-tinta-tenue">{mostrar(anterior)} {variacao === null ? '' : `· ${variacao >= 0 ? '+' : ''}${formatarDecimal(variacao)}${pontosPercentuais ? ` ${t('grafico.pontosPercentuais')}` : '%'}`}</p>
+      <p className="mt-1 text-xs text-tinta-tenue">{mostrar(anterior)} {variacao === null ? '' : `· ${variacao >= 0 ? '+' : ''}${formatarDecimal(variacao)}${pontosPercentuais ? ` ${t('grafico.pontosPercentuais')}` : '%'}`}</p>
     </article>
   )
 }
