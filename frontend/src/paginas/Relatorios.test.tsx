@@ -202,7 +202,19 @@ describe('Relatórios — estados e navegação', () => {
     })))
     abrir('?janela=3')
     expect(await screen.findByText('50,0% contra o período anterior')).toBeVisible()
-    expect(screen.getByText(/Os dois intervalos têm a mesma duração/)).toBeVisible()
+    expect(screen.getByText(/as mesmas fontes de documentos/)).toBeVisible()
+  })
+
+  it('explica fontes diferentes mesmo com transações em todos os meses', async () => {
+    vi.mocked(puxarTudo).mockResolvedValue(['02', '03', '04', '05', '06', '07'].map((mes, i) => ({
+      ...transacao, id: `tx-${i}`, document_id: `doc-${i}`, competencia: `2026-${mes}`,
+      date: `2026-${mes}-10`, account_id: i < 3 ? 'cartao-antigo' : 'cartao-novo',
+    })))
+    abrir('?janela=3')
+
+    expect(await screen.findByText(/as contas ou os tipos de documento variam/)).toBeVisible()
+    expect(screen.getAllByText('3 de 3 meses com transações').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/% contra o período anterior/)).not.toBeInTheDocument()
   })
 
   it('avalia apenas os meses do banco selecionado, sem usar outro banco para preencher lacunas', async () => {
