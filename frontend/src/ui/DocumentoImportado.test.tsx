@@ -70,6 +70,16 @@ it('documento salvo sem gabarito continua sem carimbo de aprovação', () => {
   expect(screen.queryByText('Lido pelo app')).not.toBeInTheDocument()
 })
 
+it('identifica a conferência parcial no cartão antes de abrir os detalhes', () => {
+  render(<ul><DocumentoImportado documento={{ ...documento, doc_type: 'extrato', conferencia: {
+    versao: 1, status: 'confere', contagem: 1,
+    comparacoes: [{ criterio: 'entradas', gabaritoCents: 0, extraidoCents: 0, diferencaCents: 0 }],
+  } }} contagem={null} onApagar={vi.fn()} /></ul>)
+  expect(screen.getAllByText('Conferência parcial')[0]).toBeVisible()
+  fireEvent.click(screen.getByText('Ver dados do documento'))
+  expect(screen.getByRole('status')).toHaveTextContent('Conferência parcial')
+})
+
 it('mascara também os valores da conferência original', () => {
   localStorage.setItem('discreto', '1')
   render(<DiscretoProvider><ul><DocumentoImportado documento={{ ...documento, conferencia: {

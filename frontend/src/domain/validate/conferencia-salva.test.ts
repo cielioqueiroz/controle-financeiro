@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { lerConferenciaSalva } from './conferencia-salva'
+import { estadoConferenciaSalva, lerConferenciaSalva } from './conferencia-salva'
 
 const confere = {
   versao: 1, status: 'confere', contagem: 2,
@@ -13,6 +13,20 @@ it('lê a fotografia original, independente das transações salvas', () => {
 it('preserva sem-gabarito sem produzir uma aprovação', () => {
   expect(lerConferenciaSalva({ versao: 1, status: 'sem-gabarito', contagem: 0, comparacoes: [] }))
     .toEqual({ versao: 1, status: 'sem-gabarito', contagem: 0, comparacoes: [] })
+})
+
+it('distingue ausência de registro, ausência de gabarito e conferência por um único fluxo', () => {
+  const movimento = confere.comparacoes[0]
+  expect(estadoConferenciaSalva(null)).toBe('sem-registro')
+  expect(estadoConferenciaSalva(lerConferenciaSalva({ ...confere, status: 'sem-gabarito', comparacoes: [] }))).toBe('sem-gabarito')
+  expect(estadoConferenciaSalva(lerConferenciaSalva(confere))).toBe('confere')
+  for (const criterio of ['entradas', 'saidas', 'variacao-saldo']) {
+    expect(estadoConferenciaSalva(lerConferenciaSalva({ ...confere, comparacoes: [{ ...movimento, criterio }] })))
+      .toBe(criterio === 'variacao-saldo' ? 'confere' : 'parcial')
+  }
+  expect(estadoConferenciaSalva(lerConferenciaSalva({
+    ...confere, comparacoes: [{ ...movimento, criterio: 'entradas' }, { ...movimento, criterio: 'saidas' }],
+  }))).toBe('confere')
 })
 
 it.each([

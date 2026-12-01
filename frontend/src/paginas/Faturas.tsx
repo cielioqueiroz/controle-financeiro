@@ -1,7 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ConteudoDocumentos } from '../ui/Documentos'
 import { useDados } from '../dados/DadosProvider'
+import { camposFiltroDocumentos, chavesFiltroDocumentos, type FiltrosDocumentos } from '../ui/filtros-documentos'
+import { provasDaTransacao } from '../domain/provas-documentos'
 
 /** Faturas e extratos importados. Era o modal "Documentos", aberto por um
  *  botão no topo do painel; virou seção própria em 2026-08-07.
@@ -16,16 +18,42 @@ import { useDados } from '../dados/DadosProvider'
 export function Faturas() {
   const { todas, recarregar, carregando, erro } = useDados()
   const [params, setParams] = useSearchParams()
-  function limparSelecao() {
-    const proximos = new URLSearchParams(params)
-    proximos.delete('documento')
-    setParams(proximos, { replace: true })
+  const buscaPendente = useRef<{ anterior: URLSearchParams; atual: URLSearchParams } | null>(null)
+  const filtros = useMemo(() => {
+    const valores: FiltrosDocumentos = {}
+    for (const campo of chavesFiltroDocumentos) {
+      const { parametro, opcoes } = camposFiltroDocumentos[campo]
+      const valor = params.get(parametro)
+      if (valor && Object.hasOwn(opcoes, valor)) valores[campo] = valor
+    }
+    return valores
+  }, [params])
+
+  function atualizarBusca(mudar: (busca: URLSearchParams) => void, replace = true) {
+    // A navegação pode demorar a repintar. Um segundo filtro parte da URL já solicitada.
+    const pendente = buscaPendente.current
+    const proximos = new URLSearchParams(pendente?.anterior === params ? pendente.atual : params)
+    mudar(proximos)
+    buscaPendente.current = { anterior: params, atual: proximos }
+    setParams(proximos, { replace })
+  }
+
+  function alterarFiltros(mudanca: FiltrosDocumentos | null) {
+    atualizarBusca((proximos) => {
+      for (const campo of chavesFiltroDocumentos) {
+        if (mudanca !== null && !(campo in mudanca)) continue
+        const { parametro } = camposFiltroDocumentos[campo]
+        const valor = mudanca?.[campo]
+        if (valor) proximos.set(parametro, valor)
+        else proximos.delete(parametro)
+      }
+    })
   }
 
   const contagem = useMemo(() => {
     const m = new Map<string, { qtd: number; totalCents: number }>()
     for (const t of todas ?? []) {
-      for (const documentId of t.document_ids ?? [t.document_id]) {
+      for (const documentId of provasDaTransacao(t)) {
         const cur = m.get(documentId) ?? { qtd: 0, totalCents: 0 }
         cur.qtd += 1
         if (t.kind === 'expense') cur.totalCents += t.amount_cents
@@ -38,12 +66,11 @@ export function Faturas() {
   return (
     <div className="mt-6 mx-auto max-w-3xl">
       <ConteudoDocumentos contagem={carregando || erro || todas === null ? null : contagem} onMudou={recarregar}
-        transacoes={carregando || erro ? null : todas} onVerDocumento={(id) => {
-          const proximos = new URLSearchParams(params)
-          proximos.set('documento', id)
-          setParams(proximos)
-        }}
-        documentoSelecionado={params.get('documento')} onLimparSelecao={limparSelecao} revisaoHabilitada />
+        filtro={{ valores: filtros, alterar: alterarFiltros }}
+        transacoes={carregando || erro ? null : todas}
+        onVerDocumento={(id) => atualizarBusca((busca) => busca.set('documento', id), false)}
+        documentoSelecionado={params.get('documento')}
+        onLimparSelecao={() => atualizarBusca((busca) => busca.delete('documento'))} revisaoHabilitada />
     </div>
   )
 }

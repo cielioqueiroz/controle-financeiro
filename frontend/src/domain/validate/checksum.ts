@@ -18,6 +18,11 @@ export type ComparacaoGabarito = {
   diferencaCents: number
 }
 
+export function conferenciaParcial(comparacoes: ComparacaoGabarito[]): boolean {
+  const criterio = comparacoes[0]?.criterio
+  return comparacoes.length === 1 && (criterio === 'entradas' || criterio === 'saidas')
+}
+
 /** Os fluxos são confrontados separadamente: diferenças opostas não se anulam. */
 export function compararGabaritos(result: ParseResult): ComparacaoGabarito[] {
   const { transactions, declaredTotal, declaredIncome, declaredExpense } = result

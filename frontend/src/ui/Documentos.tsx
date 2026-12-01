@@ -6,6 +6,8 @@ import { apagarDocumento, apagarTudo } from '../aplicacao/comandos/documentos'
 
 import { mesAbrev } from '../domain/normalize/data'
 import { localeAtual } from '../domain/normalize/locale'
+import { gastoRealPorGrupoDeDocumentos } from '../domain/agrupar'
+import { impactoDeApagarDocumento, type ProvasDeTransacao } from '../domain/provas-documentos'
 import { temaDoBanco } from '../domain/banks'
 import { useT } from '../i18n/IdiomaProvider'
 import { useDinheiro } from '../dados/DiscretoProvider'
@@ -15,6 +17,8 @@ import { ErroCarregar } from './ErroCarregar'
 import { CoberturaDocumentos } from './CoberturaDocumentos'
 import { ConferenciaVinculos } from './ConferenciaVinculos'
 import type { TransacaoParaConferencia } from '../domain/link/conferencia-vinculos'
+import { FiltrosDoHistorico } from './FiltrosDoHistorico'
+import { bancoDoDocumento, correspondeAosFiltros, type FiltrosDocumentos } from './filtros-documentos'
 
 type Props = {
   /** Chamado quando algo é apagado, para o histórico recarregar. */
@@ -23,9 +27,10 @@ type Props = {
   contagem: Map<string, { qtd: number; totalCents: number }> | null
   documentoSelecionado?: string | null
   onLimparSelecao?: () => void
-  transacoes?: TransacaoParaConferencia[] | null
+  transacoes?: (TransacaoParaConferencia & ProvasDeTransacao)[] | null
   onVerDocumento?: (id: string) => void
   revisaoHabilitada?: boolean
+  filtro?: { valores: FiltrosDocumentos; alterar: (mudanca: FiltrosDocumentos | null) => void }
   /** De onde vem a lista. Só a folha de provas troca: sem banco, a consulta
    *  de verdade devolve vazio e os meses não teriam o que mostrar. */
   carregarDocumentos?: () => Promise<DocumentoSalvo[]>
@@ -98,7 +103,7 @@ export function DocumentoNaoEncontrado({ onLimpar }: { onLimpar?: () => void }) 
   )
 }
 
-export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada,
+export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada, filtro,
   carregarDocumentos = puxarDocumentos }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
@@ -157,6 +162,11 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
     }
   }
 
+  const filtros = filtro?.valores
+  const documentosFiltrados = useMemo(() => (docs ?? []).filter((d) => correspondeAosFiltros(d, filtros)), [docs, filtros])
+  const documentoDoLink = docs?.find((d) => d.id === documentoSelecionado)
+  const selecionadoForaDoFiltro = documentoDoLink && !correspondeAosFiltros(documentoDoLink, filtros)
+
   /** Documentos por competência, do mês mais recente para o mais antigo.
    *
    *  A lista chega ordenada por `imported_at` desc, e era isso que
@@ -169,7 +179,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
    *  é o único cuja chave não ordena junto com as outras. */
   const agrupados = useMemo(() => {
     const mapa = new Map<string, DocumentoSalvo[]>()
-    for (const d of docs ?? []) {
+    for (const d of documentosFiltrados) {
       const comp = competenciaDoc(d)
       const atual = mapa.get(comp)
       if (atual) atual.push(d)
@@ -181,15 +191,20 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
       if (!b) return -1
       return b.localeCompare(a)
     })
-  }, [docs])
+  }, [documentosFiltrados])
+
+  const gastosPorMes = useMemo(() => {
+    if (!transacoes) return null
+    const mesPorDocumento = new Map(documentosFiltrados.map((d) => [d.id, competenciaDoc(d)]))
+    return gastoRealPorGrupoDeDocumentos(transacoes, mesPorDocumento)
+  }, [documentosFiltrados, transacoes])
 
   /** Cada mês abre e fecha (pedido do dono em 03/11: com todos abertos a
    *  lista confundia). Começa aberto só o mês mais recente e o do documento
    *  que chegou por link — quem clicou em "Ver documento importado" precisa
    *  vê-lo, de qualquer mês. O que a pessoa abriu ou fechou à mão vence. */
   const [escolhidos, setEscolhidos] = useState<Map<string, boolean>>(new Map())
-  const compSelecionada = docs?.find((d) => d.id === documentoSelecionado)
-  const mesSelecionado = compSelecionada ? competenciaDoc(compSelecionada) : null
+  const mesSelecionado = documentoDoLink && !selecionadoForaDoFiltro ? competenciaDoc(documentoDoLink) : null
   const [selecaoAnterior, setSelecaoAnterior] = useState({ documentoSelecionado, mesSelecionado })
   if (selecaoAnterior.documentoSelecionado !== documentoSelecionado || selecaoAnterior.mesSelecionado !== mesSelecionado) {
     setSelecaoAnterior({ documentoSelecionado, mesSelecionado })
@@ -214,28 +229,43 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
   // Nomeia o documento em vez de um "tem certeza?" genérico: quem apaga
   // precisa reconhecer qual fatura/extrato está prestes a perder.
   const docAlvo = docs?.find((d) => d.id === confirmando)
+  const impacto = docAlvo && transacoes ? impactoDeApagarDocumento(transacoes, docAlvo.id) : null
+  const rotuloLancamentos = (n: number) => t(n === 1 ? 'docs.contLanc1' : 'docs.contLanc', { n })
   const descricaoDoc = docAlvo
-    ? t('docs.confApagarDesc', {
+    ? realcarNumeros(t('docs.confApagarDesc', {
         tipo: t(docAlvo.doc_type === 'fatura' ? 'doc.fatura' : 'doc.extrato'),
         banco: temaDoBanco(docAlvo.bank).nome,
         periodo: periodoCurto(docAlvo.period_start, docAlvo.period_end),
-      })
+      }) + ' ' + (impacto
+        ? t('docs.confApagarImpacto', {
+            apagadas: rotuloLancamentos(impacto.apagadas),
+            mantidas: rotuloLancamentos(impacto.mantidas),
+          })
+        : t('docs.confApagarSemContagem')))
     : undefined
 
   // Irreversível: mostra o tamanho do estrago (documentos + lançamentos)
   // para a pessoa parar e ler, em vez de um genérico "apagar tudo?".
   const totalDocs = docs?.length ?? 0
-  const totalLancamentos = docs
-    ? docs.reduce((soma, d) => soma + (contagem?.get(d.id)?.qtd ?? 0), 0)
-    : 0
-  const descricaoTudo = contagem === null ? t('docs.confTudoSemContagem') : realcarNumeros(
+  const descricaoTudo = !transacoes ? t('docs.confTudoSemContagem') : realcarNumeros(
     t('docs.confTudoDesc', {
       docs: t(totalDocs === 1 ? 'docs.contDoc1' : 'docs.contDocs', { n: totalDocs }),
-      lanc: t(totalLancamentos === 1 ? 'docs.contLanc1' : 'docs.contLanc', {
-        n: totalLancamentos,
-      }),
+      lanc: rotuloLancamentos(transacoes.length),
     }),
   )
+
+  function cartaoDoDocumento(d: DocumentoSalvo) {
+    return (
+      <DocumentoImportado
+        key={d.id}
+        documento={d}
+        selecionado={d.id === documentoSelecionado}
+        revisaoHabilitada={revisaoHabilitada}
+        contagem={contagem === null ? null : contagem.get(d.id) ?? { qtd: 0, totalCents: 0 }}
+        onApagar={() => setConfirmando(d.id)}
+      />
+    )
+  }
 
   return (
     <section className="cartao">
@@ -251,7 +281,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
       )}
 
       <div className="px-3 py-2">
-        {!erro && docs !== null && documentoSelecionado && !docs.some((d) => d.id === documentoSelecionado) && (
+        {!erro && docs !== null && documentoSelecionado && !documentoDoLink && (
           <DocumentoNaoEncontrado onLimpar={onLimparSelecao} />
         )}
         {erro ? (
@@ -262,6 +292,17 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
           <p className="px-4 py-10 text-center text-sm text-tinta-fraca">{t('docs.vazio')}</p>
         ) : (
           <>
+            {filtro && <FiltrosDoHistorico {...filtro} bancos={docs.map(bancoDoDocumento)}
+              encontrados={documentosFiltrados.length} total={docs.length} />}
+            {selecionadoForaDoFiltro && (
+              <section aria-label={t('docs.selecaoForaDosFiltros')} className="mb-3 border-b border-borda pb-3">
+                <h3 className="px-3 py-2 text-xs font-medium text-tinta-fraca">{t('docs.selecaoForaDosFiltros')}</h3>
+                <ul>{cartaoDoDocumento(documentoDoLink)}</ul>
+              </section>
+            )}
+            {agrupados.length === 0 && (
+              <p className="px-4 py-6 text-center text-sm text-tinta-fraca">{t('docs.filtrosSemResultado')}</p>
+            )}
             {agrupados.length > 1 && (
               <div className="flex justify-end px-3 pt-2">
                 <button type="button" onClick={alternarTodos}
@@ -270,11 +311,13 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
                 </button>
               </div>
             )}
-            <ul className="space-y-1">
+            {agrupados.length > 0 && <ul className="space-y-1">
               {agrupados.map(([comp, doDoMes]) => {
                 const estaAberto = aberto(comp)
                 const idLista = `docs-mes-${comp || 'sem-periodo'}`
-                const gastoCents = doDoMes.reduce((soma, d) => soma + (contagem?.get(d.id)?.totalCents ?? 0), 0)
+                const gastoCents = gastosPorMes
+                  ? gastosPorMes.get(comp) ?? 0
+                  : doDoMes.reduce((soma, d) => soma + (contagem?.get(d.id)?.totalCents ?? 0), 0)
                 return (
                   <li key={comp || 'sem-periodo'}>
                     {/* O cabeçalho do mês é `sticky`: numa lista longa, rolar
@@ -294,22 +337,13 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
                     </button>
                     {estaAberto && (
                       <ul id={idLista} className="space-y-3 py-2">
-                        {doDoMes.map((d) => (
-                          <DocumentoImportado
-                            key={d.id}
-                            documento={d}
-                            selecionado={d.id === documentoSelecionado}
-                            revisaoHabilitada={revisaoHabilitada}
-                            contagem={contagem === null ? null : contagem.get(d.id) ?? { qtd: 0, totalCents: 0 }}
-                            onApagar={() => setConfirmando(d.id)}
-                          />
-                        ))}
+                        {doDoMes.map(cartaoDoDocumento)}
                       </ul>
                     )}
                   </li>
                 )
               })}
-            </ul>
+            </ul>}
           </>
         )}
       </div>
