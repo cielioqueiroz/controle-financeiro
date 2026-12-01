@@ -1,13 +1,13 @@
 import { obterNeon } from '../lib/neon'
 import type { ParseResult, RawTransaction } from '../domain/parsers/types'
 import type { DocKind } from '../domain/pdf/detect'
-import { hashConteudoDocumento, hashDocumento, chaveTransacao, chaveTransacaoLegada, sha256 } from '../domain/dedupe/hash'
+import { hashConteudoDocumento, hashDocumento, hashesLegadosDoDocumento, chaveTransacao, chaveTransacaoLegada, sha256 } from '../domain/dedupe/hash'
 import { categoriaDe, REGRAS_GLOBAIS, type Regra } from '../domain/categorize/regras'
 import { mesclarRegras } from '../domain/categorize/aprendizado'
 import { vincular, paraVincular } from '../domain/link/vinculos'
 import { compararGabaritos, validar } from '../domain/validate/checksum'
 import type { ConferenciaSalva, EvidenciaDocumento } from '../domain/validate/conferencia-salva'
-import { isoLocal } from '../domain/agrupar'
+import { isoLocal } from '../domain/normalize/date'
 import { RecorteIncompletoError } from './puxar'
 
 export type ResultadoSalvar =
@@ -65,8 +65,11 @@ export async function salvarDocumento(
   if (!sess?.session) throw new Error('Faça login para salvar.')
 
   const regras = mesclarRegras(regrasUsuario, REGRAS_GLOBAIS)
-  const fileHash = await hashDocumento(fileBytes)
-  const contentHash = await hashConteudoDocumento(result, kind)
+  const [fileHash, contentHash, hashesLegados] = await Promise.all([
+    hashDocumento(fileBytes),
+    hashConteudoDocumento(result, kind),
+    hashesLegadosDoDocumento(result, kind),
+  ])
   const key = accountKey(result, kind)
   const linked = vincular([paraVincular(result, key, kind.docType)])
   const identidades = await Promise.all(linked.map(async (t) => ({
@@ -92,7 +95,7 @@ export async function salvarDocumento(
       usados.add(hash)
     }
     transacoes.push({
-      date: t.date.toISOString().slice(0, 10),
+      date: isoLocal(t.date),
       description: t.description,
       amount_cents: t.amountCents,
       direction: t.amountCents >= 0 ? 'out' : 'in',
@@ -111,16 +114,18 @@ export async function salvarDocumento(
     },
     p_documento: {
       file_hash: fileHash,
-      content_hash: contentHash,
+      content_hash: hashesLegados[0],
+      content_hash_v2: contentHash,
+      content_hashes_legados: hashesLegados,
       doc_type: kind.docType,
-      period_start: result.period?.start.toISOString().slice(0, 10) ?? null,
-      period_end: result.period?.end.toISOString().slice(0, 10) ?? null,
+      period_start: result.period && isoLocal(result.period.start),
+      period_end: result.period && isoLocal(result.period.end),
       declared_total: result.declaredTotal,
       declared_income: result.declaredIncome,
       declared_expense: result.declaredExpense,
       filename,
       end_balance_cents: result.balance?.final ?? null,
-      next_close_date: result.forward.nextCloseDate?.toISOString().slice(0, 10) ?? null,
+      next_close_date: result.forward.nextCloseDate && isoLocal(result.forward.nextCloseDate),
       next_invoice_balance: result.forward.nextInvoiceBalance,
       total_open_balance: result.forward.totalOpenBalance,
       future_installments_total: result.forward.futureInstallmentsTotal,
@@ -154,7 +159,7 @@ async function lerHashesParcelados(
     const { current, total } = t.installment
     equivalencias.set(`${legada}/${current}/${total}`, atual)
     equivalencias.set(`${atual}/${current}/${total}`, atual)
-    datas.push(t.date.toISOString().slice(0, 10))
+    datas.push(isoLocal(t.date))
   }
   const existentes = new Map<string, string[]>()
   if (datas.length === 0) return existentes

@@ -1,5 +1,17 @@
 # Estado atual do projeto — retomada
 
+## Datas civis na importação — 2026-12-01
+
+- A importação usa o dia do calendário para gravar transações e identificar
+  documentos. O mesmo PDF continua a ser reconhecido por uma aba antiga.
+- A prévia indica conferência parcial quando o banco só declara um dos
+  fluxos. O saldo final pode ser guardado mesmo sem saldo inicial.
+- Migração 0016 aplicada no Neon em 01/12. Os três roteiros SQL passaram em
+  uma branch de ensaio. Os 27 documentos e as 644 transações existentes
+  foram preservados em produção.
+- Os casos de compatibilidade e o tratamento do histórico estão na
+  [ADR-0031](./adr/0031-importacao-usa-datas-civis.md).
+
 ## Comparações financeiras por conta — 2026-11-30
 
 - O Painel, Relatórios e Situação financeira conferem se as competências

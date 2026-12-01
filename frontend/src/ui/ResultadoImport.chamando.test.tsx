@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ResultadoImport } from './ResultadoImport'
+import { ConferenciaDocumento } from './ConferenciaDocumento'
 import type { ParseResult, RawTransaction } from '../domain/parsers/types'
 
 /** O halo no botão de salvar.
@@ -110,4 +111,9 @@ describe('o botão de salvar chama quando a conferência fecha', () => {
     montar(8000)
     expect(botaoSalvar().style.getPropertyValue('--halo')).toBe('#820AD1')
   })
+})
+
+it('identifica quando só um fluxo foi conferido', () => {
+  render(<ConferenciaDocumento result={{ ...resultado(null), declaredExpense: 8000 }} />)
+  expect(screen.getByText('Conferência parcial pelo único fluxo declarado no documento.')).toBeVisible()
 })

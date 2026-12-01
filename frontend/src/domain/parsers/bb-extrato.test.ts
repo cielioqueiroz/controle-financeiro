@@ -25,7 +25,7 @@ describe('parseBBExtrato — gabarito por saldo', () => {
 
   it('a soma com sinal fecha com a variação de saldo (confere ao centavo)', () => {
     const soma = r.transactions.reduce((a, t) => a + t.amountCents, 0)
-    const esperado = r.balance!.initial - r.balance!.final
+    const esperado = r.balance!.initial! - r.balance!.final
     expect(soma).toBe(esperado)
   })
 

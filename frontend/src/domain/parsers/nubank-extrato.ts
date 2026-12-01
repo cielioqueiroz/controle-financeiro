@@ -172,7 +172,7 @@ export function parseNubankExtrato(lines: Line[]): ParseResult {
     declaredTotal: null,
     declaredIncome: resumo(lines, /^Total de entradas$/i),
     declaredExpense: resumo(lines, /^Total de sa[íi]das$/i),
-    balance: saldoFinal != null ? { initial: saldoInicial ?? 0, final: saldoFinal } : null,
+    balance: saldoFinal != null ? { initial: saldoInicial, final: saldoFinal } : null,
     period: per,
     declaredOpeningBalance: saldoInicial,
     account: {
