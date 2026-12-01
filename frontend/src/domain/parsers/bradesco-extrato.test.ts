@@ -21,7 +21,7 @@ describe('parseBradescoExtrato — saldo', () => {
 
   it('a variação de saldo fecha com a soma dos lançamentos com sinal', () => {
     const soma = r.transactions.reduce((a, t) => a + t.amountCents, 0)
-    expect(soma).toBe(r.balance!.initial - r.balance!.final)
+    expect(soma).toBe(r.balance!.initial! - r.balance!.final)
   })
 
   it('não troca o saldo final pela página de últimos lançamentos de outro período', () => {

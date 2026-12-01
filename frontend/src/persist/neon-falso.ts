@@ -40,7 +40,7 @@ export type Chamada = {
 
 export type EstadoFalso = {
   /** Documentos já no banco. Só os campos que a dedup consulta. */
-  documentos?: Array<{ imported_at: string; file_hash?: string; content_hash?: string }>
+  documentos?: Array<{ imported_at: string; file_hash?: string; content_hash?: string; content_hash_v2?: string }>
   /** Contas já no banco. */
   contas?: Array<{ id: string; bank: string; type: string; last4: string | null; number: string | null }>
   /** Hashes de transação já gravados. */
@@ -255,8 +255,11 @@ export function criarNeonFalso(estado: EstadoFalso = {}) {
         return { data: null, error }
       }
       const { p_conta: conta, p_documento: doc, p_transacoes: txs } = parametros
+      const aliases: unknown[] = Array.isArray(doc.content_hashes_legados) ? doc.content_hashes_legados : []
       const existente = documentos.find((d) =>
-        d.file_hash === doc.file_hash || d.content_hash === doc.content_hash)
+        d.file_hash === doc.file_hash || d.content_hash === doc.content_hash
+        || (doc.content_hash_v2 != null && d.content_hash_v2 === doc.content_hash_v2)
+        || aliases.includes(d.content_hash))
       if (existente) return {
         data: { status: 'documento-duplicado', importadoEm: existente.imported_at }, error: null,
       }

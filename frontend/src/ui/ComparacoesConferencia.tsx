@@ -22,6 +22,9 @@ export function ComparacoesConferencia({ comparacoes, suspeitas }: { comparacoes
       {comparacoes.map((c) => (
         <li key={c.criterio} className="rounded-lg border border-borda p-4">
           <h3 className="text-sm font-medium text-tinta">{t(rotulos[c.criterio])}</h3>
+          {comparacoes.length === 1 && (c.criterio === 'entradas' || c.criterio === 'saidas') && (
+            <p className="mt-1 text-sm text-tinta-fraca">{t('conferencia.fluxoParcial')}</p>
+          )}
           <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-3 sm:gap-4">
             <div className="flex flex-wrap justify-between gap-2 sm:block">
               <dt className="text-tinta-tenue">{t('conferencia.noDocumento')}</dt>

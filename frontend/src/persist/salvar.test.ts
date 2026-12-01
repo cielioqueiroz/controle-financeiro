@@ -39,7 +39,7 @@ function tx(
   kind: RawKind = 'compra',
 ): RawTransaction {
   return {
-    date: new Date(`${dia}T00:00:00.000Z`),
+    date: new Date(`${dia}T00:00:00`),
     description,
     amountCents,
     installment: null,
@@ -56,7 +56,7 @@ function documento(over: Partial<ParseResult> = {}): ParseResult {
     declaredTotal: 500,
     declaredIncome: null,
     declaredExpense: null,
-    period: { start: new Date('2026-06-01T00:00:00.000Z'), end: new Date('2026-06-30T00:00:00.000Z') },
+    period: { start: new Date(2026, 5, 1), end: new Date(2026, 5, 30) },
     account: {
       bank: 'nubank',
       type: 'credit_card',
@@ -136,6 +136,36 @@ describe('salvarDocumento — o caminho por onde o dinheiro entra', () => {
     })
   })
 
+  it('grava as datas civis do documento, da transação e do próximo fechamento', async () => {
+    montar()
+    const doc = documento({
+      transactions: [tx('2026-07-01', 'PADARIA DO ZE', 500)],
+      period: { start: new Date(2026, 6, 1), end: new Date(2026, 7, 1) },
+      forward: { ...documento().forward, nextCloseDate: new Date(2026, 8, 1) },
+    })
+    await salvarDocumento(doc, FATURA, BYTES, 'fatura.pdf', [])
+    const { p_documento, p_transacoes } = falso.rpcChamadas[0].parametros
+    expect(p_documento).toMatchObject({
+      period_start: '2026-07-01', period_end: '2026-08-01', next_close_date: '2026-09-01',
+    })
+    expect(p_transacoes).toEqual([expect.objectContaining({ date: '2026-07-01' })])
+  })
+
+  it('preserva o saldo final sem inventar saldo inicial no histórico', async () => {
+    montar()
+    const doc = documento({
+      declaredTotal: null,
+      balance: { initial: null, final: 2568 },
+      account: { ...documento().account, bank: 'nubank', type: 'checking', last4: null },
+    })
+    await salvarDocumento(doc, { bank: 'nubank', docType: 'extrato' }, BYTES, 'extrato.pdf', [])
+    expect(falso.rpcChamadas[0].parametros.p_documento).toMatchObject({
+      end_balance_cents: 2568, conferencia: { status: 'sem-gabarito', comparacoes: [] },
+    })
+    expect(falso.rpcChamadas[0].parametros.p_documento)
+      .not.toHaveProperty('conferencia.evidencia.start_balance_cents')
+  })
+
   it('recusa conferência divergente antes de qualquer escrita', async () => {
     montar()
     await expect(salvarDocumento(documento({ declaredTotal: 501 }), FATURA, BYTES, 'f.pdf', []))
@@ -196,7 +226,7 @@ describe('duplicata de Documento', () => {
   it('reconhece o mesmo CONTEÚDO já importado', async () => {
     const doc = documento()
     const contentHash = await hashConteudoDocumento(doc, FATURA)
-    montar({ documentos: [{ imported_at: '2026-08-01T10:00:00Z', content_hash: contentHash }] })
+    montar({ documentos: [{ imported_at: '2026-08-01T10:00:00Z', content_hash_v2: contentHash }] })
 
     const r = await salvarDocumento(doc, FATURA, BYTES, 'f.pdf', [])
 
@@ -223,7 +253,7 @@ describe('duplicata de Documento', () => {
   it('documento diferente com o mesmo banco entra normalmente', async () => {
     const outro = documento()
     const contentHash = await hashConteudoDocumento(outro, FATURA)
-    montar({ documentos: [{ imported_at: '2026-08-01T10:00:00Z', content_hash: contentHash }] })
+    montar({ documentos: [{ imported_at: '2026-08-01T10:00:00Z', content_hash_v2: contentHash }] })
 
     const novo = documento({
       transactions: [tx('2026-07-10', 'FARMACIA CENTRAL', 3200)],

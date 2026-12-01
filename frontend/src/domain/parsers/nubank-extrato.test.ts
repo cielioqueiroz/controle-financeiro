@@ -16,6 +16,13 @@ const saidas = () =>
   r.transactions.filter((t) => t.amountCents > 0).reduce((a, t) => a + t.amountCents, 0)
 
 describe('parseNubankExtrato — saldo', () => {
+  it('preserva somente o saldo final quando faltam abertura e totais no resumo', () => {
+    const parcial = parseNubankExtrato(lines.filter((linha) =>
+      !linha.cells.some((celula) => /^(Saldo inicial|Total de entradas|Total de sa[íi]das)$/iu.test(celula.text.trim()))))
+    expect(parcial.balance).toEqual({ initial: null, final: 2568 })
+    expect(validar(parcial).status).toBe('sem-gabarito')
+  })
+
   it('expõe saldo inicial e final do período', () => {
     // Quadro-resumo da amostra: Saldo inicial 108,24 → Saldo final 25,68.
     expect(r.balance).toEqual({ initial: 10824, final: 2568 })
@@ -23,7 +30,7 @@ describe('parseNubankExtrato — saldo', () => {
 
   it('a variação de saldo fecha com a soma dos lançamentos com sinal', () => {
     const soma = r.transactions.reduce((a, t) => a + t.amountCents, 0)
-    expect(soma).toBe(r.balance!.initial - r.balance!.final)
+    expect(soma).toBe(r.balance!.initial! - r.balance!.final)
   })
 })
 
