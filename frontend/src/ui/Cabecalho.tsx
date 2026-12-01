@@ -165,7 +165,6 @@ export function Cabecalho({
           {onAbrirComandos && (
             <button
               onClick={onAbrirComandos}
-              aria-label={t('comandos.abrir')}
               title={t('comandos.abrir')}
               className="hidden h-11 items-center gap-1.5 rounded-full border border-carvao-700 px-3 text-xs font-medium text-tinta-fraca transition-colors hover:border-carvao-600 hover:text-tinta sm:inline-flex"
             >

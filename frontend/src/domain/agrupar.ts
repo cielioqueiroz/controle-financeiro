@@ -3,6 +3,7 @@ import { normalizeMerchant } from './normalize/merchant'
 import { caixaDeTitulo, nomeExibido } from './normalize/descricao'
 import type { CategoriaResumo } from './insights'
 import { isoLocal } from './normalize/date'
+import { provasDaTransacao, type ProvasDeTransacao } from './provas-documentos'
 
 export { isoLocal } from './normalize/date'
 
@@ -119,6 +120,21 @@ export function agregar(txs: TxAgrupavel[]): Resumo {
     contagem: txs.length,
     porCategoria: [...mapa.values()].sort((a, b) => b.totalCents - a.totalCents),
   }
+}
+
+type TransacaoComProvas = Pick<TxAgrupavel, 'kind' | 'amount_cents'> & ProvasDeTransacao
+
+export function gastoRealPorGrupoDeDocumentos(txs: TransacaoComProvas[], grupoPorDocumento: Map<string, string>) {
+  const totais = new Map<string, number>()
+  for (const tx of txs) {
+    if (tx.kind !== 'expense') continue
+    // Uma transação pode ter várias provas no mesmo grupo, mas só compõe o total uma vez.
+    const grupos = new Set(provasDaTransacao(tx).map((id) => grupoPorDocumento.get(id)))
+    for (const grupo of grupos) {
+      if (grupo !== undefined) totais.set(grupo, (totais.get(grupo) ?? 0) + tx.amount_cents)
+    }
+  }
+  return totais
 }
 
 /** Os três números do cabeçalho do Painel. */

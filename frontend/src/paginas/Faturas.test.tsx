@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Faturas } from './Faturas'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { DadosProvider } from '../dados/DadosProvider'
 import { puxarTudo } from '../persist/puxar'
 
@@ -57,6 +57,11 @@ vi.mock('../persist/documentos', () => ({
         period_end: '2026-06-10',
         declared_total: 12000,
         imported_at: '2026-06-15T10:00:00Z',
+        filename: 'fatura-conferida.pdf',
+        conferencia: {
+          versao: 1, status: 'confere', contagem: 2,
+          comparacoes: [{ criterio: 'total-fatura', gabaritoCents: 12000, extraidoCents: 12000, diferencaCents: 0 }],
+        },
       },
       {
         id: 'doc-3',
@@ -73,10 +78,15 @@ vi.mock('../persist/documentos', () => ({
   apagarTudo: vi.fn(),
 }))
 
-function montar() {
+function Endereco() {
+  return <output aria-label="Endereço">{useLocation().search}</output>
+}
+
+function montar(endereco = '/faturas') {
   return render(
-    <MemoryRouter><DadosProvider>
+    <MemoryRouter initialEntries={[endereco]}><DadosProvider>
       <Faturas />
+      <Endereco />
     </DadosProvider></MemoryRouter>,
   )
 }
@@ -86,8 +96,61 @@ describe('página Faturas', () => {
 
   it('lista os documentos importados', async () => {
     montar()
-    expect(await screen.findAllByText('Nubank')).toHaveLength(2)
+    expect(await screen.findAllByRole('button', { name: 'Apagar documento' })).toHaveLength(2)
     expect(screen.getAllByText(/1 lançamento/)).toHaveLength(2)
+  })
+
+  it('soma uma despesa compartilhada uma vez no mês e mostra a prova em cada documento', async () => {
+    montar()
+    const mes = await screen.findByRole('button', { name: /junho de 2026/i })
+    expect(mes).toHaveTextContent(/2 documentos.*R\$\s120,00/)
+    expect(screen.getAllByText(/1 lançamento.*Gasto real salvo: R\$\s120,00/)).toHaveLength(2)
+  })
+
+  it('conta as transações únicas ao confirmar a exclusão de todo o histórico', async () => {
+    vi.mocked(puxarTudo).mockResolvedValueOnce([{
+      id: 'compartilhada', date: '2026-06-05', competencia: '2026-06', description: 'MERCADO',
+      label: null, amount_cents: 12000, kind: 'expense', category_slug: 'supermercado',
+      bank: 'nubank', doc_type: 'fatura', document_id: 'doc-1', document_ids: ['doc-1', 'doc-3'], installment: null,
+    }])
+    montar('/faturas?docConferencia=confere')
+    await screen.findByText(/1 lançamento.*Gasto real salvo/)
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar tudo e recomeçar' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Isto apaga 2 documentos e 1 lançamento.')
+  })
+
+  it('combina filtros na URL e restaura o histórico quando a combinação fica vazia', async () => {
+    montar('/faturas?banco=bradesco&docBanco=nubank&docConferencia=sem-registro')
+    const banco = await screen.findByRole('combobox', { name: 'Banco' })
+    const tipo = screen.getByRole('combobox', { name: 'Tipo de documento' })
+    const conferencia = screen.getByRole('combobox', { name: 'Conferência' })
+    expect(banco).toHaveValue('nubank')
+    expect(conferencia).toHaveValue('sem-registro')
+    expect(screen.getAllByText('Ver dados do documento')).toHaveLength(1)
+    expect(screen.getByText('1 de 2 documentos')).toBeVisible()
+
+    act(() => {
+      fireEvent.change(tipo, { target: { value: 'extrato' } })
+      fireEvent.change(conferencia, { target: { value: 'confere' } })
+    })
+    expect(screen.getByText('Nenhum documento corresponde aos filtros.')).toBeVisible()
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('docTipo=extrato')
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('docConferencia=confere')
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getAllByText('Ver dados do documento')).toHaveLength(2)
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent(/^\?banco=bradesco$/)
+  })
+
+  it('mantém visível o documento aberto por link, mesmo fora dos filtros', async () => {
+    montar('/faturas?documento=doc-1&docConferencia=sem-registro')
+    const selecao = await screen.findByRole('region', { name: 'Documento selecionado fora dos filtros' })
+    await waitFor(() => {
+      expect(within(selecao).getByText('fatura-conferida.pdf')).toBeVisible()
+      expect(within(selecao).getByText('Ver dados do documento')).toHaveFocus()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('?documento=doc-1')
+    expect(screen.getAllByText('fatura-conferida.pdf')).toHaveLength(1)
   })
 
   it('mantém os documentos sem inventar gasto zero quando a consulta das transações falha', async () => {

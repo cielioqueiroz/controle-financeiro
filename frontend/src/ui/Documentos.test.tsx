@@ -41,6 +41,10 @@ function montar() {
     <ConteudoDocumentos
       onMudou={vi.fn()}
       contagem={new Map([['doc-1', { qtd: 12, totalCents: 34500 }]])}
+      transacoes={Array.from({ length: 12 }, (_, n) => ({
+        id: `tx-${n}`, date: '2026-06-02', description: 'COMPRA', kind: 'expense',
+        document_id: 'doc-1', document_ids: n === 0 ? ['doc-1', 'doc-2'] : ['doc-1'], amount_cents: 100,
+      }))}
     />,
   )
 }
@@ -94,7 +98,9 @@ describe('Documentos — apagar um documento', () => {
 
     await usuario.click(await screen.findByLabelText('Apagar documento'))
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'A exclusão remove 11 lançamentos do histórico e mantém 1 lançamento com outro comprovante.',
+    )
     // O ponto do teste: abrir o diálogo não pode ter apagado nada.
     expect(apagarDocumento).not.toHaveBeenCalled()
   })
@@ -129,10 +135,17 @@ describe('Documentos — apagar tudo', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Apagar tudo e recomeçar' }))
 
     const dialogo = screen.getByRole('dialog')
-    // 1 documento e 12 lançamentos (a soma da contagem passada).
+    // A transação compartilhada também é apagada quando todas as provas saem.
     expect(dialogo).toHaveTextContent('1')
     expect(dialogo).toHaveTextContent('12 lançamentos')
     expect(apagarTudo).not.toHaveBeenCalled()
+  })
+
+  it('avisa quando a contagem de transações está indisponível', async () => {
+    render(<ConteudoDocumentos onMudou={vi.fn()} contagem={null} transacoes={null} />)
+    await userEvent.click(await screen.findByLabelText('Apagar documento'))
+    expect(screen.getByRole('dialog')).toHaveTextContent('A contagem de lançamentos está indisponível.')
+    expect(apagarDocumento).not.toHaveBeenCalled()
   })
 
   it('confirmar apaga tudo', async () => {

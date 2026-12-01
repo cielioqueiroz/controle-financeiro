@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import type { DocumentoSalvo } from '../aplicacao/consultas/documentos'
 import { temaDoBanco } from '../domain/banks'
 import { dataLongaDe } from '../domain/normalize/data'
+import { estadoConferenciaSalva } from '../domain/validate/conferencia-salva'
 import { useDinheiro } from '../dados/DiscretoProvider'
 import { useT } from '../i18n/IdiomaProvider'
 import { ComparacoesConferencia } from './ComparacoesConferencia'
 import { LogoBanco } from './LogoBanco'
+import { rotulosConferenciaSalva } from './filtros-documentos'
 
 type Props = {
   documento: DocumentoSalvo
@@ -26,6 +28,8 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
   const { t } = useT()
   const dinheiro = useDinheiro()
   const tema = temaDoBanco(d.bank)
+  const estadoConferencia = estadoConferenciaSalva(d.conferencia)
+  const rotuloConferencia = t(rotulosConferenciaSalva[estadoConferencia])
   const detalhes = useRef<HTMLDetailsElement>(null)
   const resumo = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -51,6 +55,9 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
           <p className="mt-1 text-xs text-tinta-tenue">
             {t('docs.importadoEm', { data: dataLongaDe(new Date(d.imported_at)) })}
           </p>
+          <span className={`mt-2 inline-block rounded-full border border-borda px-2 py-0.5 text-xs font-medium ${estadoConferencia === 'confere' ? 'text-confere' : 'text-tinta-fraca'}`}>
+            {rotuloConferencia}
+          </span>
         </div>
         <button onClick={onApagar} aria-label={t('docs.apagarDoc')} title={t('docs.apagarDocTitle')}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-tinta-tenue hover:bg-falha/15 hover:text-falha">
@@ -99,8 +106,8 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
         {d.conferencia ? (
           <section className="mt-5 border-t border-borda pt-4" aria-label={t('docs.conferenciaOriginal')}>
             <h3 className="text-sm font-medium text-tinta">{t('docs.conferenciaOriginal')}</h3>
-            <p role="status" className={`mt-2 text-sm font-medium ${d.conferencia.status === 'confere' ? 'text-confere' : 'text-tinta-fraca'}`}>
-              <span>{t(d.conferencia.status === 'confere' ? 'carimbo.confere' : 'carimbo.semGabarito')}</span>
+            <p role="status" className={`mt-2 text-sm font-medium ${estadoConferencia === 'confere' ? 'text-confere' : 'text-tinta-fraca'}`}>
+              <span>{rotuloConferencia}</span>
               {' · '}{t('docs.nLancamentos', { n: d.conferencia.contagem })}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-tinta-fraca">{t('docs.conferenciaOriginalAjuda')}</p>

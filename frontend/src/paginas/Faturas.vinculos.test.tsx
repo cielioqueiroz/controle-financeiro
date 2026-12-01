@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { DadosProvider } from '../dados/DadosProvider'
@@ -31,15 +31,17 @@ function Local() {
 
 it('abre a contraparte documentada em Faturas, preserva filtros e foca seus dados', async () => {
   const usuario = userEvent.setup()
-  render(<MemoryRouter initialEntries={['/faturas?banco=nubank&ref=2026-06&janela=3']}>
+  render(<MemoryRouter initialEntries={['/faturas?banco=nubank&docBanco=nubank&ref=2026-06&janela=3']}>
     <DadosProvider><Faturas /><Local /></DadosProvider>
   </MemoryRouter>)
   await usuario.click(await screen.findByText('Conferir vínculos entre documentos'))
   await usuario.click((await screen.findAllByRole('button', { name: 'Ver documento importado' }))[1])
   expect(screen.getByLabelText('Local')).toHaveTextContent('documento=fatura')
   expect(screen.getByLabelText('Local')).toHaveTextContent('banco=nubank')
+  expect(screen.getByLabelText('Local')).toHaveTextContent('docBanco=nubank')
   expect(screen.getByLabelText('Local')).toHaveTextContent('ref=2026-06')
   expect(screen.getByLabelText('Local')).toHaveTextContent('janela=3')
-  expect(screen.getAllByText('fatura.pdf')[0]).toBeVisible()
-  expect(screen.getAllByText('Ver dados do documento')[1]).toHaveFocus()
+  const selecao = screen.getByRole('region', { name: 'Documento selecionado fora dos filtros' })
+  expect(within(selecao).getByText('fatura.pdf')).toBeVisible()
+  expect(within(selecao).getByText('Ver dados do documento')).toHaveFocus()
 })

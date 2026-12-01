@@ -1,4 +1,4 @@
-import type { ComparacaoGabarito } from './checksum'
+import { conferenciaParcial, type ComparacaoGabarito } from './checksum'
 
 export type EvidenciaDocumento = {
   coverage_start?: string
@@ -14,6 +14,13 @@ export type ConferenciaSalva = {
   contagem: number
   comparacoes: ComparacaoGabarito[]
   evidencia?: EvidenciaDocumento
+}
+
+export type EstadoConferenciaSalva = ConferenciaSalva['status'] | 'parcial' | 'sem-registro'
+
+export function estadoConferenciaSalva(conferencia: ConferenciaSalva | null | undefined): EstadoConferenciaSalva {
+  if (!conferencia) return 'sem-registro'
+  return conferenciaParcial(conferencia.comparacoes) ? 'parcial' : conferencia.status
 }
 
 const objeto = (v: unknown): v is Record<string, unknown> =>
