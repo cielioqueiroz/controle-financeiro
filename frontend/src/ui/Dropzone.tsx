@@ -94,7 +94,10 @@ export function Dropzone({ onArquivos, ocupado }: Props) {
         </div>
 
         {!ocupado && (
-          <p className="mt-4 text-xs text-tinta-tenue sm:pl-11">{t('drop.varios')}</p>
+          <div className="mt-4 space-y-1 text-xs text-tinta-tenue sm:pl-11">
+            <p>{t('drop.varios')}</p>
+            <p>{t('drop.ofxPiloto')}</p>
+          </div>
         )}
       </button>
 
@@ -106,7 +109,7 @@ export function Dropzone({ onArquivos, ocupado }: Props) {
         // gerenciadores de arquivos filtram só pelo tipo MIME e outros só
         // pela extensão, e um PDF vindo do WhatsApp pode não ter nenhum dos
         // dois. Quem decide de verdade é o `lerBytes`, que olha o conteúdo.
-        accept="application/pdf,.pdf"
+        accept="application/pdf,.pdf,application/x-ofx,application/ofx,.ofx"
         className="hidden"
         onChange={(e) => {
           receber(e.target.files)

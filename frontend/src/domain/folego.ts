@@ -1,4 +1,4 @@
-import { extratosCobremPeriodo, intervaloDeclarado, intervalosCobremPeriodo } from './cobertura'
+import { deslocarDia, intervaloDeclarado, intervalosCobremPeriodo } from './cobertura'
 import type { TxAgrupavel } from './agrupar'
 import type { FaturaAberta } from './aberto'
 import { resumirSaldos, type DocParaSaldo, type SaldoConta } from './saldos'
@@ -31,9 +31,7 @@ function emDias(iso: string): number {
  *  fôlego, maior. Com menos de 30 dias de histórico, ou sem gasto, cala. */
 export function diasDeFolego(saldoCents: number, referencia: string, txs: TxAgrupavel[]): Folego | null {
   const fim = emDias(referencia)
-  let maisAntiga = Infinity
-  for (const t of txs) maisAntiga = Math.min(maisAntiga, emDias(t.date))
-  const inicio = Math.max(fim - (JANELA_FOLEGO_DIAS - 1), maisAntiga)
+  const inicio = inicioDaJanela(fim, txs)
 
   const janelaDias = fim - inicio + 1
   if (!(janelaDias >= HISTORICO_MINIMO_DIAS)) return null
@@ -54,7 +52,14 @@ export function diasDeFolego(saldoCents: number, referencia: string, txs: TxAgru
   }
 }
 
+function inicioDaJanela(fim: number, txs: TxAgrupavel[]): number {
+  let maisAntiga = Infinity
+  for (const t of txs) maisAntiga = Math.min(maisAntiga, emDias(t.date))
+  return Math.max(fim - (JANELA_FOLEGO_DIAS - 1), maisAntiga)
+}
+
 export type TxFolego = TxAgrupavel & {
+  bank?: string
   account_id?: string | null
   doc_type?: string
   document_id?: string
@@ -62,16 +67,73 @@ export type TxFolego = TxAgrupavel & {
   vinculo_document_id?: string | null
 }
 
+type FonteFolego = {
+  accountId: string | null
+  bank: string
+  docType: 'extrato' | 'fatura'
+}
+
+type Intervalo = { inicio: string; fim: string }
+
+export type DetalheFolego =
+  | { tipo: 'saldo-desalinhado'; fonte: FonteFolego; data: string; referencia: string }
+  | ({ tipo: 'extrato' | 'ciclo'; fonte: FonteFolego } & Intervalo)
+  | { tipo: 'saldo-a-comprovar' | 'saldo-divergente' | 'fechamento' | 'total-a-pagar' | 'quitacao' | 'transacao-sem-ciclo'; fonte: FonteFolego; data: string }
+  | ({ tipo: 'historico-minimo' | 'sem-gasto' } & Intervalo)
+
 type EstimativaFolego =
   | { referencia: string; folego: Folego; reservaCartoesCents: number | null }
-  | { motivo: 'datas-diferentes' | 'cartoes' | 'cobertura' | 'historico' }
+  | { motivo: 'datas-diferentes' | 'cartoes' | 'cobertura' | 'historico'; detalhes: DetalheFolego[] }
+
+function fonteDoDocumento(doc: DocParaSaldo): FonteFolego {
+  return { accountId: doc.account_id, bank: doc.bank, docType: doc.doc_type === 'fatura' ? 'fatura' : 'extrato' }
+}
+
+function fonteDoSaldo(saldo: SaldoConta): FonteFolego {
+  return { accountId: saldo.accountId, bank: saldo.bank, docType: 'extrato' }
+}
+
+function fonteDaTransacao(tx: TxFolego, documentos: Map<string | undefined, DocParaSaldo>): FonteFolego {
+  const doc = tx.document_id ? documentos.get(tx.document_id) : undefined
+  return {
+    accountId: tx.account_id ?? null,
+    bank: tx.bank ?? doc?.bank ?? 'desconhecido',
+    docType: tx.doc_type === 'fatura' ? 'fatura' : 'extrato',
+  }
+}
+
+function detalhesUnicos(detalhes: DetalheFolego[]): DetalheFolego[] {
+  return [...new Map(detalhes.map((detalhe) => [JSON.stringify(detalhe), detalhe])).values()]
+}
+
+function lacunasNoPeriodo(intervalos: Intervalo[], inicio: string, fim: string): Intervalo[] {
+  const lacunas: Intervalo[] = []
+  let anteriorEstavaCoberto = true
+  for (let dia = inicio; dia <= fim; dia = deslocarDia(dia, 1)) {
+    const coberto = intervalos.some((intervalo) => intervalo.inicio <= dia && intervalo.fim >= dia)
+    if (!coberto) {
+      if (anteriorEstavaCoberto) lacunas.push({ inicio: dia, fim: dia })
+      else lacunas[lacunas.length - 1].fim = dia
+    }
+    anteriorEstavaCoberto = coberto
+  }
+  return lacunas
+}
 
 export function estimarFolego(
   saldos: SaldoConta[], txs: TxFolego[], documentos: DocParaSaldo[],
 ): EstimativaFolego | null {
   const { totalCents, datasDiferentes } = resumirSaldos(saldos)
   if (totalCents === null) return null
-  if (datasDiferentes) return { motivo: 'datas-diferentes' }
+  if (datasDiferentes) {
+    const referencia = saldos.map((saldo) => saldo.date).reduce((a, b) => a > b ? a : b)
+    return {
+      motivo: 'datas-diferentes',
+      detalhes: saldos.filter((saldo) => saldo.date !== referencia).map((saldo) => ({
+        tipo: 'saldo-desalinhado', fonte: fonteDoSaldo(saldo), data: saldo.date, referencia,
+      })),
+    }
+  }
 
   const referencia = saldos[0].date
   const faturas = documentos.filter((doc) => doc.doc_type === 'fatura')
@@ -92,7 +154,14 @@ export function estimarFolego(
     return [tx]
   })
   const folego = diasDeFolego(totalCents, referencia, txsDatadas)
-  if (!folego) return { motivo: 'historico' }
+  if (!folego) {
+    const inicioMinimo = deslocarDia(referencia, 1 - HISTORICO_MINIMO_DIAS)
+    const inicio = inicioDaJanela(emDias(referencia), txsDatadas)
+    const detalhe: DetalheFolego = inicio > emDias(inicioMinimo) || !Number.isFinite(inicio)
+      ? { tipo: 'historico-minimo', inicio: inicioMinimo, fim: referencia }
+      : { tipo: 'sem-gasto', inicio: new Date(inicio * DIA_MS).toISOString().slice(0, 10), fim: referencia }
+    return { motivo: 'historico', detalhes: [detalhe] }
+  }
 
   const fim = emDias(referencia)
   const inicio = fim - folego.janelaDias + 1
@@ -103,28 +172,36 @@ export function estimarFolego(
     return intervalo ? intervalo.fim >= inicioIso && intervalo.fim <= referencia
       : doc.period_end === null || doc.period_end >= inicioIso
   })
-  const reservaCartoesCents = faturasDaJanela.length
-    ? reservaDosCartoes(faturasDaJanela, inicioIso, referencia) : null
-  const idsDasFaturas = new Set(faturasDaJanela.map((fatura) => fatura.id))
+  const reserva = reservaDosCartoes(faturasDaJanela, inicioIso, referencia)
+  const reservaCartoesCents = faturasDaJanela.length ? reserva.valor : null
   const contasNaJanela = new Set(faturasDaJanela.map((fatura) => fatura.account_id))
-  const contaSemFaturaRecente = faturas.some((fatura) => {
+  const documentosPorId = new Map(documentos.filter((doc) => doc.id).map((doc) => [doc.id, doc]))
+  const detalhesCartoes = reserva.detalhes
+  for (const fatura of faturas) {
     const intervalo = intervaloDeclarado(fatura)
-    return !contasNaJanela.has(fatura.account_id) && (!intervalo || intervalo.inicio <= referencia)
-  })
-  if (contaSemFaturaRecente || (faturasDaJanela.length > 0 && reservaCartoesCents === null)
-    || txsDaJanela.some((tx) => {
-      if (tx.doc_type === 'fatura') {
-        return !tx.document_id || !idsDasFaturas.has(tx.document_id)
-          || tx.account_id !== faturaPorId.get(tx.document_id)?.account_id
+    if (!contasNaJanela.has(fatura.account_id) && (!intervalo || intervalo.inicio <= referencia)) {
+      detalhesCartoes.push({ tipo: 'fechamento', fonte: fonteDoDocumento(fatura), data: referencia })
+    }
+  }
+  const idsDasFaturas = new Set(faturasDaJanela.map((fatura) => fatura.id))
+  for (const tx of txsDaJanela) {
+    if (tx.doc_type === 'fatura') {
+      if (!tx.document_id || !idsDasFaturas.has(tx.document_id)
+        || tx.account_id !== faturaPorId.get(tx.document_id)?.account_id) {
+        detalhesCartoes.push({ tipo: 'transacao-sem-ciclo', fonte: fonteDaTransacao(tx, documentosPorId), data: tx.date })
       }
-      if (tx.kind !== 'card_payment') return false
-      // A quitação do ciclo que acaba nesta data pode já estar no total a
-      // pagar. A ordem entre os dois documentos é desconhecida.
-      const faturaPaga = tx.vinculo_document_id && faturaPorId.get(tx.vinculo_document_id)
-      const periodoPago = faturaPaga ? intervaloDeclarado(faturaPaga) : null
-      return reservaCartoesCents === null || !periodoPago || periodoPago.fim >= referencia
-    })) {
-    return { motivo: 'cartoes' }
+      continue
+    }
+    if (tx.kind !== 'card_payment') continue
+    // A quitação na data do fechamento pode já constar no total a pagar.
+    const faturaPaga = tx.vinculo_document_id && faturaPorId.get(tx.vinculo_document_id)
+    const periodoPago = faturaPaga ? intervaloDeclarado(faturaPaga) : null
+    if (reservaCartoesCents === null || !periodoPago || periodoPago.fim >= referencia) {
+      detalhesCartoes.push({ tipo: 'quitacao', fonte: fonteDaTransacao(tx, documentosPorId), data: tx.date })
+    }
+  }
+  if (detalhesCartoes.length || (faturasDaJanela.length && reservaCartoesCents === null)) {
+    return { motivo: 'cartoes', detalhes: detalhesUnicos(detalhesCartoes) }
   }
 
   const contasComSaldo = new Set(saldos.map((saldo) => saldo.accountId))
@@ -133,16 +210,34 @@ export function estimarFolego(
     && (!doc.period_end || emDias(doc.period_end) >= inicio)
     && (!doc.period_start || emDias(doc.period_start) <= fim),
   )
-  if (contasComSaldo.has(null)
-    || txsDaJanela.some((tx) => tx.kind === 'expense' && tx.doc_type !== 'fatura' && !contasComSaldo.has(tx.account_id ?? null))
-    || extratos.some((doc) => !contasComSaldo.has(doc.account_id))
-    || saldos.some((saldo) => {
-      const daConta = extratos.filter((doc) => doc.account_id === saldo.accountId)
-      return !extratosCobremPeriodo(daConta, inicioIso, referencia)
-        || daConta.some((doc) => doc.period_end === referencia && doc.end_balance_cents != null
-          && doc.end_balance_cents !== saldo.balanceCents)
-    })) {
-    return { motivo: 'cobertura' }
+  const detalhesExtratos: DetalheFolego[] = []
+  for (const tx of txsDaJanela) {
+    if (tx.kind === 'expense' && tx.doc_type !== 'fatura' && !contasComSaldo.has(tx.account_id ?? null)) {
+      detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte: fonteDaTransacao(tx, documentosPorId), data: referencia })
+    }
+  }
+  for (const extrato of extratos) {
+    if (!contasComSaldo.has(extrato.account_id)) {
+      detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte: fonteDoDocumento(extrato), data: referencia })
+    }
+  }
+  for (const saldo of saldos) {
+    const fonte = fonteDoSaldo(saldo)
+    if (saldo.accountId === null) detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte, data: referencia })
+    const daConta = extratos.filter((doc) => doc.account_id === saldo.accountId)
+    const intervalos = daConta.flatMap((doc) => intervaloDeclarado(doc) ?? [])
+    if (!intervalosCobremPeriodo(intervalos, inicioIso, referencia)) {
+      for (const lacuna of lacunasNoPeriodo(intervalos, inicioIso, referencia)) {
+        detalhesExtratos.push({ tipo: 'extrato', fonte, ...lacuna })
+      }
+    }
+    if (daConta.some((doc) => doc.period_end === referencia && doc.end_balance_cents != null
+      && doc.end_balance_cents !== saldo.balanceCents)) {
+      detalhesExtratos.push({ tipo: 'saldo-divergente', fonte, data: referencia })
+    }
+  }
+  if (detalhesExtratos.length) {
+    return { motivo: 'cobertura', detalhes: detalhesUnicos(detalhesExtratos) }
   }
 
   const ajustado = reservaCartoesCents === null
@@ -150,10 +245,16 @@ export function estimarFolego(
   return ajustado && { referencia, folego: ajustado, reservaCartoesCents }
 }
 
-function reservaDosCartoes(faturas: DocParaSaldo[], inicio: string, referencia: string): number | null {
+function reservaDosCartoes(
+  faturas: DocParaSaldo[], inicio: string, referencia: string,
+): { valor: number | null; detalhes: DetalheFolego[] } {
   const porConta = new Map<string, DocParaSaldo[]>()
+  const detalhes: DetalheFolego[] = []
   for (const fatura of faturas) {
-    if (!fatura.id || !fatura.account_id) return null
+    if (!fatura.id || !fatura.account_id) {
+      detalhes.push({ tipo: 'fechamento', fonte: fonteDoDocumento(fatura), data: referencia })
+      continue
+    }
     const daConta = porConta.get(fatura.account_id) ?? []
     daConta.push(fatura)
     porConta.set(fatura.account_id, daConta)
@@ -161,20 +262,35 @@ function reservaDosCartoes(faturas: DocParaSaldo[], inicio: string, referencia: 
 
   let reserva = 0
   for (const daConta of porConta.values()) {
-    const intervalos = []
+    const fonte = fonteDoDocumento(daConta[0])
+    const intervalos: Intervalo[] = []
     const fechamento = []
     for (const fatura of daConta) {
       const intervalo = intervaloDeclarado(fatura)
-      if (!intervalo || !fatura.fechamento_conferido) return null
+      if (!intervalo || !fatura.fechamento_conferido) {
+        detalhes.push({ tipo: 'fechamento', fonte, data: intervalo?.fim ?? referencia })
+        continue
+      }
       intervalos.push(intervalo)
       if (intervalo.fim === referencia) fechamento.push(fatura)
     }
-    if (!intervalosCobremPeriodo(intervalos, inicio, referencia) || fechamento.length !== 1) return null
+    if (!intervalosCobremPeriodo(intervalos, inicio, referencia)) {
+      for (const lacuna of lacunasNoPeriodo(intervalos, inicio, referencia)) {
+        detalhes.push({ tipo: 'ciclo', fonte, ...lacuna })
+      }
+    }
+    if (fechamento.length !== 1) {
+      detalhes.push({ tipo: 'fechamento', fonte, data: referencia })
+      continue
+    }
     const total = fechamento[0].declared_total
-    if (total == null || !Number.isSafeInteger(total)) return null
+    if (total == null || !Number.isSafeInteger(total)) {
+      detalhes.push({ tipo: 'total-a-pagar', fonte, data: referencia })
+      continue
+    }
     reserva += Math.max(0, total)
   }
-  return Number.isSafeInteger(reserva) ? reserva : null
+  return { valor: detalhes.length === 0 && Number.isSafeInteger(reserva) ? reserva : null, detalhes }
 }
 
 export type Liquido = {

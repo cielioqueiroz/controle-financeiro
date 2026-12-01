@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { Dropzone } from '../ui/Dropzone'
 import { FalhaImportacao } from '../ui/FalhaImportacao'
 import { ResultadoImport } from '../ui/ResultadoImport'
+import { RevisaoImportacao } from '../ui/RevisaoImportacao'
+import { prepararRevisaoDocumento } from '../aplicacao/comandos/importacao'
 import { useImportacao } from '../dados/ImportacaoProvider'
 import { useT } from '../i18n/IdiomaProvider'
 
@@ -19,6 +21,7 @@ export function Importacao() {
     logado,
     salvando,
     recemSalvo,
+    avisarRevisaoSalva,
     progresso,
     importar,
     salvar,
@@ -65,6 +68,13 @@ export function Importacao() {
           onLimpar={limpar}
           progresso={progresso}
           onCancelarFila={cancelarFila}
+          revisao={logado && !estado.result.formato && (
+            <RevisaoImportacao
+              desabilitada={salvando}
+              preparar={() => prepararRevisaoDocumento(estado.result, estado.kind, estado.bytes, estado.nome, regras)}
+              aoRevisar={avisarRevisaoSalva}
+            />
+          )}
         />
       </div>
     )

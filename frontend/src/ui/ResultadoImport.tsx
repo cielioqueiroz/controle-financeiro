@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { BANCOS } from '../domain/banks'
 import type { DocKind } from '../domain/pdf/detect'
 import type { ParseResult } from '../domain/parsers/types'
@@ -29,6 +29,7 @@ type Props = {
   /** Onde a fila está, quando há fila. */
   progresso?: { atual: number; total: number } | null
   onCancelarFila?: () => void
+  revisao?: ReactNode
 }
 const dm = (d: Date) => dataLongaDe(d)
 
@@ -46,6 +47,7 @@ export function ResultadoImport({
   onLimpar,
   progresso,
   onCancelarFila,
+  revisao,
 }: Props) {
   const formatBRL = useDinheiro()
   const { t } = useT()
@@ -163,6 +165,7 @@ export function ResultadoImport({
           {t('import.salvarDivergente')}
         </p>
       )}
+      {revisao}
 
       {/* Gráfico de categorias + gasto real */}
       {baseInsights.porCategoria.length > 0 && (

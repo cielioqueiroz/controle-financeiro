@@ -61,6 +61,7 @@ export type Forward = {
 /** Interface comum a todos os parsers. Permite adicionar banco sem
  *  tocar em nada a jusante. */
 export type ParseResult = {
+  formato?: 'ofx'
   transactions: RawTransaction[]
   /** Gabarito de FATURA: o "Total a pagar" declarado. Null em extrato e
    *  no parser genérico. Ver spec, "Validação". */

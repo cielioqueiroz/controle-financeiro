@@ -14,7 +14,7 @@ no banco** é a fronteira de segurança (cada usuário só vê o que é dele).
 
 - Projeto Neon `controle-financeiro` (região São Paulo), Data API e Neon
   Auth ativos.
-- Schema e migrações `0001`–`0016` em
+- Schema e migrações `0001`–`0018` em
   [`backend/db/migrations/`](../backend/db/migrations/) aplicados na produção,
   com RLS + policies por tabela. A `0012` corrigiu o histórico de estornos; a
   `0013` (preferências) entrou em 02/11, a `0014` (quitação por emissor) em
@@ -26,6 +26,11 @@ no banco** é a fronteira de segurança (cada usuário só vê o que é dele).
   a assinatura e as permissões, os registros existentes foram preservados
   e o cache de schema da Data API foi atualizado.
   Ver [ADR-0031](./adr/0031-importacao-usa-datas-civis.md).
+- As migrações `0017` (revisão com o PDF original) e `0018` (equivalência de
+  extratos OFX/PDF) foram aplicadas na branch `production` em 01/12/2026.
+  Os cinco roteiros SQL passaram no Neon de ensaio. Os registros existentes
+  foram preservados, as permissões das duas RPCs foram conferidas e o cache
+  de esquema da Data API foi recarregado.
 - Depois de criar tabela ou mudar coluna, **recarregar o cache de schema da
   Data API** (*Console → Data API → Refresh schema cache*): sem isso a API
   não enxerga a mudança.

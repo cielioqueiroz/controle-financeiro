@@ -1,7 +1,7 @@
 # Capital Financeiro
 
-Sistema **retrospectivo** de finanças pessoais: o usuário importa PDFs de fatura e
-extrato, e o app responde para onde o dinheiro foi. Nada é digitado à mão — todo
+Sistema **retrospectivo** de finanças pessoais: o usuário importa faturas e
+extratos, e o app responde para onde o dinheiro foi. Nada é digitado à mão — todo
 número na tela veio de um documento do banco.
 
 > **Como ler este arquivo.** É um glossário, e só. Não há decisão de arquitetura
@@ -19,8 +19,9 @@ número na tela veio de um documento do banco.
 ## Documento
 
 **Documento**:
-Um PDF de banco importado pelo usuário, com o período que cobre e os números que
-declara. É a única fonte de dado do sistema.
+Um PDF do banco ou um extrato OFX do piloto importado pelo usuário, com os
+números que declara e o período que o próprio documento informa. É a única
+fonte de dado do sistema.
 _Evitar_: arquivo, upload, importação
 
 **Fatura**:

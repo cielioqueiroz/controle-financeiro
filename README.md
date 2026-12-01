@@ -6,6 +6,10 @@ lançamentos, confere o total **contra o gabarito impresso no próprio PDF**, im
 reimportação do mesmo Documento mesmo quando o PDF é renomeado ou reexportado, e
 guarda só as transações.
 
+Na aba **Importar**, o PDF original permite comparar uma importação antiga
+com o histórico antes de aplicar uma revisão. A mesma aba recebe extratos
+OFX de conta corrente do Bradesco em reais no [piloto OFX](docs/adr/0033-piloto-de-extratos-ofx.md).
+
 <p align="center">
   <a href="https://capital-financeiro.vercel.app"><strong>🔗 Abrir o app</strong></a> ·
   <a href="docs/ESTADO-ATUAL.md">Estado do projeto</a> ·
