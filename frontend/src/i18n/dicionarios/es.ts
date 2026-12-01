@@ -642,6 +642,7 @@ export const es: Dicionario = {
   'conferencia.noDocumento': 'En el documento',
   'conferencia.lido': 'Leído por la aplicación',
   'conferencia.diferenca': 'Diferencia (leído − documento)',
+  'conferencia.fluxoParcial': 'Comprobación parcial del único flujo declarado en el documento.',
   'conferencia.confereAjuda': 'Los valores leídos coinciden con los totales de referencia de este documento. Esto no confirma que se hayan importado todos los documentos de tus cuentas.',
   'conferencia.divergeAjuda': 'Compara los valores con el PDF antes de guardar. Las entradas y salidas se comprueban por separado; las diferencias opuestas no se anulan.',
   'conferencia.semGabaritoAjuda': 'Se leyó el documento, pero no hay datos de referencia suficientes para confirmar los valores. Revisa los movimientos en el PDF.',

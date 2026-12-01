@@ -73,8 +73,8 @@ export type ParseResult = {
   /** Gabarito alternativo de EXTRATO por SALDO: quando o banco não declara
    *  totais de entradas/saídas (ex.: Banco do Brasil), a conferência sai da
    *  progressão saldoInicial→saldoFinal. Centavos, com sinal (credor > 0,
-   *  devedor < 0). Ausente/null quando o gabarito vem dos totais declarados. */
-  balance?: { initial: number; final: number } | null
+   *  devedor < 0). A abertura pode ser desconhecida quando só há saldo final. */
+  balance?: { initial: number | null; final: number } | null
   period: { start: Date; end: Date } | null
   /** A cobertura declarada é distinta da data usada na competência. */
   declaredCoverage?: { start: Date; end: Date } | null

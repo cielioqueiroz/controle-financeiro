@@ -50,6 +50,8 @@ INTERVALO_MS = 500
 # fundo animado que motivou esta ferramenta e precisa dos 8 segundos; as
 # demais so precisam da animacao de entrada assentar.
 JORNADAS = [
+    ("conferencia-parcial", "/demo.html?tela=conferencia&amostra=parcial", [],
+     [("ver-texto", "Confere"), ("ver-texto", "Conferência parcial pelo único fluxo declarado no documento.")], 6),
     ("mes-e-categorias", "/demo.html?tela=painel&ref=2026-06",
      [("escolher-mes", "2026-07"), ("expandir", "Explorar o período"), ("focar-botao-parcial", "Supermercado")],
      [("mes-escolhido", "2026-07"), ("ver-texto", "Onde você gastou"), ("focado-botao-parcial", "Supermercado")], 6),

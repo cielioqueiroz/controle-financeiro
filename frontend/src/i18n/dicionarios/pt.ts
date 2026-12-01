@@ -658,6 +658,7 @@ export const pt = {
   'conferencia.noDocumento': 'No documento',
   'conferencia.lido': 'Lido pelo app',
   'conferencia.diferenca': 'Diferença (lido − documento)',
+  'conferencia.fluxoParcial': 'Conferência parcial pelo único fluxo declarado no documento.',
   'conferencia.confereAjuda': 'Os valores lidos conferem com o gabarito deste documento. Isso não confirma que todos os documentos das suas contas foram importados.',
   'conferencia.divergeAjuda': 'Compare os valores abaixo com o PDF antes de salvar. Entradas e saídas são conferidas separadamente; diferenças opostas não se anulam.',
   'conferencia.semGabaritoAjuda': 'O documento foi lido, mas não há gabarito suficiente para confirmar os valores. Confira os lançamentos no PDF.',
