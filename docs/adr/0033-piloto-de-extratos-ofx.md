@@ -26,3 +26,22 @@ A prova usa um par OFX/PDF sintético e a
 O [simulador do Bradesco](https://www.institucional.bradesco.com.br/simulador_bradesco_net_empresa/conteudo/perfil_corporate/extrato/exportar_extrato_arquivo.asp)
 confirma a opção de exportação OFX. Uma amostra bancária real anonimizada
 continua necessária para confirmar outras variantes de exportação.
+
+Para confrontar dois extratos autorizados no computador, use o PDF e o OFX
+da mesma conta e do mesmo período.
+
+```powershell
+npm run --silent conferir:ofx -- "<extrato.pdf>" "<extrato.ofx>"
+```
+
+O comando usa os leitores do aplicativo e compara a quantidade de
+ocorrências de cada transação pela chave de deduplicação. A comparação
+exige um PDF com período declarado e conferência pelos totais de entradas
+e saídas ou pelos saldos declarados. A saída informa o resultado, o tipo
+de recorte e as contagens. `--silent` evita que o npm ecoe os caminhos
+dos arquivos. A leitura é local e dispensa conta no aplicativo.
+
+O código de saída zero confirma equivalência em todo o período dos dois
+documentos. Uma equivalência limitada à sobreposição é indicada na
+saída, com código de saída um. Mantenha os extratos reais fora do Git e
+use apenas dados anonimizados em testes versionados.

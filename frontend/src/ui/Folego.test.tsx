@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render as renderEmTela, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import type { ReactElement } from 'react'
 import { Folego } from './Folego'
 import type { FaturaAberta } from '../domain/aberto'
 import type { SaldoConta } from '../domain/saldos'
@@ -21,6 +23,14 @@ const NUBANK: FaturaAberta = {
   futurasCents: null, proximoFechamento: null, date: '2026-06-20',
 }
 const BRADESCO: FaturaAberta = { ...NUBANK, accountId: 'c', bank: 'bradesco', abertoCents: null, futurasCents: 90000 }
+
+function render(elemento: ReactElement) {
+  return renderEmTela(
+    <MemoryRouter initialEntries={['/?ref=2026-05&banco=bb&composicao=gasto&documento=outro']}>
+      {elemento}
+    </MemoryRouter>,
+  )
+}
 
 describe('Folego', () => {
   it('mostra o líquido: saldo menos o em aberto dos cartões', () => {
@@ -46,12 +56,14 @@ describe('Folego', () => {
   })
 
   it('explica por que saldos de datas diferentes impedem a estimativa', () => {
-    const outroSaldo = { ...BB, accountId: 'outra-conta', date: '2026-05-31' }
+    const outroSaldo = { ...BB, documentId: 'extrato-maio', accountId: 'outra-conta', date: '2026-05-31' }
     render(<Folego saldos={[BB, outroSaldo]} abertos={[]} documentos={[EXTRATO]} txs={NOVENTA_DIAS} />)
 
     expect(screen.getByText('Estimativa indisponível')).toBeInTheDocument()
     expect(screen.getByText('Os saldos importados são de datas diferentes.')).toBeInTheDocument()
     expect(screen.getByText(/Banco do Brasil · Extrato · Conta 2.*30\/06\/2026.*31\/05\/2026/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver documento importado' }))
+      .toHaveAttribute('href', '/faturas?ref=2026-05&banco=bb&documento=extrato-maio')
     expect(screen.queryByText('120 dias')).not.toBeInTheDocument()
   })
 
@@ -66,6 +78,8 @@ describe('Folego', () => {
     expect(screen.getByText('Estimativa indisponível')).toBeInTheDocument()
     expect(screen.getByText('Os extratos importados não comprovam a cobertura de todo o período.')).toBeInTheDocument()
     expect(screen.getByText(/Banco do Brasil · Extrato.*01\/05\/2026.*30\/05\/2026/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Importar documento' }))
+      .toHaveAttribute('href', '/importar?ref=2026-05&banco=bb')
     expect(screen.queryByText('135 dias')).not.toBeInTheDocument()
   })
 
@@ -83,12 +97,34 @@ describe('Folego', () => {
   })
 
   it('explica por que uma fatura recente impede a estimativa mesmo sem valor em aberto', () => {
-    const fatura = { ...EXTRATO, bank: 'nubank', doc_type: 'fatura', account_id: 'cartao' }
+    const fatura = { ...EXTRATO, id: 'fatura-junho', bank: 'nubank', doc_type: 'fatura', account_id: 'cartao' }
     render(<Folego saldos={[BB]} abertos={[]} documentos={[EXTRATO, fatura]} txs={NOVENTA_DIAS} />)
 
     expect(screen.getByText('Faltam dados para conferir a cobertura e o valor devido nos cartões.')).toBeInTheDocument()
     expect(screen.getByText(/Nubank · Fatura.*fechamento.*30\/06\/2026/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver documento importado' }))
+      .toHaveAttribute('href', '/faturas?ref=2026-05&banco=bb&documento=fatura-junho')
     expect(screen.queryByText('60 dias')).not.toBeInTheDocument()
+  })
+
+  it('abre exatamente a quitação pendente de conferência', () => {
+    const pagamento = { ...NOVENTA_DIAS[89], id: 'pagamento', bank: 'bb', kind: 'card_payment' }
+    render(<Folego saldos={[BB]} abertos={[]} documentos={[EXTRATO]} txs={[...NOVENTA_DIAS, pagamento]} />)
+    expect(screen.getByRole('link', { name: 'Ver quitação' }))
+      .toHaveAttribute('href', '/lancamentos?p=dia&ref=2026-06-30&banco=bb&vista=todos&transacao=pagamento')
+  })
+
+  it('mostra o histórico sem escolher entre dois fechamentos para a mesma conta', () => {
+    const fatura = {
+      ...EXTRATO, id: 'fatura-1', doc_type: 'fatura', bank: 'nubank', account_id: 'cartao',
+      coverage_start: '2026-04-02', coverage_end: '2026-06-30', fechamento_conferido: true,
+      declared_total: 10000,
+    }
+    render(<Folego saldos={[BB]} abertos={[]} documentos={[EXTRATO, fatura, { ...fatura, id: 'fatura-2' }]} txs={NOVENTA_DIAS} />)
+
+    expect(screen.getByRole('link', { name: 'Ver documentos importados' }))
+      .toHaveAttribute('href', '/faturas?ref=2026-05&banco=bb')
+    expect(screen.queryByRole('link', { name: 'Ver documento importado' })).not.toBeInTheDocument()
   })
 
   it('um dia é "1 dia"', () => {

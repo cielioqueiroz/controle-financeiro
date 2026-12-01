@@ -1,5 +1,16 @@
 # Estado atual do projeto — retomada
 
+## Atalhos para revisar e conferir evidências — 2026-12-01
+
+- Em Faturas, a revisão abre diretamente no PDF selecionado. A prévia
+  discrimina mudanças de cobertura, saldo de abertura, fechamento e
+  conferência. A migração 0019 prova a identidade do PDF sob a trava da revisão.
+- Dias de fôlego leva à evidência já identificada e encaminha lacunas para
+  Importação. A revisão visual preserva os critérios do cálculo.
+- O comando local `conferir:ofx` compara os dois formatos e imprime somente
+  o resultado, o recorte comparado e contagens. A ampliação do piloto depende
+  de uma amostra real de exportação correspondente ao PDF.
+
 ## Revisão do histórico, Dias de fôlego e piloto OFX — 2026-12-01
 
 - A aba Importar compara uma importação com o PDF original e mostra as

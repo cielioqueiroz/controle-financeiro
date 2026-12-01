@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { EstadoDocumentoRevisao, ResultadoPrepararRevisao } from '../aplicacao/comandos/importacao'
 import { useDinheiro } from '../dados/DiscretoProvider'
 import { dataLongaDe } from '../domain/normalize/data'
@@ -7,13 +7,16 @@ import type { Dicionario } from '../i18n/dicionarios/pt'
 import { chaveDeErro } from '../lib/erro-usuario'
 
 type Props = {
-  preparar: () => Promise<ResultadoPrepararRevisao>
   aoRevisar: () => void
   desabilitada: boolean
-}
+} & (
+  | { preparar: () => Promise<ResultadoPrepararRevisao>; prepararArquivo?: never }
+  | { preparar?: never; prepararArquivo: (arquivo: File) => Promise<ResultadoPrepararRevisao> }
+)
 
 const avisoPorMotivo = {
   'documento-nao-encontrado': 'revisao.original',
+  'pdf-diferente': 'revisao.pdfDiferente',
   'conta-diferente': 'revisao.conta',
   'conferencia-insuficiente': 'revisao.conferencia',
   'correspondencia-ambigua': 'revisao.ambigua',
@@ -32,10 +35,11 @@ const rotuloMudanca = {
 const mostrarData = (data: string) => dataLongaDe(new Date(`${data}T00:00:00`))
 const botao = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-carvao-700 px-4 py-2 text-sm font-medium text-tinta transition-colors hover:bg-carvao-800 disabled:opacity-50'
 
-export function RevisaoImportacao({ preparar, aoRevisar, desabilitada }: Props) {
+export function RevisaoImportacao({ preparar, prepararArquivo, aoRevisar, desabilitada }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [resultado, setResultado] = useState<ResultadoPrepararRevisao | { status: 'revisado' } | null>(null)
   const [ocupada, setOcupada] = useState<'preparando' | 'confirmando' | null>(null)
   const [erro, setErro] = useState<keyof Dicionario | null>(null)
@@ -44,12 +48,12 @@ export function RevisaoImportacao({ preparar, aoRevisar, desabilitada }: Props) 
   const aplicou = resultado?.status === 'revisado'
   const estadoBloqueado = desabilitada || ocupada !== null
 
-  async function comparar() {
+  async function comparar(preparacao: () => Promise<ResultadoPrepararRevisao>) {
     setOcupada('preparando')
     setErro(null)
     setResultado(null)
     try {
-      setResultado(await preparar())
+      setResultado(await preparacao())
     } catch (err) {
       setErro(chaveDeErro(err, 'revisao.falhaComparar', 'importacao'))
     } finally {
@@ -76,16 +80,25 @@ export function RevisaoImportacao({ preparar, aoRevisar, desabilitada }: Props) 
   const totalMudancas = previa ? previa.datasCorrigidas + previa.transacoesIncluidas + previa.transacoesAssociadas : 0
 
   return (
-    <section aria-labelledby={id} className="border-y border-carvao-800 bg-carvao-950/35 px-5 py-5 sm:px-8">
+    <section aria-labelledby={id} className={`${prepararArquivo ? 'rounded-xl border' : 'border-y'} border-carvao-800 bg-carvao-950/35 px-5 py-5 sm:px-8`}>
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
         <div className="max-w-lg">
           <h2 id={id} className="font-semibold text-tinta">{t('revisao.titulo')}</h2>
           <p className="mt-1 text-sm text-tinta-fraca">{t('revisao.ajuda')}</p>
         </div>
         {!previa && !aplicou && (
-          <button type="button" disabled={estadoBloqueado} onClick={comparar} className={botao}>
-            {ocupada === 'preparando' ? t('revisao.comparando') : t('revisao.comparar')}
+          <button type="button" disabled={estadoBloqueado}
+            onClick={() => preparar ? void comparar(preparar) : input.current?.click()} className={botao}>
+            {t(ocupada === 'preparando' ? 'revisao.comparando' : prepararArquivo ? 'revisao.escolherPdf' : 'revisao.comparar')}
           </button>
+        )}
+        {prepararArquivo && (
+          <input ref={input} type="file" accept="application/pdf,.pdf" className="hidden"
+            onChange={(e) => {
+              const arquivo = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (arquivo && !estadoBloqueado) void comparar(() => prepararArquivo(arquivo))
+            }} />
         )}
       </div>
       <div role="status" className="text-sm text-tinta-fraca">
@@ -99,9 +112,7 @@ export function RevisaoImportacao({ preparar, aoRevisar, desabilitada }: Props) 
             <EstadoDocumento titulo={t('revisao.antes')} estado={previa.antes} />
             <EstadoDocumento titulo={t('revisao.depois')} estado={previa.depois} />
           </div>
-          {previa.evidenciaAtualizada && (
-            <p className="text-sm text-tinta-fraca">{t('revisao.evidencia')}</p>
-          )}
+          <MudancasEvidencia antes={previa.antes} depois={previa.depois} evidenciaAtualizada={previa.evidenciaAtualizada} />
           {totalMudancas > 0 && (
             <details className="rounded-lg border border-carvao-800 px-3 py-2 text-sm">
               <summary className="cursor-pointer font-medium text-tinta">
@@ -140,6 +151,50 @@ export function RevisaoImportacao({ preparar, aoRevisar, desabilitada }: Props) 
         </div>
       )}
     </section>
+  )
+}
+
+function MudancasEvidencia({ antes, depois, evidenciaAtualizada }: {
+  antes: EstadoDocumentoRevisao
+  depois: EstadoDocumentoRevisao
+  evidenciaAtualizada: boolean
+}) {
+  const { t } = useT()
+  const dinheiro = useDinheiro()
+  const cobertura = ({ evidencia }: EstadoDocumentoRevisao) => evidencia?.coverage_start && evidencia.coverage_end
+    ? `${mostrarData(evidencia.coverage_start)} — ${mostrarData(evidencia.coverage_end)}`
+    : undefined
+  const fechamento = ({ evidencia }: EstadoDocumentoRevisao) => evidencia?.fechamento_conferido && evidencia.coverage_end
+    ? mostrarData(evidencia.coverage_end) : undefined
+  const saldoInicial = ({ evidencia }: EstadoDocumentoRevisao) => evidencia?.start_balance_cents
+  const proximo = ({ proximoFechamento }: EstadoDocumentoRevisao) => proximoFechamento && mostrarData(proximoFechamento)
+  const conferencia = ({ statusConferencia }: EstadoDocumentoRevisao) => statusConferencia
+    && t(statusConferencia === 'confere' ? 'carimbo.confere' : 'carimbo.semGabarito')
+  const campos = [
+    { chave: 'revisao.cobertura', de: cobertura(antes), para: cobertura(depois) },
+    { chave: 'revisao.fechamento', de: fechamento(antes), para: fechamento(depois) },
+    { chave: 'revisao.saldoInicial', de: saldoInicial(antes), para: saldoInicial(depois) },
+    { chave: 'revisao.proximoFechamento', de: proximo(antes), para: proximo(depois) },
+    { chave: 'revisao.statusConferencia', de: conferencia(antes), para: conferencia(depois) },
+  ] as const
+  const alterados = campos.filter(({ de, para }) => de !== para)
+  const valor = (v: string | number | undefined) => typeof v === 'number' ? dinheiro(v) : (v ?? t('revisao.indisponivel'))
+  if (alterados.length === 0) {
+    return evidenciaAtualizada ? <p className="text-sm text-tinta-fraca">{t('revisao.evidencia')}</p> : null
+  }
+
+  return (
+    <div className="rounded-lg border border-carvao-800 px-4 py-3">
+      <h3 className="text-sm font-semibold text-tinta">{t('revisao.evidenciasAlteradas')}</h3>
+      <dl className="mt-2 space-y-2 text-sm">
+        {alterados.map(({ chave, de, para }) => (
+          <div key={chave}>
+            <dt className="text-tinta-fraca">{t(chave)}</dt>
+            <dd className="tabular text-tinta">{valor(de)} → <strong>{valor(para)}</strong></dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }
 

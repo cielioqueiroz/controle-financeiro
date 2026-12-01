@@ -96,7 +96,8 @@ describe('revisão de um documento salvo', () => {
     const fotografia = { periodoInicio: '2026-06-01', periodoFim: '2026-06-30', saldoFinalCents: null, transacoes: 1 }
     const previa = {
       status: 'previa', documentId: 'doc-existente', revisao: 'a'.repeat(64),
-      antes: fotografia, depois: fotografia, datasCorrigidas: 1, transacoesIncluidas: 0,
+      antes: fotografia, depois: { ...fotografia, evidencia: { start_balance_cents: 0 } },
+      datasCorrigidas: 1, transacoesIncluidas: 0,
       transacoesAssociadas: 0, evidenciaAtualizada: false,
       mudancas: [{ tipo: 'data', dataAnterior: '2026-06-09', data: '2026-06-10', descricao: 'PADARIA DO ZE', valorCents: 500 }],
     }
@@ -107,19 +108,22 @@ describe('revisão de um documento salvo', () => {
       .mockResolvedValueOnce({ data: previa, error: null })
       .mockResolvedValueOnce({ data: revisado, error: null })
     dublê.cliente = { ...falso.cliente, rpc }
-    const resultado = await prepararRevisaoDocumento(documento(), FATURA, BYTES, 'copia.pdf', [])
+    const resultado = await prepararRevisaoDocumento(documento(), FATURA, BYTES, 'copia.pdf', [], 'doc-existente')
 
-    expect(resultado).toMatchObject({ status: 'previa', mudancas: previa.mudancas })
+    expect(resultado).toMatchObject({ status: 'previa', mudancas: previa.mudancas,
+      depois: { evidencia: { start_balance_cents: 0 } },
+    })
     if (resultado.status !== 'previa') throw new Error('Prévia esperada')
     expect(await resultado.confirmar()).toEqual(revisado)
-    expect(rpc).toHaveBeenNthCalledWith(1, 'revisar_documento_atomico', expect.objectContaining({
+    expect(rpc).toHaveBeenNthCalledWith(1, 'prever_revisao_documento', expect.objectContaining({
       p_documento: expect.objectContaining({ file_hash: await hashDocumento(BYTES) }),
-      p_revisao: null,
+      p_documento_esperado: 'doc-existente',
     }))
-    expect(rpc).toHaveBeenNthCalledWith(2, 'revisar_documento_atomico', {
-      ...rpc.mock.calls[0][1],
+    expect(rpc).toHaveBeenNthCalledWith(2, 'revisar_documento_atomico', expect.objectContaining({
+      p_documento: rpc.mock.calls[0][1].p_documento,
       p_revisao: previa.revisao,
-    })
+    }))
+    expect(rpc.mock.calls[1][1]).not.toHaveProperty('p_documento_esperado')
   })
 
   it('mantém a revisão bloqueada quando a conferência diverge', async () => {

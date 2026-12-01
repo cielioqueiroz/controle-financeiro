@@ -25,6 +25,7 @@ type Props = {
   onLimparSelecao?: () => void
   transacoes?: TransacaoParaConferencia[] | null
   onVerDocumento?: (id: string) => void
+  revisaoHabilitada?: boolean
   /** De onde vem a lista. Só a folha de provas troca: sem banco, a consulta
    *  de verdade devolve vazio e os meses não teriam o que mostrar. */
   carregarDocumentos?: () => Promise<DocumentoSalvo[]>
@@ -97,7 +98,7 @@ export function DocumentoNaoEncontrado({ onLimpar }: { onLimpar?: () => void }) 
   )
 }
 
-export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento,
+export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada,
   carregarDocumentos = puxarDocumentos }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
@@ -298,6 +299,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
                             key={d.id}
                             documento={d}
                             selecionado={d.id === documentoSelecionado}
+                            revisaoHabilitada={revisaoHabilitada}
                             contagem={contagem === null ? null : contagem.get(d.id) ?? { qtd: 0, totalCents: 0 }}
                             onApagar={() => setConfirmando(d.id)}
                           />

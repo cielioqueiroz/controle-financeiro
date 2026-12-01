@@ -24,6 +24,7 @@
     "medir:daltonismo": "uv run python scripts/medir-daltonismo.py",
     "medir:peso": "uv run python scripts/medir-peso.py",
     "fixtures": "tsx scripts/gerar-fixtures.ts",
+    "conferir:ofx": "tsx scripts/conferir-ofx.ts",
     "build:login": "npm run build --workspace frontend -- --mode login",
     "medir:login": "uv run --with playwright python scripts/medir-login.py",
     "medir:piscada": "uv run --with playwright python scripts/medir-piscada.py"

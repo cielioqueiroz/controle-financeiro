@@ -113,4 +113,24 @@ describe('Lançamentos — os filtros da URL', () => {
     expect(await screen.findByText(/Farmácia/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Procurar lançamento')).not.toBeInTheDocument()
   })
+
+  it('abre a transação exata e pode voltar à lista preservando o recorte', async () => {
+    abrir('/lancamentos?p=dia&ref=2026-06-10&banco=nubank&vista=todos&transacao=b')
+
+    expect(await screen.findByText('Uber Trip')).toBeInTheDocument()
+    expect(screen.queryByText('Drogasil')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Transação selecionada' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao recorte' }))
+
+    expect(await screen.findByText('Drogasil')).toBeInTheDocument()
+    expect(screen.getByTestId('url')).toHaveTextContent('?p=dia&ref=2026-06-10&banco=nubank&vista=todos')
+    expect(screen.getByTestId('url')).not.toHaveTextContent('transacao=')
+  })
+
+  it('avisa quando a transação do link não está no histórico', async () => {
+    abrir('/lancamentos?p=dia&ref=2026-06-10&transacao=ausente')
+
+    expect(await screen.findByText('Transação indisponível no histórico.')).toBeInTheDocument()
+    expect(screen.queryByText('Drogasil')).not.toBeInTheDocument()
+  })
 })

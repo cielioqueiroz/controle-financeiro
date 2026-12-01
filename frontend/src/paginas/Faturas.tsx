@@ -43,7 +43,7 @@ export function Faturas() {
           proximos.set('documento', id)
           setParams(proximos)
         }}
-        documentoSelecionado={params.get('documento')} onLimparSelecao={limparSelecao} />
+        documentoSelecionado={params.get('documento')} onLimparSelecao={limparSelecao} revisaoHabilitada />
     </div>
   )
 }

@@ -42,7 +42,7 @@ O histórico completo, com o porquê de cada decisão, está em
 - A revisão de 30/11 confere fontes por conta nos comparativos financeiros
   e amplia os textos da linha do tempo. Ver o topo de
   [ESTADO-ATUAL.md](./ESTADO-ATUAL.md).
-- **Neon (produção, branch `production`):** migrações 0001–**0018** aplicadas. A
+- **Neon (produção, branch `production`):** migrações 0001–**0019** aplicadas. A
   0014 (PIX/boleto que cita o emissor do cartão quita a fatura) foi aplicada em
   03/11, em transação única, com 6 → 10 quitações. O branch de teste
   `teste-0014-vinculo-pix-emissor` segue no Neon até o dono mandar apagar.
@@ -86,9 +86,14 @@ O histórico completo, com o porquê de cada decisão, está em
 
 ## Fila de trabalho
 
+- O histórico em Faturas abre a revisão diretamente no documento e a prévia
+  mostra quais evidências mudam. Dias de fôlego abre os documentos ou as
+  transações identificadas e aponta para Importação quando falta um extrato.
 - Ampliar o piloto OFX quando houver amostras reais anonimizadas de outros
   formatos de exportação. A prova inicial de equivalência OFX/PDF usa um
-  par sintético e cobre as duas ordens de importação.
+  par sintético e cobre as duas ordens de importação. O comando local
+  `npm run --silent conferir:ofx` compara um PDF e um OFX sem gravar arquivos
+  nem enviar dados bancários.
 
 ## Rotina de verificação
 

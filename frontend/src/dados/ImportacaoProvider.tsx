@@ -4,10 +4,8 @@ import { Celebracao } from '../ui/Celebracao'
 import { useT } from '../i18n/IdiomaProvider'
 import { chaveDeErro } from '../lib/erro-usuario'
 import { classificarFalha, type FalhaImportacao } from '../lib/falha-importacao'
-import { ArquivoIlegivelError, ArquivoVazioError, lerBytes, loadTextItems, PdfDigitalizadoError } from '../domain/pdf/load'
-import { buildLines } from '../domain/pdf/lines'
-import { pareceDigitalizado } from '../domain/pdf/extract'
-import { parse } from '../domain/parsers'
+import { ArquivoIlegivelError, ArquivoVazioError } from '../domain/pdf/load'
+import { lerDocumentoPdf } from '../domain/pdf/ler-documento'
 import { ExtratoOfxError, lerExtratoOfx, MAX_OFX_BYTES } from '../domain/parsers/ofx'
 import { validar } from '../domain/validate/checksum'
 import { dataLongaDe } from '../domain/normalize/data'
@@ -88,10 +86,7 @@ async function lerDocumento(file: File) {
     const bytes = await lerBytesOfx(file)
     return { bytes, ...lerExtratoOfx(bytes) }
   }
-  const bytes = await lerBytes(file)
-  const items = await loadTextItems(bytes)
-  if (pareceDigitalizado(items)) throw new PdfDigitalizadoError()
-  return { bytes, ...parse(buildLines(items)) }
+  return lerDocumentoPdf(file)
 }
 
 /** Dono do fluxo de importação: ler o documento, mostrar a prévia, gravar.

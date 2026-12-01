@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { temaDoBanco } from '../domain/banks'
 import { dataLongaDe } from '../domain/normalize/data'
@@ -40,6 +41,8 @@ const mensagemDetalhe = {
 
 type Traduzir = ReturnType<typeof useT>['t']
 type Fonte = Extract<DetalheFolego, { fonte: unknown }>['fonte']
+type Acao = { destino: string; rotulo: Parameters<Traduzir>[0] }
+type Linha = { texto: string; acao: Acao | null }
 
 function dataFormatada(data: string): string {
   return dataLongaDe(new Date(`${data}T00:00:00`))
@@ -64,10 +67,40 @@ function nomeDaFonte(fonte: Fonte, documentos: DocParaSaldo[], saldos: SaldoCont
   return `${base} · ${t('cobertura.conta', { n })}`
 }
 
+function acaoDoDetalhe(detalhe: DetalheFolego, recorte: URLSearchParams): Acao | null {
+  if (detalhe.documentoId) {
+    const params = new URLSearchParams(recorte)
+    params.set('documento', detalhe.documentoId)
+    return { destino: `/faturas?${params}`, rotulo: 'relatorios.verDocumento' }
+  }
+  if (detalhe.tipo === 'quitacao' || detalhe.tipo === 'transacao-sem-ciclo') {
+    const params = new URLSearchParams({ p: 'dia', ref: detalhe.data })
+    if (detalhe.fonte.bank !== 'desconhecido') params.set('banco', detalhe.fonte.bank)
+    params.set('vista', 'todos')
+    if (detalhe.transacaoId) params.set('transacao', detalhe.transacaoId)
+    const rotulo = !detalhe.transacaoId ? 'folego.verLancamentosDoDia'
+      : detalhe.tipo === 'quitacao' ? 'folego.verQuitacao' : 'folego.verTransacao'
+    return { destino: `/lancamentos?${params}`, rotulo }
+  }
+  if (detalhe.tipo === 'sem-gasto') return null
+  const verDocumentos = detalhe.tipo === 'saldo-divergente' || detalhe.conferirHistorico
+  const destino = verDocumentos ? '/faturas' : '/importar'
+  return {
+    destino: recorte.size === 0 ? destino : `${destino}?${recorte}`,
+    rotulo: verDocumentos ? 'folego.verDocumentos' : 'folego.importarDocumento',
+  }
+}
+
 function detalhar(
-  detalhes: DetalheFolego[], documentos: DocParaSaldo[], saldos: SaldoConta[], t: Traduzir,
-): string[] {
-  return [...new Set(detalhes.map((detalhe) => {
+  detalhes: DetalheFolego[], documentos: DocParaSaldo[], saldos: SaldoConta[], busca: URLSearchParams, t: Traduzir,
+): Linha[] {
+  const recorte = new URLSearchParams()
+  for (const chave of ['p', 'ref', 'banco', 'cat', 'q']) {
+    const valor = busca.get(chave)
+    if (valor !== null) recorte.set(chave, valor)
+  }
+  const linhas = new Map<string, Linha>()
+  for (const detalhe of detalhes) {
     const params: Record<string, string | number> = {}
     if ('fonte' in detalhe) params.conta = nomeDaFonte(detalhe.fonte, documentos, saldos, t)
     if ('inicio' in detalhe) {
@@ -77,23 +110,36 @@ function detalhar(
     if ('data' in detalhe) params.data = dataFormatada(detalhe.data)
     if ('referencia' in detalhe) params.referencia = dataFormatada(detalhe.referencia)
     if (detalhe.tipo === 'historico-minimo') params.n = HISTORICO_MINIMO_DIAS
-    return t(mensagemDetalhe[detalhe.tipo], params)
-  }))]
+    const texto = t(mensagemDetalhe[detalhe.tipo], params)
+    const acao = acaoDoDetalhe(detalhe, recorte)
+    linhas.set(JSON.stringify([texto, acao?.destino]), { texto, acao })
+  }
+  return [...linhas.values()]
 }
 
-function DetalhesFolego({ linhas }: { linhas: string[] }) {
+function DetalhesFolego({ linhas }: { linhas: Linha[] }) {
   const { t } = useT()
   if (linhas.length === 0) return null
+  const itens = linhas.map(({ texto, acao }) => (
+    <li key={JSON.stringify([texto, acao?.destino])}>
+      <p>{texto}</p>
+      {acao && (
+        <Link className="inline-flex min-h-11 items-center font-medium text-marca underline underline-offset-2" to={acao.destino}>
+          {t(acao.rotulo)}
+        </Link>
+      )}
+    </li>
+  ))
   return (
     <>
       <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-tinta-fraca">
-        {linhas.slice(0, 3).map((linha) => <li key={linha}>{linha}</li>)}
+        {itens.slice(0, 3)}
       </ul>
       {linhas.length > 3 && (
         <details className="mt-1 text-xs text-tinta-fraca">
           <summary className="min-h-11 cursor-pointer py-3 text-tinta">{t('folego.maisDetalhes')}</summary>
           <ul className="list-disc space-y-1 pl-4">
-            {linhas.slice(3).map((linha) => <li key={linha}>{linha}</li>)}
+            {itens.slice(3)}
           </ul>
         </details>
       )}
@@ -103,6 +149,7 @@ function DetalhesFolego({ linhas }: { linhas: string[] }) {
 
 export function Folego({ saldos, abertos, documentos, txs }: Props) {
   const { t } = useT()
+  const [busca] = useSearchParams()
   const dinheiro = useDinheiro()
   const liquido = useMemo(() => liquidoCurtoPrazo(saldos, abertos), [saldos, abertos])
   const estimativa = useMemo(() => estimarFolego(saldos, txs, documentos), [saldos, txs, documentos])
@@ -153,7 +200,7 @@ export function Folego({ saldos, abertos, documentos, txs }: Props) {
             <>
               <p className="mt-1 text-sm font-medium text-tinta">{t('folego.indisponivel')}</p>
               <p className="mt-1 text-xs text-tinta-fraca">{t(mensagemFolego[estimativa.motivo])}</p>
-              <DetalhesFolego linhas={detalhar(estimativa.detalhes, documentos, saldos, t)} />
+              <DetalhesFolego linhas={detalhar(estimativa.detalhes, documentos, saldos, busca, t)} />
             </>
           )}
         </div>
