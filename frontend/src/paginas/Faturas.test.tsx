@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Faturas } from './Faturas'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { DadosProvider } from '../dados/DadosProvider'
@@ -144,8 +144,10 @@ describe('página Faturas', () => {
   it('mantém visível o documento aberto por link, mesmo fora dos filtros', async () => {
     montar('/faturas?documento=doc-1&docConferencia=sem-registro')
     const selecao = await screen.findByRole('region', { name: 'Documento selecionado fora dos filtros' })
-    expect(within(selecao).getByText('fatura-conferida.pdf')).toBeVisible()
-    expect(within(selecao).getByText('Ver dados do documento')).toHaveFocus()
+    await waitFor(() => {
+      expect(within(selecao).getByText('fatura-conferida.pdf')).toBeVisible()
+      expect(within(selecao).getByText('Ver dados do documento')).toHaveFocus()
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
     expect(screen.getByLabelText('Endereço')).toHaveTextContent('?documento=doc-1')
     expect(screen.getAllByText('fatura-conferida.pdf')).toHaveLength(1)
