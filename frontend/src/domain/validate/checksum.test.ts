@@ -70,6 +70,22 @@ describe('validar', () => {
     expect(validar(r).status).toBe('confere')
   })
 
+  it('confere o único fluxo declarado e acusa a divergência desse fluxo', () => {
+    const r = faturaNubank()
+    r.declaredTotal = null
+    r.declaredIncome = 2500
+    r.transactions = [
+      { ...r.transactions[0], amountCents: -2500, kind: 'entrada' },
+      { ...r.transactions[0], amountCents: 1000, kind: 'compra' },
+    ]
+    expect(compararGabaritos(r)).toEqual([
+      { criterio: 'entradas', gabaritoCents: 2500, extraidoCents: 2500, diferencaCents: 0 },
+    ])
+    expect(validar(r).status).toBe('confere')
+    r.declaredIncome = 2700
+    expect(validar(r).status).toBe('diverge')
+  })
+
   it('distingue gabarito zero de gabarito ausente', () => {
     const r = faturaNubank()
     r.transactions = []

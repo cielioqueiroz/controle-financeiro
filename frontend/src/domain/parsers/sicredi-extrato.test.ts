@@ -26,7 +26,7 @@ describe('parseSicrediExtrato — gabarito por saldo', () => {
 
   it('a soma com sinal fecha com a variação de saldo (confere ao centavo)', () => {
     const soma = r.transactions.reduce((a, t) => a + t.amountCents, 0)
-    expect(soma).toBe(r.balance!.initial - r.balance!.final)
+    expect(soma).toBe(r.balance!.initial! - r.balance!.final)
   })
 
   it('a validação confere', () => {

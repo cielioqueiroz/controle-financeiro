@@ -2,6 +2,9 @@ import { categoria, ehDivida, type Categoria } from './categorize/categorias'
 import { normalizeMerchant } from './normalize/merchant'
 import { caixaDeTitulo, nomeExibido } from './normalize/descricao'
 import type { CategoriaResumo } from './insights'
+import { isoLocal } from './normalize/date'
+
+export { isoLocal } from './normalize/date'
 
 export type Periodo = 'dia' | 'semana' | 'mes' | 'ano'
 
@@ -21,19 +24,6 @@ export type TxAgrupavel = {
  *  jeito que o usuário pensa ("o que veio na fatura desse mês"). */
 export function competenciaDe(periodEnd: string | null | undefined, date: string): string {
   return (periodEnd ?? date).slice(0, 7)
-}
-
-/** YYYY-MM-DD no fuso local (a `ref` do dashboard é uma Date local).
- *
- *  Exportado porque o destaque do ritmo diário precisa casar com a MESMA
- *  data que `pertence()` compara no período Dia. Duas conversões separadas
- *  divergiriam na primeira mudança de fuso, e a barra destacada seria a do
- *  dia anterior sem nada denunciar. */
-export function isoLocal(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const dia = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${dia}`
 }
 
 /** Intervalo [início, fim] da semana (segunda a domingo) que contém `ref`. */

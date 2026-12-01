@@ -1,3 +1,11 @@
+/** Dia do calendário representado por uma data local, sem conversão para UTC. */
+export function isoLocal(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const dia = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${dia}`
+}
+
 /** Faturas trazem data sem ano ("08/04", "20 MAI"). Infere o ano a partir
  *  de uma referência (vencimento ou fim do período vigente): se a data
  *  cair depois da referência, é do ano anterior.

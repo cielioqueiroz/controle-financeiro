@@ -1,7 +1,7 @@
 # Retomada — Capital Financeiro
 
 Roteiro para quem pega o projeto sem o contexto das conversas anteriores (outro
-agente, outro editor, ou o dono daqui a semanas). Atualizado em **30/11/2026**.
+agente, outro editor, ou o dono daqui a semanas). Atualizado em **01/12/2026**.
 O histórico completo, com o porquê de cada decisão, está em
 [`ESTADO-ATUAL.md`](./ESTADO-ATUAL.md); as regras de código, em
 [`../AGENTS.md`](../AGENTS.md); os nomes do domínio, em
@@ -35,14 +35,14 @@ O histórico completo, com o porquê de cada decisão, está em
 - Teste de domínio PRIMEIRO, reproduzindo o caso; depois mutação para provar que o
   teste pega o defeito.
 
-## Estado em 30/11/2026
+## Estado em 01/12/2026
 
 - O **#78** (`47dc511`) levou à `main` os logos dos sete bancos, a detecção
   de assinaturas anuais e a medição de contraste e daltonismo dos gráficos.
 - A revisão de 30/11 confere fontes por conta nos comparativos financeiros
   e amplia os textos da linha do tempo. Ver o topo de
   [ESTADO-ATUAL.md](./ESTADO-ATUAL.md).
-- **Neon (produção, branch `production`):** migrações 0001–**0015** aplicadas. A
+- **Neon (produção, branch `production`):** migrações 0001–**0016** aplicadas. A
   0014 (PIX/boleto que cita o emissor do cartão quita a fatura) foi aplicada em
   03/11, em transação única, com 6 → 10 quitações. O branch de teste
   `teste-0014-vinculo-pix-emissor` segue no Neon até o dono mandar apagar.
@@ -50,6 +50,9 @@ O histórico completo, com o porquê de cada decisão, está em
   branch derivada de produção e aplicada em 08/11, em transação única: 644
   transações, 644 relações primárias, nenhuma relação ausente ou entre usuários
   diferentes. Ela preserva a transação ao excluir uma prova quando há outra.
+- A 0016 (identidade de documentos por datas civis) foi aplicada em 01/12.
+  A Data API está com o cache de esquema atualizado. Ver
+  [ADR-0031](./adr/0031-importacao-usa-datas-civis.md).
 - Entregue nesta rodada: #63 "Sem atípicos" nos Relatórios (só no donut) · #64
   Mercado Pago: o pagamento da fatura anterior vem positivo no bloco
   "Movimentações na fatura" · #65 meses recolhíveis em Faturas · #66 calendário

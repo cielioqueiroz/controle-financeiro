@@ -27,17 +27,22 @@ export function compararGabaritos(result: ParseResult): ComparacaoGabarito[] {
     extraidoCents: number,
   ): ComparacaoGabarito => ({ criterio, gabaritoCents, extraidoCents, diferencaCents: extraidoCents - gabaritoCents })
 
-  if (declaredIncome != null && declaredExpense != null) {
-    return [
-      comparar('entradas', declaredIncome, transactions.reduce((s, t) => s + Math.max(-t.amountCents, 0), 0)),
-      comparar('saidas', declaredExpense, transactions.reduce((s, t) => s + Math.max(t.amountCents, 0), 0)),
-    ]
+  const comparacoes: ComparacaoGabarito[] = []
+  if (declaredIncome != null) {
+    comparacoes.push(comparar('entradas', declaredIncome,
+      transactions.reduce((s, t) => s + Math.max(-t.amountCents, 0), 0)))
   }
-  if (result.balance != null) {
+  if (declaredExpense != null) {
+    comparacoes.push(comparar('saidas', declaredExpense,
+      transactions.reduce((s, t) => s + Math.max(t.amountCents, 0), 0)))
+  }
+  if (comparacoes.length === 2) return comparacoes
+  if (result.balance?.initial != null) {
     // Saída é positiva: saldo inicial − saldo final = soma das transações.
-    return [comparar('variacao-saldo', result.balance.initial - result.balance.final,
-      transactions.reduce((s, t) => s + t.amountCents, 0))]
+    comparacoes.push(comparar('variacao-saldo', result.balance.initial - result.balance.final,
+      transactions.reduce((s, t) => s + t.amountCents, 0)))
   }
+  if (comparacoes.length > 0) return comparacoes
   if (declaredTotal != null) {
     return [comparar('total-fatura', declaredTotal, transactions
       .filter((t) => t.kind === 'compra' || t.kind === 'encargo')
@@ -57,7 +62,9 @@ export function validar(result: ParseResult): Validacao {
     return {
       status: comparacoes.every((c) => c.diferencaCents === 0) ? 'confere' : 'diverge',
       contagem,
-      somaExtraida: comparacoes.reduce((s, c) => s + c.extraidoCents, 0),
+      somaExtraida: comparacoes.length === 2 && comparacoes.some((c) => c.criterio === 'variacao-saldo')
+        ? transactions.reduce((s, t) => s + Math.abs(t.amountCents), 0)
+        : comparacoes.reduce((s, c) => s + c.extraidoCents, 0),
       diferenca: comparacoes.reduce((s, c) => s + c.diferencaCents, 0),
     }
   }

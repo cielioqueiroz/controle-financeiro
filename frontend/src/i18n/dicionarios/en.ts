@@ -642,6 +642,7 @@ export const en: Dicionario = {
   'conferencia.noDocumento': 'In the document',
   'conferencia.lido': 'Read by the app',
   'conferencia.diferenca': 'Difference (read − document)',
+  'conferencia.fluxoParcial': 'Partial check based on the one flow reported in the document.',
   'conferencia.confereAjuda': 'The extracted values match this document’s reference totals. This does not confirm that every document from your accounts has been imported.',
   'conferencia.divergeAjuda': 'Compare the values below with the PDF before saving. Money in and money out are checked separately; opposite differences do not cancel each other out.',
   'conferencia.semGabaritoAjuda': 'The document was read, but there is not enough reference data to confirm the values. Check the entries against the PDF.',
