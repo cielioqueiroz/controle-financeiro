@@ -42,7 +42,7 @@ O histórico completo, com o porquê de cada decisão, está em
 - A revisão de 30/11 confere fontes por conta nos comparativos financeiros
   e amplia os textos da linha do tempo. Ver o topo de
   [ESTADO-ATUAL.md](./ESTADO-ATUAL.md).
-- **Neon (produção, branch `production`):** migrações 0001–**0016** aplicadas. A
+- **Neon (produção, branch `production`):** migrações 0001–**0018** aplicadas. A
   0014 (PIX/boleto que cita o emissor do cartão quita a fatura) foi aplicada em
   03/11, em transação única, com 6 → 10 quitações. O branch de teste
   `teste-0014-vinculo-pix-emissor` segue no Neon até o dono mandar apagar.
@@ -53,6 +53,10 @@ O histórico completo, com o porquê de cada decisão, está em
 - A 0016 (identidade de documentos por datas civis) foi aplicada em 01/12.
   A Data API está com o cache de esquema atualizado. Ver
   [ADR-0031](./adr/0031-importacao-usa-datas-civis.md).
+- As migrações 0017 e 0018 habilitaram a revisão do histórico pelo PDF
+  original e a guarda de sobreposição do piloto OFX. Ver
+  [ADR-0032](./adr/0032-revisao-conservadora-de-documentos.md) e
+  [ADR-0033](./adr/0033-piloto-de-extratos-ofx.md).
 - Entregue nesta rodada: #63 "Sem atípicos" nos Relatórios (só no donut) · #64
   Mercado Pago: o pagamento da fatura anterior vem positivo no bloco
   "Movimentações na fatura" · #65 meses recolhíveis em Faturas · #66 calendário
@@ -69,24 +73,22 @@ O histórico completo, com o porquê de cada decisão, está em
   gastou", fontes locais, revisão dos cálculos do painel e integridade N:N entre
   documentos e transações.
 
-## Pendente do dono (perguntar, não presumir)
+## Validação na conta real
 
-- Reimportar o extrato do Bradesco de outubro (o salvo não tem saldo) e conferir
-  que a fatura do Mercado Pago de setembro dá "Confere".
-- Conferir que setembro e outubro perderam os R$ 1.688,55 contados em dobro.
+- A revisão do extrato original do Bradesco de outubro mostrou o saldo
+  recuperável na branch de ensaio. A aplicação ao histórico individual
+  depende da confirmação na aba Importar.
+- O PDF do Mercado Pago de setembro fechou sem diferença. Os R$ 1.688,55
+  de setembro e outubro estão vinculados como quitações das duas faturas.
 - Abrir os Relatórios em produção e ver se o "Sobrou"/"Faltou" do fluxo do período
   bate com o card de Resultado. Testar o login REAL (o `medir:login` usa Auth de
   mentira).
-## Fila de trabalho, em ordem
 
-- Na branch de revisão, a cobertura é por conta, com conferência entre
-  extratos consecutivos. Dias de fôlego usa cartões quando a cobertura e o
-  fechamento estão comprovados. Ver [ADR-0030](./adr/0030-cobertura-declarada-e-fechamento.md).
-- A projeção mantém a multiplicidade de compras parecidas e o estorno fica
-  restrito ao documento observado. Recorrências ganhou conferência mensal,
-  e Situação Financeira ganhou caixa semanal para os extratos com evidência.
-- Piloto de OFX segue opcional. Precisa de uma amostra real anonimizada e
-  prova de deduplicação ao importar também o PDF do mesmo extrato.
+## Fila de trabalho
+
+- Ampliar o piloto OFX quando houver amostras reais anonimizadas de outros
+  formatos de exportação. A prova inicial de equivalência OFX/PDF usa um
+  par sintético e cobre as duas ordens de importação.
 
 ## Rotina de verificação
 

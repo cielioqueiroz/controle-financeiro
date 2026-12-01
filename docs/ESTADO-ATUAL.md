@@ -1,5 +1,22 @@
 # Estado atual do projeto — retomada
 
+## Revisão do histórico, Dias de fôlego e piloto OFX — 2026-12-01
+
+- A aba Importar compara uma importação com o PDF original e mostra as
+  alterações de período, saldo e transações antes da confirmação. A escrita
+  é atômica e exige correspondência inequívoca. Ver
+  [ADR-0032](./adr/0032-revisao-conservadora-de-documentos.md).
+- Dias de fôlego mostra quais contas, períodos, faturas ou quitações
+  impedem a estimativa. A fórmula e as condições de cálculo são as mesmas.
+- O piloto OFX aceita extratos Bradesco de conta corrente em reais. A
+  deduplicação foi comprovada nas duas ordens com um par sintético OFX/PDF.
+  Ver [ADR-0033](./adr/0033-piloto-de-extratos-ofx.md).
+- As migrações 0017 e 0018 passaram em uma branch do Neon e entraram em
+  produção. A prévia do PDF original do Bradesco de outubro recuperou o
+  saldo e manteve as 15 transações na branch de ensaio. A fatura do Mercado
+  Pago de setembro conferiu na releitura e as quitações de setembro e
+  outubro totalizam R$ 1.688,55 em vínculos no histórico carregado.
+
 ## Datas civis na importação — 2026-12-01
 
 - A importação usa o dia do calendário para gravar transações e identificar

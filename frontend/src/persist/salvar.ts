@@ -30,6 +30,25 @@ export async function salvarDocumento(
   const neon = await obterNeon()
   if (!neon) return { status: 'sem-persistencia' }
 
+  const documento = await prepararDocumento(neon, result, kind, fileBytes, filename, regrasUsuario)
+  const { data, error } = await neon.rpc('salvar_documento_atomico', documento)
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      throw new Error('Gravação atômica indisponível')
+    }
+    throw new Error(error.message)
+  }
+  return lerResultado(data, documento.p_transacoes.length)
+}
+
+export async function prepararDocumento(
+  neon: NonNullable<Awaited<ReturnType<typeof obterNeon>>>,
+  result: ParseResult,
+  kind: DocKind,
+  fileBytes: ArrayBuffer,
+  filename: string,
+  regrasUsuario: Regra[],
+) {
   const conf = validar(result)
   if (conf.status === 'diverge') throw new Error('Conferência divergente')
   const valores = [
@@ -59,6 +78,7 @@ export async function salvarDocumento(
   const conferencia: ConferenciaSalva = {
     versao: 1, status: conf.status, contagem: conf.contagem,
     comparacoes: compararGabaritos(result),
+    ...(result.formato === 'ofx' && { formato: 'ofx' as const }),
     ...(Object.keys(evidencia).length > 0 && { evidencia }),
   }
   const { data: sess } = await neon.auth.getSession()
@@ -107,7 +127,7 @@ export async function salvarDocumento(
     })
   }
 
-  const { data, error } = await neon.rpc('salvar_documento_atomico', {
+  return {
     p_conta: {
       bank: kind.bank, type: result.account.type, last4: result.account.last4,
       agency: result.account.agency, number: result.account.number,
@@ -132,14 +152,7 @@ export async function salvarDocumento(
       conferencia,
     },
     p_transacoes: transacoes,
-  })
-  if (error) {
-    if (error.code === 'PGRST202' || error.code === '42883') {
-      throw new Error('Gravação atômica indisponível')
-    }
-    throw new Error(error.message)
   }
-  return lerResultado(data, transacoes.length)
 }
 
 const hashDaOcorrencia = (base: string, n: number): string => n === 1 ? base : `${base}#${n}`

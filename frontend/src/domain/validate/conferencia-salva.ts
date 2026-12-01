@@ -8,6 +8,7 @@ export type EvidenciaDocumento = {
 }
 
 export type ConferenciaSalva = {
+  formato?: 'ofx'
   versao: 1
   status: 'confere' | 'sem-gabarito'
   contagem: number
@@ -63,5 +64,9 @@ export function lerConferenciaSalva(valor: unknown): ConferenciaSalva | null {
   if (evidencia?.fechamento_conferido && !criterios.has('total-fatura')) {
     delete evidencia.fechamento_conferido
   }
-  return { versao: 1, status: valor.status, contagem: valor.contagem, comparacoes, ...(evidencia && { evidencia }) }
+  return {
+    versao: 1, status: valor.status, contagem: valor.contagem, comparacoes,
+    ...(valor.formato === 'ofx' && { formato: valor.formato }),
+    ...(evidencia && { evidencia }),
+  }
 }

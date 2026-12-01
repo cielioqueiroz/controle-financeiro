@@ -12,6 +12,7 @@ import {
   PdfProtegidoError,
 } from '../domain/pdf/load'
 import { ParserNaoImplementadoError } from '../domain/parsers'
+import { ExtratoOfxError } from '../domain/parsers/ofx'
 import { ehFalhaDeChunk } from './chunk'
 
 /** O que a tela mostra quando um documento não entra.
@@ -84,6 +85,11 @@ export function classificarFalha(erro: unknown, arquivo: string): FalhaImportaca
     detalhe,
   })
 
+  if (erro instanceof ExtratoOfxError) {
+    if (erro.motivo === 'grande') return par('falha.ofxGrande', 'falha.ofxGrandeSaida')
+    if (erro.motivo === 'naoSuportado') return par('falha.ofxNaoSuportado', 'falha.ofxNaoSuportadoSaida')
+    return par('falha.ofxInvalido', 'falha.ofxInvalidoSaida')
+  }
   if (erro instanceof PdfGrandeError) return par('falha.grande', 'falha.grandeSaida')
   if (erro instanceof ArquivoVazioError) return par('falha.vazio', 'falha.vazioSaida')
   if (erro instanceof ArquivoIlegivelError) return par('falha.ilegivel', 'falha.ilegivelSaida')

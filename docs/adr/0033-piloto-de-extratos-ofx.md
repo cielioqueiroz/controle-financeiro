@@ -1,0 +1,28 @@
+# Piloto de extratos OFX do Bradesco
+
+Data 2026-12-01
+
+O leitor roda no navegador e aceita um extrato de conta corrente em reais por
+arquivo. A versão inicial exige identificação explícita do Bradesco, da
+agência e do número da conta com dígito. Aceita OFX SGML 1.x e XML 2.x dentro
+do subconjunto testado. Arquivos com correções retroativas, outros tipos de
+conta ou campos sem suporte são recusados.
+
+Os centavos seguem a convenção do projeto. O dia de cada transação é o dia
+escrito em DTPOSTED, e DTEND é exclusivo. O intervalo de busca do OFX não
+comprova cobertura contínua para Dias de fôlego. Quando o OFX declara somente
+o saldo final, a prévia permanece sem gabarito para conferir os fluxos.
+
+A migração 0018 marca o formato dentro da conferência. No mesmo bloqueio que
+grava o documento, verifica a equivalência dos registros no intervalo em
+comum entre extratos. Se a conta, as datas, a descrição normalizada ou a
+multiplicidade não permitem comprovar o reaproveitamento, a gravação avisa
+sobre a sobreposição. Quando a equivalência é comprovada, as relações dos
+documentos usam as mesmas transações. A guarda vale nas duas ordens de
+importação e também para PDFs enviados por abas anteriores.
+
+A prova usa um par OFX/PDF sintético e a
+[especificação OFX Banking 2.3](https://financialdataexchange.org/wp-content/uploads/2025/12/OFX-Banking-Specification-v2.3.pdf).
+O [simulador do Bradesco](https://www.institucional.bradesco.com.br/simulador_bradesco_net_empresa/conteudo/perfil_corporate/extrato/exportar_extrato_arquivo.asp)
+confirma a opção de exportação OFX. Uma amostra bancária real anonimizada
+continua necessária para confirmar outras variantes de exportação.

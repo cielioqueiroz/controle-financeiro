@@ -51,6 +51,7 @@ describe('Folego', () => {
 
     expect(screen.getByText('Estimativa indisponível')).toBeInTheDocument()
     expect(screen.getByText('Os saldos importados são de datas diferentes.')).toBeInTheDocument()
+    expect(screen.getByText(/Banco do Brasil · Extrato · Conta 2.*30\/06\/2026.*31\/05\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('120 dias')).not.toBeInTheDocument()
   })
 
@@ -64,6 +65,7 @@ describe('Folego', () => {
 
     expect(screen.getByText('Estimativa indisponível')).toBeInTheDocument()
     expect(screen.getByText('Os extratos importados não comprovam a cobertura de todo o período.')).toBeInTheDocument()
+    expect(screen.getByText(/Banco do Brasil · Extrato.*01\/05\/2026.*30\/05\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('135 dias')).not.toBeInTheDocument()
   })
 
@@ -76,6 +78,7 @@ describe('Folego', () => {
     render(<Folego saldos={[BB, outroSaldo]} abertos={[]} documentos={documentos} txs={NOVENTA_DIAS} />)
 
     expect(screen.getByText('Os extratos importados não comprovam a cobertura de todo o período.')).toBeInTheDocument()
+    expect(screen.getByText(/Banco do Brasil · Extrato · Conta 1.*02\/04\/2026.*31\/05\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('120 dias')).not.toBeInTheDocument()
   })
 
@@ -84,6 +87,7 @@ describe('Folego', () => {
     render(<Folego saldos={[BB]} abertos={[]} documentos={[EXTRATO, fatura]} txs={NOVENTA_DIAS} />)
 
     expect(screen.getByText('Faltam dados para conferir a cobertura e o valor devido nos cartões.')).toBeInTheDocument()
+    expect(screen.getByText(/Nubank · Fatura.*fechamento.*30\/06\/2026/)).toBeInTheDocument()
     expect(screen.queryByText('60 dias')).not.toBeInTheDocument()
   })
 
@@ -92,8 +96,15 @@ describe('Folego', () => {
     expect(screen.getByText('1 dia')).toBeInTheDocument()
   })
 
+  it('indica a janela que teve gasto real zero', () => {
+    const txs = [{ ...NOVENTA_DIAS[0], amount_cents: -10000, kind: 'income' }]
+    render(<Folego saldos={[BB]} abertos={[]} documentos={[EXTRATO]} txs={txs} />)
+    expect(screen.getByText('O gasto real de 02/04/2026 a 30/06/2026 não foi positivo.')).toBeInTheDocument()
+  })
+
   it('explica quando ainda não há histórico suficiente', () => {
     render(<Folego saldos={[BB]} abertos={[]} documentos={[EXTRATO]} txs={NOVENTA_DIAS.slice(-10)} />)
     expect(screen.getByText('Ainda não há histórico suficiente para calcular a média diária.')).toBeInTheDocument()
+    expect(screen.getByText(/30 dias.*01\/06\/2026.*30\/06\/2026/)).toBeInTheDocument()
   })
 })

@@ -24,6 +24,7 @@ vi.mock('../lib/neon', () => {
 })
 
 const { salvarDocumento } = await import('./salvar')
+const { prepararRevisaoDocumento } = await import('./revisao-importacao')
 
 // ---------------------------------------------------------------------
 // Montagem de um documento de referência
@@ -87,6 +88,46 @@ function montar(estado: Parameters<typeof criarNeonFalso>[0] = {}) {
 
 beforeEach(() => {
   dublê.cliente = null
+})
+
+describe('revisão de um documento salvo', () => {
+  it('confirma o mesmo plano mostrado na prévia e a identidade do PDF original', async () => {
+    montar()
+    const fotografia = { periodoInicio: '2026-06-01', periodoFim: '2026-06-30', saldoFinalCents: null, transacoes: 1 }
+    const previa = {
+      status: 'previa', documentId: 'doc-existente', revisao: 'a'.repeat(64),
+      antes: fotografia, depois: fotografia, datasCorrigidas: 1, transacoesIncluidas: 0,
+      transacoesAssociadas: 0, evidenciaAtualizada: false,
+      mudancas: [{ tipo: 'data', dataAnterior: '2026-06-09', data: '2026-06-10', descricao: 'PADARIA DO ZE', valorCents: 500 }],
+    }
+    const revisado = {
+      status: 'revisado', documentId: 'doc-existente', datasCorrigidas: 1, transacoesIncluidas: 0, transacoesAssociadas: 0,
+    }
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: previa, error: null })
+      .mockResolvedValueOnce({ data: revisado, error: null })
+    dublê.cliente = { ...falso.cliente, rpc }
+    const resultado = await prepararRevisaoDocumento(documento(), FATURA, BYTES, 'copia.pdf', [])
+
+    expect(resultado).toMatchObject({ status: 'previa', mudancas: previa.mudancas })
+    if (resultado.status !== 'previa') throw new Error('Prévia esperada')
+    expect(await resultado.confirmar()).toEqual(revisado)
+    expect(rpc).toHaveBeenNthCalledWith(1, 'revisar_documento_atomico', expect.objectContaining({
+      p_documento: expect.objectContaining({ file_hash: await hashDocumento(BYTES) }),
+      p_revisao: null,
+    }))
+    expect(rpc).toHaveBeenNthCalledWith(2, 'revisar_documento_atomico', {
+      ...rpc.mock.calls[0][1],
+      p_revisao: previa.revisao,
+    })
+  })
+
+  it('mantém a revisão bloqueada quando a conferência diverge', async () => {
+    montar()
+    await expect(prepararRevisaoDocumento(documento({ declaredTotal: 999 }), FATURA, BYTES, 'fatura.pdf', []))
+      .resolves.toEqual({ status: 'indisponivel', motivo: 'conferencia-insuficiente' })
+    expect(falso.rpcChamadas).toHaveLength(0)
+  })
 })
 
 // ---------------------------------------------------------------------

@@ -62,6 +62,7 @@ describe('escolher arquivo', () => {
 
     expect(input.accept).toContain('application/pdf')
     expect(input.accept).toContain('.pdf')
+    expect(input.accept).toContain('.ofx')
     expect(input.multiple).toBe(true)
   })
 })

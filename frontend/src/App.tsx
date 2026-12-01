@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AnimatePresence } from 'motion/react'
 import { toast } from 'sonner'
@@ -47,20 +47,24 @@ import { gravarPreferencias, sincronizarPreferencias } from './aplicacao/comando
 import { aquecerNeon, neonConfigurado, obterNeon } from './lib/neon'
 import { lerTokenDaUrl } from './lib/url-token'
 import { avisarSaida, ouvirSaida } from './lib/sessao-canal'
-import { sessaoAindaVale, usuarioDaSessao } from './lib/sessao-remota'
+import { sessaoAindaVale, usuarioDaSessao, type UsuarioRemoto } from './lib/sessao-remota'
 import { puxarRegras } from './aplicacao/consultas/regras'
 import type { Regra } from './domain/categorize/regras'
 
+async function sessaoDoSdk(): Promise<UsuarioRemoto | false | null> {
+  const neon = await obterNeon()
+  if (!neon) return null
+  const { data } = await neon.auth.getSession()
+  if (!data?.session) return false
+  const usuario = (data as { user?: { name?: string; email?: string; emailVerified?: boolean } }).user
+  return {
+    nome: usuario?.name ?? null, email: usuario?.email ?? null, emailVerificado: usuario?.emailVerified,
+  }
+}
+
 export default function App() {
   const [logado, setLogado] = useState(false)
-  const [usuario, setUsuario] = useState<{
-    nome: string | null
-    email: string | null
-    /** `undefined` quando o servidor não informa: nesse caso o aviso NÃO
-     *  aparece. Alarme falso sobre e-mail não confirmado custa mais caro
-     *  que a ausência do aviso. */
-    emailVerificado?: boolean
-  } | null>(null)
+  const [usuario, setUsuario] = useState<UsuarioRemoto | null>(null)
   /** Regras aprendidas com as correções do usuário. Carregadas no login e
    *  recarregadas quando ele corrige uma compra, para que a prévia da
    *  próxima importação já reflita a correção. */
@@ -90,26 +94,21 @@ export default function App() {
   // a redefinição acaba, por qualquer saída — daí o setter existir.
   const [tokenReset, setTokenReset] = useState(() => lerTokenDaUrl(window.location.search))
 
-  async function checarSessao() {
-    const neon = await obterNeon()
-    if (!neon) return
-    const { data } = await neon.auth.getSession()
-    const logou = Boolean(data?.session)
-    setLogado(logou)
-    const u = (data as { user?: { name?: string; email?: string; emailVerified?: boolean } } | null)
-      ?.user
-    setUsuario(
-      logou
-        ? { nome: u?.name ?? null, email: u?.email ?? null, emailVerificado: u?.emailVerified }
-        : null,
-    )
-    if (logou) recarregarRegras()
-  }
-
   /** Sem regras o app ainda funciona (cai nas globais), então falha aqui
    *  não interrompe nada — `puxarRegras` já devolve [] em erro. */
-  async function recarregarRegras() {
+  const recarregarRegras = useCallback(async () => {
     setRegras(await puxarRegras())
+  }, [])
+
+  const aplicarSessaoDoSdk = useCallback((quem: UsuarioRemoto | false) => {
+    setLogado(Boolean(quem))
+    setUsuario(quem || null)
+    if (quem) void recarregarRegras()
+  }, [recarregarRegras])
+
+  async function checarSessao() {
+    const quem = await sessaoDoSdk()
+    if (quem !== null) aplicarSessaoDoSdk(quem)
   }
 
   async function sair() {
@@ -162,14 +161,9 @@ export default function App() {
    *     É uma requisição contra 242 kB de download, então ela chega primeiro
    *     e já dá para trocar de tela. **O piscar fica menor do que era antes
    *     desta mudança**, não maior.
-   *  2. `checarSessao()` — o SDK de verdade, que é quem assina as consultas.
-   *     Ela sobrescreve o que a primeira disse.
-   *
-   *  ⚠️ **A ordem entre elas não é garantida, e é por isso que a segunda
-   *  vence por construção**: `checarSessao` chama `setLogado` com o que o SDK
-   *  respondeu, sem consultar o que já estava na tela. Se as duas
-   *  discordarem — sessão que morreu entre uma e outra —, quem fica é o SDK,
-   *  que é quem vai emitir o JWT das consultas.
+   *  2. `sessaoDoSdk()` — o SDK de verdade, que é quem assina as consultas.
+   *     A resposta do SDK substitui a primeira quando chega por último e
+   *     torna a outra desnecessária quando chega primeiro.
    *
    *  ⚠️ **`null` não decide nada.** Rede fora devolve `null` de "não sei", e
    *  aí a tela continua no que estava até o SDK falar. */
@@ -181,23 +175,22 @@ export default function App() {
     aquecerNeon()
 
     let vivo = true
+    let sdkDecidiu = false
     void usuarioDaSessao().then((quem) => {
-      if (!vivo || quem === null) return
-      if (quem === false) {
-        setLogado(false)
-        setUsuario(null)
-        return
-      }
-      setLogado(true)
-      setUsuario(quem)
+      if (!vivo || sdkDecidiu || quem === null) return
+      setLogado(Boolean(quem))
+      setUsuario(quem || null)
     })
 
-    checarSessao()
+    void sessaoDoSdk().then((quem) => {
+      if (!vivo || quem === null) return
+      sdkDecidiu = true
+      aplicarSessaoDoSdk(quem)
+    })
     return () => {
       vivo = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [aplicarSessaoDoSdk])
 
   // Outra aba saiu da conta: esta cai junto.
   //

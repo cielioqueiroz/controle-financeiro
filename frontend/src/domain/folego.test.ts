@@ -118,33 +118,51 @@ describe('estimarFolego com faturas', () => {
   })
 
   it.each([
-    { coverage_end: '2026-06-29' }, { coverage_start: '2026-06-02' },
-    { fechamento_conferido: false }, { declared_total: null },
-  ])('retém a estimativa se o fechamento, a cobertura ou o valor não for comprovado: %j', (mudanca) => {
-    expect(estimarFolego(saldos, txs, [extrato, { ...fatura, ...mudanca }])).toEqual({ motivo: 'cartoes' })
+    { mudanca: { coverage_end: '2026-06-29' }, detalhe: { tipo: 'fechamento', data: '2026-06-30' } },
+    { mudanca: { coverage_start: '2026-06-02' }, detalhe: { tipo: 'ciclo', inicio: '2026-06-01', fim: '2026-06-01' } },
+    { mudanca: { fechamento_conferido: false }, detalhe: { tipo: 'fechamento', data: '2026-06-30' } },
+    { mudanca: { declared_total: null }, detalhe: { tipo: 'total-a-pagar', data: '2026-06-30' } },
+  ])('aponta a evidência de cartão que não foi comprovada: %j', ({ mudanca, detalhe }) => {
+    expect(estimarFolego(saldos, txs, [extrato, { ...fatura, ...mudanca }])).toMatchObject({
+      motivo: 'cartoes',
+      detalhes: expect.arrayContaining([expect.objectContaining({
+        ...detalhe, fonte: { accountId: 'cartao', bank: 'mercadopago', docType: 'fatura' },
+      })]),
+    })
   })
 
   it('retém a estimativa quando há quitação da fatura que fechou na data do saldo', () => {
     const pagamento = { ...gasto('2026-06-30', 100000, 'card_payment'), doc_type: 'extrato', account_id: 'bb',
       vinculo_document_id: 'fatura' }
-    expect(estimarFolego(saldos, [...txs, pagamento], [extrato, fatura])).toEqual({ motivo: 'cartoes' })
+    expect(estimarFolego(saldos, [...txs, pagamento], [extrato, fatura])).toMatchObject({
+      motivo: 'cartoes', detalhes: [{ tipo: 'quitacao', data: '2026-06-30' }],
+    })
   })
 
   it('retém a estimativa se a próxima fatura já registra compra na data-base', () => {
     const seguinte = { ...fatura, id: 'jul', period_end: '2026-08-10',
       coverage_start: '2026-06-30', coverage_end: '2026-07-30' }
     const compra = { ...cartao, installment: null, date: '2026-06-30', document_id: 'jul' }
-    expect(estimarFolego(saldos, [...txs, compra], [extrato, fatura, seguinte])).toEqual({ motivo: 'cartoes' })
+    expect(estimarFolego(saldos, [...txs, compra], [extrato, fatura, seguinte])).toMatchObject({
+      motivo: 'cartoes', detalhes: [{ tipo: 'transacao-sem-ciclo', data: '2026-06-30' }],
+    })
   })
 
   it('retém a estimativa com dois saldos finais diferentes para a conta na data-base', () => {
     expect(estimarFolego(saldos, txs, [extrato, fatura, { ...extrato, end_balance_cents: 329999 }]))
-      .toEqual({ motivo: 'cobertura' })
+      .toMatchObject({
+        motivo: 'cobertura', detalhes: [{ tipo: 'saldo-divergente', data: '2026-06-30' }],
+      })
   })
 
   it('retém a estimativa se houver outro cartão no histórico sem fechamento comprovado', () => {
     const antigo = { ...fatura, id: 'antigo', account_id: 'outro', period_end: '2026-02-10',
       coverage_start: '2026-01-01', coverage_end: '2026-01-31' }
-    expect(estimarFolego(saldos, txs, [extrato, fatura, antigo])).toEqual({ motivo: 'cartoes' })
+    expect(estimarFolego(saldos, txs, [extrato, fatura, antigo])).toMatchObject({
+      motivo: 'cartoes', detalhes: [{
+        tipo: 'fechamento', data: '2026-06-30',
+        fonte: { accountId: 'outro', bank: 'mercadopago', docType: 'fatura' },
+      }],
+    })
   })
 })

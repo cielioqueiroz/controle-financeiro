@@ -50,21 +50,27 @@ export function ConteudoCategorias({ onMudou, usoPorSlug }: Props) {
     ...cats.filter((c) => !CATEGORIAS.some((base) => base.slug === c.slug)),
   ]
   const encontradas = editaveis.filter((c) => c.slug === editando?.slug || normalizar(c.id ? c.nome : nomeCategoria(c)).includes(normalizar(busca)))
-  async function carregar() {
-    setErro(null)
-    try {
-      const [c, r] = await Promise.all([puxarCategoriasUsuario(), puxarRegras()])
-      setCats(c)
-      setRegras(r)
-    } catch (e) {
-      setErro(chaveDeErro(e, 'cats.toastFalha', 'categorias'))
-    }
+  function receberCategorias(vivo: () => boolean) {
+    return Promise.all([puxarCategoriasUsuario(), puxarRegras()]).then(
+      ([categorias, regras]) => {
+        if (!vivo()) return
+        setCats(categorias)
+        setRegras(regras)
+      },
+      (e: unknown) => { if (vivo()) setErro(chaveDeErro(e, 'cats.toastFalha', 'categorias')) },
+    )
   }
 
   useEffect(() => {
-    carregar()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let vivo = true
+    void receberCategorias(() => vivo)
+    return () => { vivo = false }
   }, [])
+
+  function carregar() {
+    setErro(null)
+    return receberCategorias(() => true)
+  }
 
   function abrirEdicao(c: CategoriaEditavel) {
     setEditando(c)

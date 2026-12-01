@@ -4,10 +4,11 @@ import { Celebracao } from '../ui/Celebracao'
 import { useT } from '../i18n/IdiomaProvider'
 import { chaveDeErro } from '../lib/erro-usuario'
 import { classificarFalha, type FalhaImportacao } from '../lib/falha-importacao'
-import { lerBytes, loadTextItems, PdfDigitalizadoError } from '../domain/pdf/load'
+import { ArquivoIlegivelError, ArquivoVazioError, lerBytes, loadTextItems, PdfDigitalizadoError } from '../domain/pdf/load'
 import { buildLines } from '../domain/pdf/lines'
 import { pareceDigitalizado } from '../domain/pdf/extract'
 import { parse } from '../domain/parsers'
+import { ExtratoOfxError, lerExtratoOfx, MAX_OFX_BYTES } from '../domain/parsers/ofx'
 import { validar } from '../domain/validate/checksum'
 import { dataLongaDe } from '../domain/normalize/data'
 import { salvarDocumento } from '../aplicacao/comandos/importacao'
@@ -18,7 +19,7 @@ import type { ParseResult } from '../domain/parsers/types'
 export type EstadoImport =
   | { fase: 'vazio' }
   | { fase: 'lendo'; nome: string }
-  | { fase: 'pronto'; kind: DocKind; result: ParseResult; bytes: ArrayBuffer; nome: string }
+  | { fase: 'pronto'; kind: DocKind; result: ParseResult; bytes: ArrayBuffer; nome: string; formato?: 'ofx' }
   /** O documento não entrou, e a tela precisa dizer POR QUÊ.
    *
    *  É fase, e não toast, porque a pessoa precisa da explicação depois de
@@ -45,6 +46,7 @@ type FluxoImportacao = {
    *  depois acharia `false` e não releria nada. Um contador que só cresce
    *  não tem corrida: cada valor novo é um evento. */
   salvos: number
+  avisarRevisaoSalva: () => void
   /** Onde a fila está: `{ atual: 2, total: 5 }`. `null` fora de uma leva.
    *
    *  Existe porque importar cinco documentos e não saber em qual deles se
@@ -66,7 +68,33 @@ type FluxoImportacao = {
 
 const Ctx = createContext<FluxoImportacao | null>(null)
 
-/** Dono do fluxo de importação: ler o PDF, mostrar a prévia, gravar.
+const ehOfx = (file: File) => /\.ofx$/i.test(file.name)
+  || file.type === 'application/x-ofx' || file.type === 'application/ofx'
+
+async function lerBytesOfx(file: File): Promise<ArrayBuffer> {
+  if (file.size > MAX_OFX_BYTES) throw new ExtratoOfxError('grande', 'OFX excede 5 MB')
+  let bytes: ArrayBuffer
+  try {
+    bytes = await file.arrayBuffer()
+  } catch (erro) {
+    throw new ArquivoIlegivelError(erro)
+  }
+  if (bytes.byteLength === 0) throw new ArquivoVazioError()
+  return bytes
+}
+
+async function lerDocumento(file: File) {
+  if (ehOfx(file)) {
+    const bytes = await lerBytesOfx(file)
+    return { bytes, ...lerExtratoOfx(bytes) }
+  }
+  const bytes = await lerBytes(file)
+  const items = await loadTextItems(bytes)
+  if (pareceDigitalizado(items)) throw new PdfDigitalizadoError()
+  return { bytes, ...parse(buildLines(items)) }
+}
+
+/** Dono do fluxo de importação: ler o documento, mostrar a prévia, gravar.
  *
  *  Precisa ficar ACIMA das rotas, e é essa a razão de existir. O estado
  *  sobrevive à navegação — sair para o Painel e voltar não pode perder um
@@ -111,14 +139,9 @@ export function ImportacaoProvider({
   const ler = useCallback(async (file: File) => {
     setEstado({ fase: 'lendo', nome: file.name })
     try {
-      const bytes = await lerBytes(file)
-      const items = await loadTextItems(bytes)
-      if (pareceDigitalizado(items)) throw new PdfDigitalizadoError()
-
-      const lines = buildLines(items)
-      const { kind, result } = parse(lines)
+      const { bytes, kind, result } = await lerDocumento(file)
       const v = validar(result)
-      setEstado({ fase: 'pronto', kind, result, bytes, nome: file.name })
+      setEstado({ fase: 'pronto', kind, result, bytes, nome: file.name, ...(result.formato && { formato: result.formato }) })
 
       if (v.status === 'confere') {
         toast.success(t('importar.toastConfere', { n: v.contagem }))
@@ -146,7 +169,8 @@ export function ImportacaoProvider({
    *  Quem decide de verdade são os BYTES, em `lerBytes`. Aqui só se
    *  descarta o que é declaradamente outra coisa (a foto que veio junto na
    *  seleção múltipla). */
-  const ehPdf = (f: File) =>
+  const ehDocumento = (f: File) =>
+    ehOfx(f) ||
     /\.pdf$/i.test(f.name) ||
     f.type === 'application/pdf' ||
     f.type === '' ||
@@ -155,21 +179,21 @@ export function ImportacaoProvider({
   const importar = useCallback(
     async (entrada: File | File[]) => {
       const todos = Array.isArray(entrada) ? entrada : [entrada]
-      const pdfs = todos.filter(ehPdf)
+      const documentos = todos.filter(ehDocumento)
       // Avisa sobre o que ficou de fora em vez de ignorar em silêncio: quem
       // arrasta uma pasta inteira precisa saber que o .jpg não entrou.
-      if (pdfs.length < todos.length) {
+      if (documentos.length < todos.length) {
         toast.error(
-          pdfs.length === 0
-            ? t('importar.naoPdf')
-            : t('importar.ignorados', { n: todos.length - pdfs.length }),
+          documentos.length === 0
+            ? t('importar.formatoInvalido')
+            : t('importar.ignorados', { n: todos.length - documentos.length }),
         )
       }
-      if (pdfs.length === 0) return
+      if (documentos.length === 0) return
 
-      const [primeiro, ...resto] = pdfs
+      const [primeiro, ...resto] = documentos
       filaRef.current = resto
-      setProgresso({ atual: 1, total: pdfs.length })
+      setProgresso({ atual: 1, total: documentos.length })
       await ler(primeiro)
     },
     [ler, t],
@@ -255,6 +279,7 @@ export function ImportacaoProvider({
     if (restantes > 0) toast.warning(t('fila.cancelada', { n: restantes }))
   }, [t])
   const consumirRecemSalvo = useCallback(() => setRecemSalvo(false), [])
+  const avisarRevisaoSalva = useCallback(() => setSalvos((n) => n + 1), [])
 
   const valor = useMemo(
     () => ({
@@ -264,6 +289,7 @@ export function ImportacaoProvider({
       salvando,
       recemSalvo,
       salvos,
+      avisarRevisaoSalva,
       progresso,
       importar,
       salvar,
@@ -279,6 +305,7 @@ export function ImportacaoProvider({
       salvando,
       recemSalvo,
       salvos,
+      avisarRevisaoSalva,
       progresso,
       importar,
       salvar,
