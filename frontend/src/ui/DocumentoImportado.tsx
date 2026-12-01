@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import type { DocumentoSalvo } from '../aplicacao/consultas/documentos'
 import { temaDoBanco } from '../domain/banks'
 import { dataLongaDe } from '../domain/normalize/data'
@@ -12,6 +13,7 @@ type Props = {
   contagem: { qtd: number; totalCents: number } | null
   onApagar: () => void
   selecionado?: boolean
+  revisaoHabilitada?: boolean
 }
 
 function dataDocumento(data: string | null): string {
@@ -20,7 +22,7 @@ function dataDocumento(data: string | null): string {
   return dataLongaDe(new Date(ano, mes - 1, dia))
 }
 
-export function DocumentoImportado({ documento: d, contagem: c, onApagar, selecionado = false }: Props) {
+export function DocumentoImportado({ documento: d, contagem: c, onApagar, selecionado = false, revisaoHabilitada = false }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const tema = temaDoBanco(d.bank)
@@ -62,6 +64,12 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
           <>{t('docs.nLancamentos', { n: c.qtd })} · {t('docs.gastoReal', { valor: dinheiro(c.totalCents) })}</>
         )}
       </p>
+      {revisaoHabilitada && (d.doc_type === 'fatura' || d.doc_type === 'extrato') && d.conferencia?.formato !== 'ofx' && (
+        <Link to={`/importar?revisar=${encodeURIComponent(d.id)}`}
+          className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-tinta underline-offset-4 hover:bg-afundado hover:underline">
+          {t('revisao.atalho')}
+        </Link>
+      )}
       <details ref={detalhes} className="mt-2">
         <summary ref={resumo} className="min-h-11 py-3 text-sm text-tinta">{t('docs.verDados')}</summary>
         <dl className="space-y-3 border-t border-carvao-700 pt-3 text-xs">

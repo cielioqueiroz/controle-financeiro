@@ -23,3 +23,9 @@ recalculam os vínculos automáticos.
 `scripts/test-revisao-de-documento.sql` exercita os dois passos, o isolamento
 da sessão e a preservação de dados. A migração só habilita a operação. Cada
 documento precisa ser comparado e confirmado na interface.
+
+O atalho em Faturas abre a revisão com o ID do documento selecionado. A
+migração 0019 confere esse ID e a identidade do PDF na mesma trava da
+migração 0017. Ela acrescenta à prévia a cobertura, o saldo inicial e as
+datas de fechamento em comparação com a evidência anterior. A confirmação
+usa ainda o token e a RPC de escrita da migração 0017.

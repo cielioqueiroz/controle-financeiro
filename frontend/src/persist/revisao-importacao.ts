@@ -3,10 +3,12 @@ import type { Regra } from '../domain/categorize/regras'
 import type { ParseResult } from '../domain/parsers/types'
 import type { DocKind } from '../domain/pdf/detect'
 import { validar } from '../domain/validate/checksum'
+import { lerEvidenciaDocumento, type ConferenciaSalva, type EvidenciaDocumento } from '../domain/validate/conferencia-salva'
 import { prepararDocumento } from './salvar'
 
 const MOTIVOS = [
   'documento-nao-encontrado',
+  'pdf-diferente',
   'conta-diferente',
   'conferencia-insuficiente',
   'correspondencia-ambigua',
@@ -24,6 +26,9 @@ export type EstadoDocumentoRevisao = {
   periodoFim: string | null
   saldoFinalCents: number | null
   transacoes: number
+  evidencia?: EvidenciaDocumento
+  proximoFechamento?: string
+  statusConferencia?: ConferenciaSalva['status']
 }
 
 type Mudanca = {
@@ -61,6 +66,7 @@ export async function prepararRevisaoDocumento(
   bytes: ArrayBuffer,
   nome: string,
   regras: Regra[],
+  documentoEsperado: string | null = null,
 ): Promise<ResultadoPrepararRevisao> {
   if (result.formato === 'ofx' || validar(result).status !== 'confere') {
     return { status: 'indisponivel', motivo: 'conferencia-insuficiente' }
@@ -69,7 +75,9 @@ export async function prepararRevisaoDocumento(
   if (!neon) throw new Error('Sem conexão.')
   const documento = await prepararDocumento(neon, result, kind, bytes, nome, regras)
   const solicitar = async (p_revisao: string | null) => {
-    const { data, error } = await neon.rpc('revisar_documento_atomico', { ...documento, p_revisao })
+    const { data, error } = p_revisao === null
+      ? await neon.rpc('prever_revisao_documento', { ...documento, p_documento_esperado: documentoEsperado })
+      : await neon.rpc('revisar_documento_atomico', { ...documento, p_revisao })
     if (error) {
       if (error.code === 'PGRST202' || error.code === '42883') throw new Error('Gravação atômica indisponível')
       throw new Error(error.message)
@@ -79,6 +87,9 @@ export async function prepararRevisaoDocumento(
   const previa = await solicitar(null)
   if (previa.status === 'indisponivel') return previa
   if (previa.status !== 'previa') throw new Error('Resposta de revisão incompleta')
+  if (documentoEsperado !== null && previa.documentId !== documentoEsperado) {
+    return { status: 'indisponivel', motivo: 'pdf-diferente' }
+  }
   const { revisao, ...detalhes } = previa
   return {
     ...detalhes,
@@ -98,10 +109,16 @@ const dataIso = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d
 
 function lerEstado(valor: unknown): EstadoDocumentoRevisao | null {
   if (!objeto(valor)) return null
-  const { periodoInicio, periodoFim, saldoFinalCents, transacoes } = valor
+  const { periodoInicio, periodoFim, saldoFinalCents, transacoes, proximoFechamento, statusConferencia } = valor
   if (!(periodoInicio === null || dataIso(periodoInicio)) || !(periodoFim === null || dataIso(periodoFim))
     || !(saldoFinalCents === null || inteiro(saldoFinalCents)) || !quantidade(transacoes)) return null
-  return { periodoInicio, periodoFim, saldoFinalCents, transacoes }
+  const evidencia = lerEvidenciaDocumento(valor.evidencia)
+  return {
+    periodoInicio, periodoFim, saldoFinalCents, transacoes,
+    ...(evidencia && { evidencia }),
+    ...(dataIso(proximoFechamento) && { proximoFechamento }),
+    ...((statusConferencia === 'confere' || statusConferencia === 'sem-gabarito') && { statusConferencia }),
+  }
 }
 
 function lerMudanca(valor: unknown): Mudanca | null {

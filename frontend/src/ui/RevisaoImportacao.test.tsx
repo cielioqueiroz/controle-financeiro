@@ -5,6 +5,26 @@ import { RevisaoImportacao } from './RevisaoImportacao'
 import type { ResultadoPrepararRevisao } from '../aplicacao/comandos/importacao'
 
 describe('revisão de uma importação anterior', () => {
+  it('compara o PDF escolhido para o documento do histórico e mostra a evidência que mudou', async () => {
+    const user = userEvent.setup()
+    const foto = { periodoInicio: null, periodoFim: null, saldoFinalCents: null, transacoes: 1 }
+    const confirmar = vi.fn()
+    const prepararArquivo = vi.fn<(_: File) => Promise<ResultadoPrepararRevisao>>().mockResolvedValue({
+      status: 'previa', documentId: 'extrato-salvo', antes: foto,
+      depois: { ...foto, evidencia: { start_balance_cents: 0 } },
+      datasCorrigidas: 0, transacoesIncluidas: 0, transacoesAssociadas: 0, evidenciaAtualizada: true,
+      mudancas: [], confirmar,
+    })
+    const { container } = render(<RevisaoImportacao prepararArquivo={prepararArquivo} aoRevisar={vi.fn()} desabilitada={false} />)
+    expect(screen.getByRole('button', { name: 'Escolher o PDF original' })).toBeEnabled()
+    const pdf = new File(['%PDF'], 'documento-original.pdf', { type: 'application/pdf' })
+    await user.upload(container.querySelector<HTMLInputElement>('input[type=file]')!, pdf)
+    expect(prepararArquivo).toHaveBeenCalledExactlyOnceWith(pdf)
+    expect(await screen.findByText('Saldo inicial')).toBeVisible()
+    expect(screen.getByText(/R\$\s*0,00/)).toBeVisible()
+    expect(confirmar).not.toHaveBeenCalled()
+  })
+
   it('compara o histórico com o PDF e só grava depois da confirmação', async () => {
     const user = userEvent.setup()
     const confirmar = vi.fn().mockResolvedValue({ status: 'revisado' })

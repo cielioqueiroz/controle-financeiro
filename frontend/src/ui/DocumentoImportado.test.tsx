@@ -1,5 +1,6 @@
 import { afterEach, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import type { DocumentoSalvo } from '../aplicacao/consultas/documentos'
 import { DocumentoImportado } from './DocumentoImportado'
 import { definirDiscreto } from '../domain/normalize/money'
@@ -16,6 +17,16 @@ const documento: DocumentoSalvo = {
   imported_at: '2026-06-12T12:00:00Z', filename: 'fatura-junho.pdf',
   declared_total: 10000, declared_income: null, declared_expense: null,
 }
+
+it('abre a revisão na rota do documento salvo e mantém o atalho restrito a PDFs', () => {
+  render(<MemoryRouter><ul>
+    <DocumentoImportado documento={documento} contagem={null} onApagar={vi.fn()} revisaoHabilitada />
+    <DocumentoImportado documento={{ ...documento, id: 'ofx', conferencia: {
+      versao: 1, status: 'sem-gabarito', contagem: 0, comparacoes: [], formato: 'ofx',
+    } }} contagem={null} onApagar={vi.fn()} revisaoHabilitada />
+  </ul></MemoryRouter>)
+  expect(screen.getByRole('link', { name: 'Revisar com o PDF original' })).toHaveAttribute('href', '/importar?revisar=doc')
+})
 
 it('abre e foca o documento selecionado sem disparar exclusão', () => {
   const apagar = vi.fn()

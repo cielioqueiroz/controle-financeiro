@@ -27,7 +27,7 @@ function dataIso(v: unknown): v is string {
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v
 }
 
-function lerEvidencia(value: unknown): EvidenciaDocumento | undefined {
+export function lerEvidenciaDocumento(value: unknown): EvidenciaDocumento | undefined {
   if (!objeto(value)) return undefined
   const { coverage_start, coverage_end, start_balance_cents, fechamento_conferido } = value
   const evidencia: EvidenciaDocumento = {}
@@ -60,7 +60,7 @@ export function lerConferenciaSalva(valor: unknown): ConferenciaSalva | null {
       extraidoCents: c.extraidoCents, diferencaCents: c.diferencaCents })
   }
   if ((valor.status === 'confere') !== (comparacoes.length > 0)) return null
-  const evidencia = lerEvidencia(valor.evidencia)
+  const evidencia = lerEvidenciaDocumento(valor.evidencia)
   if (evidencia?.fechamento_conferido && !criterios.has('total-fatura')) {
     delete evidencia.fechamento_conferido
   }

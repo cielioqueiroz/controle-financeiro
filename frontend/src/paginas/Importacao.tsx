@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Dropzone } from '../ui/Dropzone'
 import { FalhaImportacao } from '../ui/FalhaImportacao'
 import { ResultadoImport } from '../ui/ResultadoImport'
 import { RevisaoImportacao } from '../ui/RevisaoImportacao'
 import { prepararRevisaoDocumento } from '../aplicacao/comandos/importacao'
+import { lerDocumentoPdf } from '../domain/pdf/ler-documento'
 import { useImportacao } from '../dados/ImportacaoProvider'
 import { useT } from '../i18n/IdiomaProvider'
 
@@ -15,6 +16,35 @@ import { useT } from '../i18n/IdiomaProvider'
  *  voltar não pode perder um PDF já lido esperando confirmação). Esta
  *  página é a superfície, não a dona. */
 export function Importacao() {
+  const [params] = useSearchParams()
+  const selecionado = params.get('revisar')
+  return selecionado === null ? <ImportacaoNormal /> : <RevisaoDoHistorico key={selecionado} selecionado={selecionado} />
+}
+
+function RevisaoDoHistorico({ selecionado }: { selecionado: string }) {
+  const { t } = useT()
+  const { logado, avisarRevisaoSalva, regras, salvando } = useImportacao()
+  const valido = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(selecionado)
+  const documento = selecionado.toLowerCase()
+  return (
+    <div className="mx-auto mt-6 max-w-4xl space-y-4">
+      <Link to={valido ? `/faturas?documento=${documento}` : '/faturas'} className="acao-painel">
+        {t('revisao.voltarHistorico')}
+      </Link>
+      {logado && valido ? (
+        <RevisaoImportacao aoRevisar={avisarRevisaoSalva} desabilitada={salvando}
+          prepararArquivo={async (arquivo) => {
+            const { kind, result, bytes } = await lerDocumentoPdf(arquivo)
+            return prepararRevisaoDocumento(result, kind, bytes, arquivo.name, regras, documento)
+          }} />
+      ) : (
+        <p role="status" className="cartao p-5 text-sm text-tinta-fraca">{t('revisao.selecaoIndisponivel')}</p>
+      )}
+    </div>
+  )
+}
+
+function ImportacaoNormal() {
   const {
     estado,
     regras,

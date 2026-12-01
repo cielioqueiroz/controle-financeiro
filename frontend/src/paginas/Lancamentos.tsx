@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { porCategoriaDetalhado, porDia } from '../domain/agrupar'
@@ -9,6 +9,7 @@ import { BarraFiltros } from '../ui/BarraFiltros'
 import { ListaPorCategoria } from '../ui/listas/ListaPorCategoria'
 import { ListaPorDia } from '../ui/listas/ListaPorDia'
 import { ListaTodos } from '../ui/listas/ListaTodos'
+import { LinhaTransacao } from '../ui/listas/LinhaTransacao'
 import { EditarCompra } from '../ui/EditarCompra'
 import { ErroCarregar } from '../ui/ErroCarregar'
 import { useT } from '../i18n/IdiomaProvider'
@@ -25,7 +26,7 @@ type Props = {
 export function Lancamentos({ onAprendeu }: Props) {
   const { t } = useT()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const { txs, resumo, carregando, erro, vazio, filtros, setFiltros } = useRecorte()
   // Chegar com `cat` ou `q` na URL é chegar procurando: veio do clique numa
   // fatia do donut, ou de um link salvo. A vista "por categoria" ignoraria os
@@ -35,12 +36,25 @@ export function Lancamentos({ onAprendeu }: Props) {
     filtros.categoria || filtros.busca || params.get('vista') === 'todos' ? 'todos' : 'categoria',
   )
   const [editando, setEditando] = useState<TransacaoSalva | null>(null)
-  const { recarregar, aplicarEdicao } = useDados()
+  const { todas, recarregar, aplicarEdicao } = useDados()
+  const transacaoId = params.get('transacao')
+  const selecionada = transacaoId ? todas?.find((tx) => tx.id === transacaoId) : undefined
+  const tituloSelecao = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (transacaoId && !carregando && !erro) tituloSelecao.current?.focus()
+  }, [transacaoId, carregando, erro])
 
   function abrirDocumento(id: string) {
     const proxima = new URLSearchParams(params)
+    proxima.delete('transacao')
     proxima.set('documento', id)
     navigate(`/faturas?${proxima.toString()}`)
+  }
+
+  function limparSelecao() {
+    const proxima = new URLSearchParams(params)
+    proxima.delete('transacao')
+    setParams(proxima, { replace: true })
   }
 
   const grupos = useMemo(() => vista === 'categoria' ? porCategoriaDetalhado(txs) : [], [txs, vista])
@@ -48,13 +62,33 @@ export function Lancamentos({ onAprendeu }: Props) {
 
   return (
     <div className="mt-6">
-      <BarraFiltros />
+      {!transacaoId && <BarraFiltros />}
 
       <div className="cartao">
         {carregando ? (
           <p className="px-6 py-16 text-center text-sm text-tinta-fraca">{t('docs.carregando')}</p>
         ) : erro ? (
           <ErroCarregar mensagem={t(erro)} onTentar={recarregar} />
+        ) : transacaoId ? (
+          <section>
+            <header className="flex flex-wrap items-center justify-between gap-x-3 border-b border-carvao-800 px-4 py-2 sm:px-5">
+              <h2 ref={tituloSelecao} tabIndex={-1} className="text-xs uppercase tracking-widest text-tinta-tenue">
+                {t('lancamentos.transacaoSelecionada')}
+              </h2>
+              <button type="button" className="acao-painel" onClick={limparSelecao}>
+                {t('lancamentos.voltarAoRecorte')}
+              </button>
+            </header>
+            {selecionada ? (
+              <ul className="py-2">
+                <LinhaTransacao t={selecionada} onEditar={setEditando} onVerDocumento={(tx) => abrirDocumento(tx.document_id)} mostrarCategoria />
+              </ul>
+            ) : (
+              <p role="status" className="px-6 py-10 text-center text-sm text-tinta-fraca">
+                {t('lancamentos.transacaoAusente')}
+              </p>
+            )}
+          </section>
         ) : vazio ? (
           <p className="px-6 py-16 text-center text-sm text-tinta-fraca">
             {t('estado.vazioCorpo')}

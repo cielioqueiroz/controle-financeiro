@@ -59,6 +59,7 @@ function inicioDaJanela(fim: number, txs: TxAgrupavel[]): number {
 }
 
 export type TxFolego = TxAgrupavel & {
+  id?: string
   bank?: string
   account_id?: string | null
   doc_type?: string
@@ -75,11 +76,12 @@ type FonteFolego = {
 
 type Intervalo = { inicio: string; fim: string }
 
-export type DetalheFolego =
+export type DetalheFolego = (
   | { tipo: 'saldo-desalinhado'; fonte: FonteFolego; data: string; referencia: string }
   | ({ tipo: 'extrato' | 'ciclo'; fonte: FonteFolego } & Intervalo)
   | { tipo: 'saldo-a-comprovar' | 'saldo-divergente' | 'fechamento' | 'total-a-pagar' | 'quitacao' | 'transacao-sem-ciclo'; fonte: FonteFolego; data: string }
   | ({ tipo: 'historico-minimo' | 'sem-gasto' } & Intervalo)
+) & { documentoId?: string; transacaoId?: string; conferirHistorico?: boolean }
 
 type EstimativaFolego =
   | { referencia: string; folego: Folego; reservaCartoesCents: number | null }
@@ -131,6 +133,7 @@ export function estimarFolego(
       motivo: 'datas-diferentes',
       detalhes: saldos.filter((saldo) => saldo.date !== referencia).map((saldo) => ({
         tipo: 'saldo-desalinhado', fonte: fonteDoSaldo(saldo), data: saldo.date, referencia,
+        documentoId: saldo.documentId,
       })),
     }
   }
@@ -188,7 +191,11 @@ export function estimarFolego(
     if (tx.doc_type === 'fatura') {
       if (!tx.document_id || !idsDasFaturas.has(tx.document_id)
         || tx.account_id !== faturaPorId.get(tx.document_id)?.account_id) {
-        detalhesCartoes.push({ tipo: 'transacao-sem-ciclo', fonte: fonteDaTransacao(tx, documentosPorId), data: tx.date })
+        detalhesCartoes.push({
+          tipo: 'transacao-sem-ciclo', fonte: fonteDaTransacao(tx, documentosPorId), data: tx.date,
+          documentoId: tx.document_id && faturaPorId.has(tx.document_id) ? tx.document_id : undefined,
+          transacaoId: tx.id,
+        })
       }
       continue
     }
@@ -197,7 +204,9 @@ export function estimarFolego(
     const faturaPaga = tx.vinculo_document_id && faturaPorId.get(tx.vinculo_document_id)
     const periodoPago = faturaPaga ? intervaloDeclarado(faturaPaga) : null
     if (reservaCartoesCents === null || !periodoPago || periodoPago.fim >= referencia) {
-      detalhesCartoes.push({ tipo: 'quitacao', fonte: fonteDaTransacao(tx, documentosPorId), data: tx.date })
+      detalhesCartoes.push({
+        tipo: 'quitacao', fonte: fonteDaTransacao(tx, documentosPorId), data: tx.date, transacaoId: tx.id,
+      })
     }
   }
   if (detalhesCartoes.length || (faturasDaJanela.length && reservaCartoesCents === null)) {
@@ -213,17 +222,24 @@ export function estimarFolego(
   const detalhesExtratos: DetalheFolego[] = []
   for (const tx of txsDaJanela) {
     if (tx.kind === 'expense' && tx.doc_type !== 'fatura' && !contasComSaldo.has(tx.account_id ?? null)) {
-      detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte: fonteDaTransacao(tx, documentosPorId), data: referencia })
+      detalhesExtratos.push({
+        tipo: 'saldo-a-comprovar', fonte: fonteDaTransacao(tx, documentosPorId), data: referencia,
+        documentoId: tx.document_id && documentosPorId.has(tx.document_id) ? tx.document_id : undefined,
+      })
     }
   }
   for (const extrato of extratos) {
     if (!contasComSaldo.has(extrato.account_id)) {
-      detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte: fonteDoDocumento(extrato), data: referencia })
+      detalhesExtratos.push({
+        tipo: 'saldo-a-comprovar', fonte: fonteDoDocumento(extrato), data: referencia, documentoId: extrato.id,
+      })
     }
   }
   for (const saldo of saldos) {
     const fonte = fonteDoSaldo(saldo)
-    if (saldo.accountId === null) detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte, data: referencia })
+    if (saldo.accountId === null) {
+      detalhesExtratos.push({ tipo: 'saldo-a-comprovar', fonte, data: referencia, documentoId: saldo.documentId })
+    }
     const daConta = extratos.filter((doc) => doc.account_id === saldo.accountId)
     const intervalos = daConta.flatMap((doc) => intervaloDeclarado(doc) ?? [])
     if (!intervalosCobremPeriodo(intervalos, inicioIso, referencia)) {
@@ -231,9 +247,13 @@ export function estimarFolego(
         detalhesExtratos.push({ tipo: 'extrato', fonte, ...lacuna })
       }
     }
-    if (daConta.some((doc) => doc.period_end === referencia && doc.end_balance_cents != null
-      && doc.end_balance_cents !== saldo.balanceCents)) {
-      detalhesExtratos.push({ tipo: 'saldo-divergente', fonte, data: referencia })
+    const divergentes = daConta.filter((doc) => doc.period_end === referencia && doc.end_balance_cents != null
+      && doc.end_balance_cents !== saldo.balanceCents)
+    if (divergentes.length) {
+      detalhesExtratos.push({
+        tipo: 'saldo-divergente', fonte, data: referencia,
+        documentoId: divergentes.length === 1 ? divergentes[0].id : undefined,
+      })
     }
   }
   if (detalhesExtratos.length) {
@@ -252,7 +272,7 @@ function reservaDosCartoes(
   const detalhes: DetalheFolego[] = []
   for (const fatura of faturas) {
     if (!fatura.id || !fatura.account_id) {
-      detalhes.push({ tipo: 'fechamento', fonte: fonteDoDocumento(fatura), data: referencia })
+      detalhes.push({ tipo: 'fechamento', fonte: fonteDoDocumento(fatura), data: referencia, documentoId: fatura.id })
       continue
     }
     const daConta = porConta.get(fatura.account_id) ?? []
@@ -265,10 +285,13 @@ function reservaDosCartoes(
     const fonte = fonteDoDocumento(daConta[0])
     const intervalos: Intervalo[] = []
     const fechamento = []
+    let faltaConferirFechamento = false
     for (const fatura of daConta) {
       const intervalo = intervaloDeclarado(fatura)
       if (!intervalo || !fatura.fechamento_conferido) {
-        detalhes.push({ tipo: 'fechamento', fonte, data: intervalo?.fim ?? referencia })
+        const data = intervalo?.fim ?? referencia
+        if (data === referencia) faltaConferirFechamento = true
+        detalhes.push({ tipo: 'fechamento', fonte, data, documentoId: fatura.id })
         continue
       }
       intervalos.push(intervalo)
@@ -280,12 +303,16 @@ function reservaDosCartoes(
       }
     }
     if (fechamento.length !== 1) {
-      detalhes.push({ tipo: 'fechamento', fonte, data: referencia })
+      if (fechamento.length > 1 || !faltaConferirFechamento) {
+        detalhes.push({
+          tipo: 'fechamento', fonte, data: referencia, conferirHistorico: fechamento.length > 1 || undefined,
+        })
+      }
       continue
     }
     const total = fechamento[0].declared_total
     if (total == null || !Number.isSafeInteger(total)) {
-      detalhes.push({ tipo: 'total-a-pagar', fonte, data: referencia })
+      detalhes.push({ tipo: 'total-a-pagar', fonte, data: referencia, documentoId: fechamento[0].id })
       continue
     }
     reserva += Math.max(0, total)
