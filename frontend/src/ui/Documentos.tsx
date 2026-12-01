@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { chaveDeErro } from '../lib/erro-usuario'
 import { puxarDocumentos, type DocumentoSalvo } from '../aplicacao/consultas/documentos'
@@ -107,19 +107,21 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
   const [apagandoTudo, setApagandoTudo] = useState(false)
   const [ocupado, setOcupado] = useState(false)
 
-  async function carregar() {
-    setErro(null)
-    try {
-      setDocs(await carregarDocumentos())
-    } catch (e) {
-      setErro(chaveDeErro(e, 'docs.toastListaFalha', 'documentos'))
-    }
-  }
+  const receberDocumentos = useCallback((vivo: () => boolean) => carregarDocumentos().then(
+    (documentos) => { if (vivo()) setDocs(documentos) },
+    (e: unknown) => { if (vivo()) setErro(chaveDeErro(e, 'docs.toastListaFalha', 'documentos')) },
+  ), [carregarDocumentos])
 
   useEffect(() => {
-    carregar()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    let vivo = true
+    void receberDocumentos(() => vivo)
+    return () => { vivo = false }
+  }, [receberDocumentos])
+
+  function carregar() {
+    setErro(null)
+    return receberDocumentos(() => true)
+  }
 
   async function apagar(id: string) {
     setOcupado(true)
@@ -187,15 +189,15 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
   const [escolhidos, setEscolhidos] = useState<Map<string, boolean>>(new Map())
   const compSelecionada = docs?.find((d) => d.id === documentoSelecionado)
   const mesSelecionado = compSelecionada ? competenciaDoc(compSelecionada) : null
-  useEffect(() => {
-    if (mesSelecionado === null) return
-    setEscolhidos((atual) => {
-      if (!atual.has(mesSelecionado)) return atual
-      const proximo = new Map(atual)
+  const [selecaoAnterior, setSelecaoAnterior] = useState({ documentoSelecionado, mesSelecionado })
+  if (selecaoAnterior.documentoSelecionado !== documentoSelecionado || selecaoAnterior.mesSelecionado !== mesSelecionado) {
+    setSelecaoAnterior({ documentoSelecionado, mesSelecionado })
+    if (mesSelecionado !== null && escolhidos.has(mesSelecionado)) {
+      const proximo = new Map(escolhidos)
       proximo.delete(mesSelecionado)
-      return proximo
-    })
-  }, [documentoSelecionado, mesSelecionado])
+      setEscolhidos(proximo)
+    }
+  }
   // O grupo sem período (`''`) também começa aberto: é anomalia, e fechado
   // no fim da lista ele escondeu o extrato do Bradesco de outubro/2026.
   const aberto = (comp: string) =>

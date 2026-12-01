@@ -137,6 +137,21 @@ describe('Documentos — meses recolhíveis', () => {
     expect(mes(/^junho de 2026/i)).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('reabre o mês ao selecionar seu documento e permite fechá-lo novamente', async () => {
+    const props = { onMudou: vi.fn(), contagem: null }
+    const { rerender } = render(<ConteudoDocumentos {...props} />)
+    await screen.findByText(/agosto de 2026/i)
+    const junho = /^junho de 2026/i
+    await userEvent.click(mes(junho))
+    await userEvent.click(mes(junho))
+    expect(mes(junho)).toHaveAttribute('aria-expanded', 'false')
+
+    rerender(<ConteudoDocumentos {...props} documentoSelecionado="jun" />)
+    expect(mes(junho)).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(mes(junho))
+    expect(mes(junho)).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('fechar todos fecha os meses', async () => {
     montar()
     await screen.findByText(/agosto de 2026/i)

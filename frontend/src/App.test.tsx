@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import * as sessaoRemota from './lib/sessao-remota'
 import { guardarEmailReset, marcarTutorialVisto } from './lib/perfil'
 
 // C1: o fluxo de recuperação de senha (aberto via ?token= na URL) tinha que
@@ -114,6 +115,21 @@ beforeEach(() => {
   localStorage.clear()
   marcarTutorialVisto()
   window.history.replaceState({}, '', '/')
+})
+
+it('preserva a sessão confirmada pelo SDK quando a leitura inicial termina depois', async () => {
+  authMocks.setSessaoAtiva(true)
+  let concluir!: (valor: false) => void
+  const leitura = new Promise<false>((resolve) => { concluir = resolve })
+  const remota = vi.spyOn(sessaoRemota, 'usuarioDaSessao').mockReturnValueOnce(leitura)
+  try {
+    render(<App />)
+    expect(await screen.findByText('DASHBOARD_STUB')).toBeVisible()
+    await act(async () => concluir(false))
+    expect(screen.getByText('DASHBOARD_STUB')).toBeVisible()
+  } finally {
+    remota.mockRestore()
+  }
 })
 
 async function preencherEEnviarNovaSenha(usuario: ReturnType<typeof userEvent.setup>) {
