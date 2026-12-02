@@ -1,9 +1,10 @@
 import { useMemo, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { agregar, evolucaoMensal, maioresSaidas, porEstabelecimento } from '../domain/agrupar'
+import { agregar, composicaoDoNumero, evolucaoMensal, maioresSaidas, porEstabelecimento, type NumeroDoResumo } from '../domain/agrupar'
 import { gastosAtipicos } from '../domain/atipicos'
 import { analisarRelatorio, type JanelaRelatorio } from '../domain/relatorios'
+import { temaDoBanco } from '../domain/banks'
 import { fluxoDoPeriodo } from '../domain/fluxo-periodo'
 import { mesAbrev } from '../domain/normalize/data'
 import { formatarPct } from '../domain/normalize/percentual'
@@ -15,6 +16,8 @@ import { GraficoCategorias } from '../ui/graficos/GraficoCategorias'
 import { GraficoFluxo } from '../ui/graficos/GraficoFluxo'
 import { GraficoFluxoPeriodo } from '../ui/graficos/GraficoFluxoPeriodo'
 import { TransacoesDoMes } from '../ui/TransacoesDoMes'
+import { CartoesDosBancos } from '../ui/CartoesDosBancos'
+import { BotaoComposicao } from '../ui/BotaoComposicao'
 import { Cartao } from '../ui/Cartao'
 import { CarregandoPainel } from '../ui/CarregandoPainel'
 import { EstadoVazio } from '../ui/EstadoVazio'
@@ -30,7 +33,23 @@ import { caixaDeTitulo, nomeExibido } from '../domain/normalize/descricao'
 
 /** `categorias` é a lista de slugs separada por vírgula: o "Outras" e os
  *  estornos do fluxo do período abrem mais de uma categoria de uma vez. */
-type Detalhe = { tipo: 'categoria' | 'categorias' | 'estabelecimento' | 'transacao'; chave: string }
+type Detalhe = { tipo: 'categoria' | 'categorias' | 'estabelecimento' | 'transacao' | 'banco'; chave: string }
+  | { tipo: 'numero'; chave: NumeroDoResumo }
+
+const NUMEROS = {
+  entradas: { titulo: 'relatorios.receitas', descricao: 'dash.composicaoEntradas' },
+  gasto: { titulo: 'relatorios.despesas', descricao: 'dash.composicaoGasto' },
+  resultado: { titulo: 'relatorios.resultado', descricao: 'dash.composicaoResultado' },
+} as const
+
+function detalheDaUrl(tipo: string | null, chave: string | null): Detalhe | null {
+  if (!chave) return null
+  if (tipo === 'numero' && (chave === 'entradas' || chave === 'gasto' || chave === 'resultado')) return { tipo, chave }
+  if (tipo === 'categoria' || tipo === 'categorias' || tipo === 'estabelecimento' || tipo === 'transacao' || tipo === 'banco') {
+    return { tipo, chave }
+  }
+  return null
+}
 
 function rotuloMes(competencia: string): string {
   const [ano, mes] = competencia.split('-').map(Number)
@@ -51,10 +70,7 @@ export function Relatorios() {
   const { visiveis, carregando, erro, setFiltros, compAtiva, filtros } = useRecorte()
   const [search, setSearch] = useSearchParams()
   const navigate = useNavigate()
-  const tipoDetalhe = search.get('detalhe')
-  const chaveDetalhe = search.get('item')
-  const detalhe: Detalhe | null = chaveDetalhe && (tipoDetalhe === 'categoria' || tipoDetalhe === 'categorias' || tipoDetalhe === 'estabelecimento' || tipoDetalhe === 'transacao')
-    ? { tipo: tipoDetalhe, chave: chaveDetalhe } : null
+  const detalhe = detalheDaUrl(search.get('detalhe'), search.get('item'))
   const gatilhoDetalhe = useRef<HTMLElement | null>(null)
   const tituloRelatorio = useRef<HTMLHeadingElement>(null)
 
@@ -119,17 +135,35 @@ export function Relatorios() {
     const ids = new Set(atipicos.map((tx) => tx.id))
     return agregar(txs.filter((tx) => !ids.has(tx.id)))
   }, [semAtipicos, atipicos, txs, resumo])
+  const composicoes = useMemo(() => ({
+    entradas: composicaoDoNumero(txs, 'entradas'),
+    gasto: composicaoDoNumero(txs, 'gasto'),
+    resultado: composicaoDoNumero(txs, 'resultado'),
+  }), [txs])
+  const numeroSelecionado = detalhe?.tipo === 'numero' ? detalhe.chave : null
+  const composicao = numeroSelecionado ? composicoes[numeroSelecionado]
+    : detalhe?.tipo === 'banco' ? composicaoDoNumero(txs.filter((tx) => tx.bank === detalhe.chave), 'entradas') : null
+
+  function botaoComposicao(numero: NumeroDoResumo) {
+    if (!composicoes[numero].itens.length) return null
+    const aberta = numeroSelecionado === numero
+    return <BotaoComposicao rotulo={t(NUMEROS[numero].titulo)} aberta={aberta}
+      onAlternar={() => aberta ? fecharDetalhe() : abrirDetalhe({ tipo: 'numero', chave: numero })} />
+  }
+
   const intervalo = relatorio ? `${rotuloMes(relatorio.atual.inicio)} — ${rotuloMes(relatorio.atual.fim)}` : ''
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
   const variacaoGasto = relatorio?.variacaoGasto ?? null
-  const transacoesDetalhe = txs.filter((tx) => tx.kind === 'expense' && detalhe && (
+  const transacoesDetalhe = composicao?.itens ?? txs.filter((tx) => tx.kind === 'expense' && detalhe && (
     detalhe.tipo === 'categoria' ? (tx.category_slug ?? 'outros') === detalhe.chave :
     detalhe.tipo === 'categorias' ? detalhe.chave.split(',').includes(tx.category_slug ?? 'outros') :
     detalhe.tipo === 'estabelecimento' ? normalizeMerchant(tx.description) === detalhe.chave : tx.id === detalhe.chave
   ))
   const tituloDetalhe = detalhe && transacoesDetalhe.length > 0
-    ? detalhe.tipo === 'categoria' ? nomeCategoria(categoria(detalhe.chave))
+    ? detalhe.tipo === 'numero' ? t(NUMEROS[detalhe.chave].titulo)
+      : detalhe.tipo === 'banco' ? temaDoBanco(detalhe.chave).nome
+      : detalhe.tipo === 'categoria' ? nomeCategoria(categoria(detalhe.chave))
       : detalhe.tipo === 'categorias' ? detalhe.chave.split(',').map((slug) => nomeCategoria(categoria(slug))).join(', ')
       : detalhe.tipo === 'estabelecimento' ? estabelecimentos.find((item) => item.merchant === detalhe.chave)?.rotulo ?? caixaDeTitulo(normalizeMerchant(transacoesDetalhe[0].description))
         : nomeExibido(transacoesDetalhe[0])
@@ -146,6 +180,9 @@ export function Relatorios() {
     const [ano, mes] = competencia.split('-').map(Number)
     setFiltros({ periodo: 'mes', ref: new Date(ano, (mes ?? 1) - 1, 1) })
   }
+
+  const cartoesDosBancos = <CartoesDosBancos documentos={docsDoRecorte} competencia={compAtiva} competencias={competencias}
+    onSelecionarCompetencia={selecionarMes} className="cartao screen-only p-4 sm:p-5" />
 
   return (
     <div className="pilha-paineis mt-6 pb-8">
@@ -181,11 +218,14 @@ export function Relatorios() {
       ) : erro ? (
         <ErroCarregar mensagem={t(erro)} onTentar={recarregar} />
       ) : !relatorio || !resumo ? (
-        <EstadoVazio
-          titulo={t('estado.vazioTitulo')}
-          descricao={t('relatorios.semDados')}
-          acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
-        />
+        <>
+          <EstadoVazio
+            titulo={t('estado.vazioTitulo')}
+            descricao={t('relatorios.semDados')}
+            acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
+          />
+          {cartoesDosBancos}
+        </>
       ) : (
         <>
           <Procedencia txs={txs} periodo={intervalo} />
@@ -193,12 +233,13 @@ export function Relatorios() {
             foraDaJanela={relatorio.foraDaJanela} />
           <section aria-label={t('relatorios.resumoAria')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Cartao as="article">
-              <p className="rotulo">{t('relatorios.receitas')}</p>
+              <h3 className="rotulo">{t('relatorios.receitas')}</h3>
               <p className="tabular mt-3 text-2xl text-credito">{dinheiro(resumo.entradasCents)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">{t('relatorios.mesesContagem', { n: relatorio.atual.mesesComDados, total: janela })}</p>
+              {botaoComposicao('entradas')}
             </Cartao>
             <Cartao as="article">
-              <p className="rotulo">{t('relatorios.despesas')}</p>
+              <h3 className="rotulo">{t('relatorios.despesas')}</h3>
               <p className="tabular mt-3 text-2xl text-debito">{dinheiro(resumo.gastoCents)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">
                 {variacaoGasto === null ? t('relatorios.semComparacao')
@@ -206,16 +247,18 @@ export function Relatorios() {
                     : <VariacaoEmReais diferencaCents={variacaoGasto.diferencaCents} />}
               </p>
               <DetalheGasto consumoCents={resumo.consumoCents} dividasCents={resumo.dividasCents} />
+              {botaoComposicao('gasto')}
             </Cartao>
-            <Cartao as="article">
-              <p className="rotulo">{t('relatorios.resultado')}</p>
-              <p className={`tabular mt-3 text-2xl ${resumo.saldoCents < 0 ? 'text-falha' : 'text-tinta'}`}>
+            <Cartao as="article" className="border-t-2 border-t-marca">
+              <h3 className="rotulo">{t('relatorios.resultado')}</h3>
+              <p className={`tabular mt-3 break-words text-2xl ${resumo.saldoCents < 0 ? 'text-falha' : 'text-tinta'}`}>
                 {dinheiro(resumo.saldoCents)}
               </p>
               <p className="mt-1 text-xs text-tinta-fraca">{t('relatorios.resultadoDescricao')}</p>
+              {botaoComposicao('resultado')}
             </Cartao>
             <Cartao as="article">
-              <p className="rotulo">{t('relatorios.taxaEconomia')}</p>
+              <h3 className="rotulo">{t('relatorios.taxaEconomia')}</h3>
               <p className={`tabular mt-3 text-2xl ${taxaAtual !== null && taxaAtual < 0 ? 'text-debito' : 'text-credito'}`}>{percentual(taxaAtual)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">
                 {taxaAnterior === null ? t(relatorio.comparavel ? 'relatorios.semBaseEntradas' : 'relatorios.semComparacao') : t('relatorios.comparadoAnterior', { valor: percentual(taxaAnterior) })}
@@ -223,15 +266,24 @@ export function Relatorios() {
             </Cartao>
           </section>
 
+          {detalhe && transacoesDetalhe.length > 0 && <DetalheRelatorio key={`${detalhe.tipo}:${detalhe.chave}`} titulo={tituloDetalhe}
+            txs={transacoesDetalhe} periodo={intervalo} contribuicao={composicao?.contribuicao}
+            descricao={numeroSelecionado ? t(NUMEROS[numeroSelecionado].descricao) : detalhe.tipo === 'banco' ? t('dash.composicaoEntradas') : undefined}
+            onFechar={fecharDetalhe} onVerDocumento={abrirDocumento} />}
+
           <Cartao>
             <GraficoFluxo serie={serie} competencias={competencias} ativo={compAtiva} onSelecionar={selecionarMes} />
             {serie.some((ponto) => ponto.competencia === compAtiva) && <TransacoesDoMes competencia={compAtiva} />}
           </Cartao>
 
+          {cartoesDosBancos}
+
           {fluxo && (
             <Cartao>
               <GraficoFluxoPeriodo fluxo={fluxo} onAbrir={(slugs) => abrirDetalhe(slugs.length === 1
-                ? { tipo: 'categoria', chave: slugs[0] } : { tipo: 'categorias', chave: slugs.join(',') })} />
+                ? { tipo: 'categoria', chave: slugs[0] } : { tipo: 'categorias', chave: slugs.join(',') })}
+                onAbrirBanco={(banco) => abrirDetalhe({ tipo: 'banco', chave: banco })}
+                onAbrirResultado={() => abrirDetalhe({ tipo: 'numero', chave: 'resultado' })} />
             </Cartao>
           )}
 
@@ -285,9 +337,6 @@ export function Relatorios() {
               </div>
             </Cartao>
           </div>
-
-          {detalhe && transacoesDetalhe.length > 0 && <DetalheRelatorio key={`${detalhe.tipo}:${detalhe.chave}`} titulo={tituloDetalhe}
-            txs={transacoesDetalhe} periodo={intervalo} onFechar={fecharDetalhe} onVerDocumento={abrirDocumento} />}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Cartao>

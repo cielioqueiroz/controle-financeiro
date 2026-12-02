@@ -576,20 +576,35 @@ function PreviaDocumento() {
 /** A lista de documentos com três meses, para medir os meses recolhíveis:
  *  sem banco, a consulta de verdade devolve vazio. */
 function PreviaMeses() {
+  const [params, setParams] = useSearchParams()
   const doc = (id: string, bank: DocumentoSalvo['bank'], doc_type: DocumentoSalvo['doc_type'], period_end: string): DocumentoSalvo => ({
-    id, bank, doc_type, filename: `${id}.pdf`, imported_at: '2026-10-16T12:00:00Z',
+    id, bank, doc_type, account_id: `${bank}-${doc_type}-1`, filename: `${id}.pdf`, imported_at: '2026-10-16T12:00:00Z',
     period_start: `${period_end.slice(0, 7)}-01`, period_end,
-    declared_total: null, declared_income: null, declared_expense: null, conferencia: null,
+    declared_total: doc_type === 'fatura' ? 125400 : null,
+    end_balance_cents: doc_type === 'extrato' ? 257050 : null,
+    ...(doc_type === 'extrato' ? { coverage_start: `${period_end.slice(0, 7)}-01`, coverage_end: period_end } : {}),
+    declared_income: null, declared_expense: null, conferencia: null,
   })
   const documentos = [
     doc('out-mp', 'mercadopago', 'fatura', '2026-10-16'), doc('out-br', 'bradesco', 'extrato', '2026-10-31'),
+    { ...doc('out-br-2', 'bradesco', 'extrato', '2026-10-20'), account_id: 'bradesco-extrato-2', end_balance_cents: 129900 },
     doc('set-mp', 'mercadopago', 'fatura', '2026-09-16'), doc('set-br', 'bradesco', 'extrato', '2026-09-30'),
     doc('set-bf', 'bradesco', 'fatura', '2026-09-10'), doc('ago-nu', 'nubank', 'fatura', '2026-08-20'),
   ]
   const contagem = new Map(documentos.map((d, i) => [d.id, { qtd: 10 + i, totalCents: 82076 + i * 41500 }]))
   return (
     <div className="mx-auto max-w-3xl">
-      <ConteudoDocumentos onMudou={() => {}} contagem={contagem} carregarDocumentos={async () => documentos} />
+      <ConteudoDocumentos onMudou={() => {}} contagem={contagem} carregarDocumentos={async () => documentos}
+        competenciaBancos={params.get('competencia')} onSelecionarCompetenciaBancos={(competencia) => {
+          const proximos = new URLSearchParams(params)
+          proximos.set('competencia', competencia)
+          setParams(proximos)
+        }}
+        documentoSelecionado={params.get('documento')} onVerDocumento={(id) => {
+          const proximos = new URLSearchParams(params)
+          proximos.set('documento', id)
+          setParams(proximos)
+        }} />
     </div>
   )
 }
@@ -694,7 +709,7 @@ const saldosPrevia = amostraPrevia === 'caixa-com-cartao' ? [caixaExemplo, fatur
     total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null,
   }
 }) : amostraPrevia === 'saldo' ? [
-  { id: 'doc-demo', account_id: 'conta-demo-1', bank: 'nubank', period_end: '2026-07-31', end_balance_cents: 125000 },
+  { id: 'doc-demo', account_id: 'conta-demo-1', bank: 'nubank', period_start: '2026-07-02', period_end: '2026-07-31', end_balance_cents: 125000 },
   { id: 'demo-2026-06', account_id: 'conta-demo-2', bank: 'bradesco', period_end: '2026-06-30', end_balance_cents: -2400000 },
   { id: 'demo-2026-05', account_id: 'conta-demo-3', bank: 'bb', period_end: '2026-05-31', end_balance_cents: 300334 },
 ].map((doc) => ({ ...doc, doc_type: 'extrato', declared_total: null, total_open_balance: null, next_invoice_balance: null, next_close_date: null, future_installments_total: null }))

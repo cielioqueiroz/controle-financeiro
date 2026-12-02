@@ -58,6 +58,32 @@ JORNADAS = [
     ("mes-e-categorias-claro", "/demo.html?tela=painel&ref=2026-06&tema=claro",
      [("escolher-mes", "2026-07"), ("expandir", "Explorar o período"), ("focar-botao-parcial", "Supermercado")],
      [("mes-escolhido", "2026-07"), ("ver-texto", "Onde você gastou"), ("focado-botao-parcial", "Supermercado")], 6),
+    ("faturas-contas", "/demo.html?tela=documentos&amostra=meses",
+     [("ativar-cartao-banco", "Bradesco")],
+     [("ver-secao", "cartoes-bancos"), ("ver-texto", "Conta corrente · Conta 2"),
+      ("ver-texto", "Cobertura parcial do extrato"), ("ver-texto", "R$ 1.299,00")], 4),
+    ("faturas-contas-claro", "/demo.html?tela=documentos&amostra=meses&tema=claro",
+     [("ativar-cartao-banco", "Bradesco")],
+     [("ver-secao", "cartoes-bancos"), ("ver-texto", "Conta corrente · Conta 2"),
+      ("ver-texto", "Cobertura parcial do extrato"), ("ver-texto", "R$ 1.299,00")], 4),
+    ("painel-bancos", "/demo.html?tela=painel&amostra=saldo&p=mes&ref=2026-07",
+     [("ativar-cartao-banco", "Nubank")],
+     [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
+    ("painel-bancos-claro", "/demo.html?tela=painel&amostra=saldo&p=mes&ref=2026-07&tema=claro",
+     [("ativar-cartao-banco", "Nubank")],
+     [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
+    ("relatorios-resultado", "/demo.html?tela=relatorios&janela=3",
+     [("clicar", "De onde vem Resultado"), ("expandir-documento", "")],
+     [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Ver documento importado")], 4),
+    ("relatorios-resultado-claro", "/demo.html?tela=relatorios&janela=3&tema=claro",
+     [("clicar", "De onde vem Resultado"), ("expandir-documento", "")],
+     [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Ver documento importado")], 4),
+    ("relatorios-contas", "/demo.html?tela=relatorios&amostra=extrato-parcial&janela=3&ref=2026-07",
+     [("ativar-cartao-banco", "Nubank")],
+     [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
+    ("relatorios-contas-claro", "/demo.html?tela=relatorios&amostra=extrato-parcial&janela=3&ref=2026-07&tema=claro",
+     [("ativar-cartao-banco", "Nubank")],
+     [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
     ("vinculos-documentados", "/demo.html?tela=documentos&amostra=vinculos",
      [("ativar-resumo", "Conferir vínculos entre documentos")],
      [("ver-texto", "Pagamento no extrato"), ("ver-texto", "PIX recebido")], 6),
@@ -123,13 +149,13 @@ JORNADAS = [
      [("ver-path", "/faturas"), ("focado-resumo", "Ver dados do documento")], 6),
     # U7: o detalhe "deste valor" aberto por um numero do cabecalho do Painel.
     ("painel-composicao-gasto", "/demo.html?tela=painel",
-     [("clicar", "De onde vem: Gasto real"), ("expandir-documento", "")],
+     [("clicar", "De onde vem Gasto real"), ("expandir-documento", "")],
      [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Ver documento importado")], 6),
     ("painel-composicao-resultado-claro", "/demo.html?tela=painel&tema=claro",
-     [("clicar", "De onde vem: Resultado"), ("expandir-documento", "")],
+     [("clicar", "De onde vem Resultado"), ("expandir-documento", "")],
      [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Fechar")], 6),
     ("painel-composicao-documento", "/demo.html?tela=painel",
-     [("clicar", "De onde vem: Entradas"), ("expandir-documento", ""), ("clicar", "Ver documento importado")],
+     [("clicar", "De onde vem Entradas"), ("expandir-documento", ""), ("clicar", "Ver documento importado")],
      [("ver-path", "/faturas"), ("focado-resumo", "Ver dados do documento")], 6),
     # 2.2: a alternancia "Sem atipicos" tira a compra atipica dos graficos.
     ("painel-sem-atipicos", "/demo.html?tela=painel",
@@ -306,8 +332,9 @@ def executar(pagina: Page, passos: list[tuple[str, str]]) -> None:
             pagina.get_by_role("button", name=alvo, exact=True).first.click()
         elif acao == "expandir":
             pagina.locator("summary").filter(has_text=alvo).click()
-        elif acao == "ativar-resumo":
-            resumo = pagina.locator("summary").filter(has_text=alvo)
+        elif acao in ("ativar-resumo", "ativar-cartao-banco"):
+            raiz = pagina.locator('[data-prova="cartoes-bancos"]') if acao == "ativar-cartao-banco" else pagina
+            resumo = raiz.locator("summary").filter(has_text=alvo)
             resumo.focus()
             resumo.press("Enter")
         elif acao == "clicar-parcial":

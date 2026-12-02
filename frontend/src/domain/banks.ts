@@ -75,5 +75,9 @@ export const BANCOS: Record<Bank, BankTheme> = {
  *  Mora aqui, e não em cada componente, porque "o que mostrar para um banco
  *  que não conheço" é uma opinião só. Havia duas até 2026-08-31. */
 export function temaDoBanco(bank: string): BankTheme {
-  return BANCOS[bank as Bank] ?? BANCOS.desconhecido
+  return BANCOS[codigoDoBanco(bank)]
+}
+
+export function codigoDoBanco(bank: string): Bank {
+  return Object.hasOwn(BANCOS, bank) ? bank as Bank : 'desconhecido'
 }

@@ -32,6 +32,8 @@ import { useRecorte } from '../dados/useRecorte'
 import { escreverFiltros } from '../dados/filtros'
 import { BarraFiltros } from '../ui/BarraFiltros'
 import { rotuloPeriodo } from '../dados/periodo'
+import { CartoesDosBancos } from '../ui/CartoesDosBancos'
+import { BotaoComposicao } from '../ui/BotaoComposicao'
 import { Procedencia } from '../ui/Procedencia'
 import { GraficoCategorias } from '../ui/graficos/GraficoCategorias'
 import { GraficoFluxo } from '../ui/graficos/GraficoFluxo'
@@ -457,6 +459,14 @@ export function Painel({ onAprendeu }: Props) {
     }
   }
 
+  const cartoesDosBancos = filtros.periodo === 'mes' && (
+    <CartoesDosBancos
+      documentos={filtros.banco === 'geral' ? docsSaldo : docsSaldo.filter((doc) => doc.bank === filtros.banco)}
+      competencia={compAtiva}
+      className="cartao screen-only p-4 sm:p-5"
+    />
+  )
+
   return (
     <div className="mt-6">
       <BarraFiltros />
@@ -485,7 +495,10 @@ export function Painel({ onAprendeu }: Props) {
         ) : erro ? (
           <ErroCarregar mensagem={t(erro)} onTentar={recarregar} />
         ) : vazio ? (
-          <Vazio />
+          <div className="pilha-paineis">
+            <Vazio />
+            {cartoesDosBancos}
+          </div>
         ) : (
           <>
             <div className="pilha-paineis">
@@ -512,7 +525,7 @@ export function Painel({ onAprendeu }: Props) {
                     <ValorAnimado valor={resumo.gastoCents} />
                   </Tile>
                 </motion.div>
-                <motion.div {...entra(0.19)} className="cartao overflow-hidden">
+                <motion.div {...entra(0.19)} className="cartao overflow-hidden border-t-2 border-t-marca">
                   <Tile
                     rotulo={t('dash.resultado')}
                     destaque
@@ -552,6 +565,8 @@ export function Painel({ onAprendeu }: Props) {
                   />
                 </div>
               )}
+
+              {cartoesDosBancos}
 
               <Diagnosticos itens={diagnosticos} onVerSemCategoria={irParaSemCategoria} />
 
@@ -819,12 +834,11 @@ function Tile({
   composicao?: { aberta: boolean; onAlternar: () => void }
   children: React.ReactNode
 }) {
-  const { t } = useT()
   return (
     <div className="bg-carvao-900 px-6 py-5">
-      <p className="tabular text-xs uppercase tracking-widest text-tinta-tenue">{rotulo}</p>
+      <h2 className="tabular text-xs uppercase tracking-widest text-tinta-tenue">{rotulo}</h2>
       <p
-        className={`tabular mt-1.5 ${destaque ? 'text-xl sm:text-2xl' : 'text-lg sm:text-xl'} text-tinta`}
+        className={`tabular mt-1.5 break-words ${destaque ? 'text-2xl' : 'text-xl'} text-tinta`}
         style={cor ? { color: cor } : undefined}
       >
         {children}
@@ -834,19 +848,7 @@ function Tile({
       )}
       {detalhe}
       {composicao && (
-        <button
-          type="button"
-          onClick={composicao.onAlternar}
-          aria-expanded={composicao.aberta}
-          aria-label={t('dash.deOndeVemAria', { numero: rotulo })}
-          data-prova="composicao-numero"
-          className="screen-only -ml-2 mt-1 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm text-tinta-tenue underline-offset-4 transition-colors hover:text-tinta hover:underline"
-        >
-          {t('dash.deOndeVem')}
-          <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition-transform ${composicao.aberta ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+        <BotaoComposicao rotulo={rotulo} aberta={composicao.aberta} onAlternar={composicao.onAlternar} />
       )}
     </div>
   )
