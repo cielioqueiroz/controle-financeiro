@@ -29,3 +29,14 @@ cuja data original antecede o ciclo entra no fechamento da sua fatura.
 O legado mantém os períodos comprováveis pela forma de leitura do extrato.
 As novas evidências são gravadas em novas importações. A deduplicação
 preserva o documento original se o mesmo PDF for importado de novo.
+
+## Cartões por competência em 2026-12-02
+
+Faturas, Painel mensal e Relatórios compartilham o recorte por banco, conta
+e tipo de documento. Um extrato que cruza meses comprova os dias que cobre
+em cada mês. O valor do saldo aparece na competência da data comprovada
+do fechamento, quando ela coincide com a data associada ao saldo gravado.
+Assim, cada saldo mantém sua própria data e o atalho ao extrato, e um
+documento que só cobre parte do mês continua acessível mesmo quando o saldo
+está indisponível naquele recorte. Contas são numeradas dentro de cada banco
+e tipo, seguindo a mesma ordem da grade de cobertura.

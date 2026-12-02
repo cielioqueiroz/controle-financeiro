@@ -1,4 +1,4 @@
-import { BANCOS } from '../domain/banks'
+import { BANCOS, codigoDoBanco } from '../domain/banks'
 import type { DocumentoSalvo } from '../aplicacao/consultas/documentos'
 import { estadoConferenciaSalva, type EstadoConferenciaSalva } from '../domain/validate/conferencia-salva'
 
@@ -21,12 +21,8 @@ export type CampoFiltroDocumentos = keyof typeof camposFiltroDocumentos
 export const chavesFiltroDocumentos = Object.keys(camposFiltroDocumentos) as CampoFiltroDocumentos[]
 export type FiltrosDocumentos = Partial<Record<CampoFiltroDocumentos, string>>
 
-export function bancoDoDocumento(documento: DocumentoSalvo): string {
-  return Object.hasOwn(BANCOS, documento.bank) ? documento.bank : 'desconhecido'
-}
-
 export function correspondeAosFiltros(documento: DocumentoSalvo, filtros?: FiltrosDocumentos): boolean {
-  return (!filtros?.banco || filtros.banco === bancoDoDocumento(documento))
+  return (!filtros?.banco || filtros.banco === codigoDoBanco(documento.bank))
     && (!filtros?.tipo || filtros.tipo === documento.doc_type)
     && (!filtros?.conferencia || filtros.conferencia === estadoConferenciaSalva(documento.conferencia))
 }

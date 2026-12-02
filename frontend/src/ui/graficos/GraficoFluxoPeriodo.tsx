@@ -16,6 +16,8 @@ type Props = {
   fluxo: FluxoDoPeriodo
   /** Abre as transações de uma ou mais categorias. */
   onAbrir: (slugs: string[]) => void
+  onAbrirBanco?: (banco: string) => void
+  onAbrirResultado?: () => void
 }
 
 const LARGURA = 600
@@ -85,7 +87,7 @@ function caminho(x1: number, y1: number, x2: number, y2: number, altura: number)
  *  o desenho não tem texto (em 375px não haveria onde pôr), e cada nó tem a
  *  cor, o nome, o valor e o percentual na lista. Passar o mouse ou focar uma
  *  linha destaca a faixa dela. */
-export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
+export function GraficoFluxoPeriodo({ fluxo, onAbrir, onAbrirBanco, onAbrirResultado }: Props) {
   const formatBRL = useDinheiro()
   const semMovimento = useReducedMotion()
   const { t } = useT()
@@ -141,6 +143,9 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
 
   function linha(no: Origem | Destino, chave: string, cor: string, nome: string) {
     const slugs = slugsDe(no)
+    const abrir = slugs ? () => onAbrir(slugs)
+      : no.tipo === 'banco' && onAbrirBanco ? () => onAbrirBanco(no.bank)
+        : no.tipo === 'sobrou' || no.tipo === 'faltou' ? onAbrirResultado : undefined
     // A mesma grade da legenda do donut: marca, ícone e nome na primeira
     // linha; valor e percentual embaixo do nome, que em 375px não cabem ao lado.
     const conteudo = <>
@@ -148,16 +153,16 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
       {no.tipo === 'banco'
         ? <LogoBanco bank={no.bank} tamanho="xs" />
         : <span aria-hidden className="w-5 text-center text-sm">{no.tipo === 'categoria' ? no.cat.icone : ''}</span>}
-      <span className="break-words text-tinta-fraca">{nome}</span>{' '}
-      <span className="tabular col-start-3 flex flex-wrap justify-between gap-x-3 text-tinta">{formatBRL(no.valorCents)}{' '}
+      <span className="break-words font-medium text-tinta">{nome}</span>{' '}
+      <span className="tabular col-start-3 flex flex-wrap items-baseline justify-between gap-x-3 text-tinta">{formatBRL(no.valorCents)}{' '}
         <span className="text-xs text-tinta-tenue">{pct(no.valorCents)}</span>
       </span>
     </>
     const classe = 'grid min-h-11 w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-md px-2 py-2 text-left text-sm'
     return (
-      <li key={chave} {...(slugs ? {} : destaque(chave))} className={slugs ? undefined : classe}>
-        {slugs ? (
-          <button type="button" onClick={() => onAbrir(slugs)} {...destaque(chave)}
+      <li key={chave} {...(abrir ? {} : destaque(chave))} className={abrir ? undefined : classe}>
+        {abrir ? (
+          <button type="button" onClick={abrir} {...destaque(chave)}
             onFocus={() => setFoco(chave)} onBlur={() => setFoco(null)}
             className={`${classe} transition-colors hover:bg-afundado focus-visible:bg-afundado`}>
             {conteudo}{' '}
@@ -171,8 +176,8 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir }: Props) {
   return (
     <div className="min-w-0" data-prova="fluxo-periodo">
       <div className="mb-4">
-        <p className="rotulo">{titulo}</p>
-        <p className="mt-1 text-xs text-tinta-fraca">{t('fluxoPeriodo.descricao')}</p>
+        <h3 className="font-display text-lg text-tinta">{titulo}</h3>
+        <p className="mt-1 text-sm text-tinta-fraca">{t('fluxoPeriodo.descricao')}</p>
       </div>
 
       <p aria-hidden="true" className="tabular mb-2 min-h-10 break-words text-sm text-tinta">

@@ -79,7 +79,7 @@ describe('Relatórios — sem atípicos', () => {
     expect(fatiaDoDonut()).toHaveAccessibleName(/R\$\s600,00/)
     expect(screen.getByText(/Fora do gráfico de categorias: 1 compra atípica, R\$ 2\.000,00\./)).toBeInTheDocument()
     expect(destinoDoFluxo()).toHaveAccessibleName(/R\$\s2\.600,00/)
-    expect(screen.getByText('Despesas').parentElement).toHaveTextContent('R$ 2.600,00')
+    expect(screen.getByRole('heading', { name: 'Despesas' }).closest('article')).toHaveTextContent('R$ 2.600,00')
   })
 
   it('o centro do donut não chama de gasto real o total sem atípicos', async () => {

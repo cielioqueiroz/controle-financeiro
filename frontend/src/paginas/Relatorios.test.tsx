@@ -114,6 +114,25 @@ describe('Relatórios — estados e navegação', () => {
     expect(screen.getByRole('region', { name: 'Supermercado' })).toBeInTheDocument()
   })
 
+  it.each([
+    { entrada: 25000, rotulo: 'Sobrou', resultado: 'R$ 150,00' },
+    { entrada: 5000, rotulo: 'Faltou', resultado: '-R$ 50,00' },
+  ])('a composição de $rotulo fecha com o indicador Resultado', async ({ entrada, rotulo, resultado }) => {
+    vi.mocked(puxarTudo).mockResolvedValue([
+      transacao,
+      { ...transacao, id: 'receita', description: 'SALÁRIO', document_id: 'extrato',
+        doc_type: 'extrato', kind: 'income', amount_cents: -entrada },
+    ])
+    abrir('?janela=3')
+    const resumo = await screen.findByRole('region', { name: /resumo/i })
+    const titulo = within(resumo).getByRole('heading', { name: 'Resultado' })
+    expect(titulo.closest('article')).toHaveTextContent(resultado)
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${rotulo}`) }))
+    const detalhe = screen.getByRole('region', { name: 'Resultado' })
+    expect(detalhe).toHaveTextContent(resultado)
+    expect(detalhe.querySelectorAll('details')).toHaveLength(2)
+  })
+
   it('o detalhe de várias categorias junta as transações delas', async () => {
     vi.mocked(puxarTudo).mockResolvedValue([
       transacao,
@@ -267,7 +286,7 @@ describe('Relatórios — consumo e dívidas', () => {
       { ...transacao, id: 'tx-2', description: 'PAGAMENTO EMPRESTIMO', amount_cents: 4165385, category_slug: 'dividas' },
     ])
     abrir('?janela=3')
-    const despesas = (await screen.findByText('Despesas')).closest('article')!
+    const despesas = (await screen.findByRole('heading', { name: 'Despesas' })).closest('article')!
     expect(despesas).toHaveTextContent('R$ 41.753,85')
     expect(within(despesas).getByText('Consumo').parentElement).toHaveTextContent('R$ 100,00')
     expect(within(despesas).getByText('Dívidas').parentElement).toHaveTextContent('R$ 41.653,85')
@@ -276,7 +295,7 @@ describe('Relatórios — consumo e dívidas', () => {
   it('sem dívida, não abre nada', async () => {
     vi.mocked(puxarTudo).mockResolvedValue([transacao])
     abrir('?janela=3')
-    await screen.findByText('Despesas')
+    await screen.findByRole('heading', { name: 'Despesas' })
     expect(screen.queryByText('Consumo')).not.toBeInTheDocument()
   })
 })

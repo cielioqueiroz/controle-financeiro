@@ -99,6 +99,37 @@ function deslocar(competencia: string, meses: number): string {
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`
 }
 
+/** Meses consecutivos, incluindo as lacunas entre documentos. */
+export function competenciasEntre(primeira: string, ultima: string): string[] {
+  const competencias: string[] = []
+  for (let c = primeira; c <= ultima; c = deslocar(c, 1)) competencias.push(c)
+  return competencias
+}
+
+/** Cobertura de uma conta e tipo numa competência, com os documentos que a sustentam. */
+export function coberturaDaCompetencia<T extends DocParaCobertura>(docs: T[], competencia: string, hoje: string) {
+  const inicio = `${competencia}-01`
+  const fim = deslocarDia(`${deslocar(competencia, 1)}-01`, -1)
+  const documentos: T[] = []
+  const intervalos: Intervalo[] = []
+  let haviaDocumento = false
+  for (const doc of docs) {
+    if (!doc.period_end) continue
+    if (doc.period_end < inicio) haviaDocumento = true
+    const intervalo = doc.doc_type === 'extrato' ? intervaloDeclarado(doc) : null
+    const sobrepoe = intervalo && intervalo.inicio <= fim && intervalo.fim >= inicio
+    if (sobrepoe) intervalos.push(intervalo)
+    if (sobrepoe || doc.period_end.startsWith(competencia)) documentos.push(doc)
+  }
+  let dias: CelulaCobertura['dias']
+  if (intervalos.length > 0) dias = intervalosCobremPeriodo(intervalos, inicio, fim) ? 'integral' : 'parcial'
+  else if (documentos.some((doc) => doc.doc_type === 'extrato')) dias = 'nao-declarados'
+
+  const estado: EstadoCobertura = documentos.length > 0 ? 'importado'
+    : !haviaDocumento ? 'antes' : competencia >= hoje ? 'em-curso' : 'faltando'
+  return { documentos, estado, dias }
+}
+
 const ORDEM_BANCO = new Map(Object.keys(BANCOS).map((b, i) => [b, i]))
 const ORDEM_TIPO: Record<string, number> = { fatura: 0, extrato: 1 }
 
@@ -140,32 +171,10 @@ export function coberturaDocumentos(
   let faltando = 0
   const linhas = [...porFonte.entries()].map(([chave, docsDaConta]) => {
     const [bank, docType, id] = chave.split('|')
-    const intervalos = docsDaConta.flatMap((d) => {
-      const intervalo = intervaloDeclarado(d)
-      return intervalo ? [intervalo] : []
-    })
-    const primeira = docsDaConta.map((d) => d.period_end!.slice(0, 7)).sort()[0]
     const celulas = competencias.map((competencia): CelulaCobertura => {
-      const noMes = docsDaConta.filter((d) => d.period_end?.startsWith(competencia))
-      let documentos = noMes.length
-      let dias: CelulaCobertura['dias']
-      if (docType === 'extrato') {
-        const inicio = `${competencia}-01`
-        const fim = deslocarDia(`${deslocar(competencia, 1)}-01`, -1)
-        const noIntervalo = intervalos.filter((i) => i.inicio <= fim && i.fim >= inicio)
-        documentos = docsDaConta.filter((d) => {
-          const i = intervaloDeclarado(d)
-          return d.period_end?.startsWith(competencia) || (i && i.inicio <= fim && i.fim >= inicio)
-        }).length
-        if (noIntervalo.length) dias = intervalosCobremPeriodo(noIntervalo, inicio, fim) ? 'integral' : 'parcial'
-        else if (documentos > 0) dias = 'nao-declarados'
-      }
-      const estado: EstadoCobertura = documentos > 0 ? 'importado'
-        : competencia < primeira ? 'antes'
-          : competencia >= hoje ? 'em-curso'
-            : 'faltando'
+      const { documentos, estado, dias } = coberturaDaCompetencia(docsDaConta, competencia, hoje)
       if (estado === 'faltando') faltando += 1
-      return { competencia, estado, documentos, ...(dias && { dias }) }
+      return { competencia, estado, documentos: documentos.length, ...(dias && { dias }) }
     })
     const conferencias = id && docType === 'extrato'
       ? conferirExtratos(docsDaConta, competencias[0]) : []

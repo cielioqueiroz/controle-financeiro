@@ -125,8 +125,8 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="rotulo">{titulo}</p>
-          <p className="mt-1 text-xs text-tinta-fraca">{t('fluxo.descricao')}</p>
+          <h3 className="font-display text-lg text-tinta">{titulo}</h3>
+          <p className="mt-1 text-sm text-tinta-fraca">{t('fluxo.descricao')}</p>
         </div>
         <div className="flex flex-col items-start gap-1.5 sm:items-end">
           <span className="rotulo">{t('fluxo.modoRotulo')}</span>

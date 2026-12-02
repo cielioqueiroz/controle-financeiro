@@ -107,6 +107,21 @@ describe('página Faturas', () => {
     expect(screen.getAllByText(/1 lançamento.*Gasto real salvo: R\$\s120,00/)).toHaveLength(2)
   })
 
+  it('troca a competência e abre a prova pelo cartão do banco preservando os filtros', async () => {
+    montar('/faturas?docConferencia=confere')
+    const bancos = await screen.findByRole('region', { name: 'Bancos no histórico' })
+    fireEvent.click(within(bancos).getByText('Nubank'))
+    expect(within(bancos).getAllByText('R$ 120,00')).toHaveLength(2)
+    fireEvent.change(within(bancos).getByRole('combobox', { name: 'Competência' }), { target: { value: '2026-07' } })
+    expect(within(bancos).getByText('Faltando')).toBeVisible()
+    expect(within(bancos).queryByText('R$ 120,00')).not.toBeInTheDocument()
+    fireEvent.change(within(bancos).getByRole('combobox', { name: 'Competência' }), { target: { value: '2026-06' } })
+    fireEvent.click(within(bancos).getByRole('button', { name: 'Abrir fatura' }))
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('?docConferencia=confere&competencia=2026-06&documento=doc-3')
+    const selecao = await screen.findByRole('region', { name: 'Documento selecionado fora dos filtros' })
+    await waitFor(() => expect(within(selecao).getByText('Ver dados do documento')).toHaveFocus())
+  })
+
   it('conta as transações únicas ao confirmar a exclusão de todo o histórico', async () => {
     vi.mocked(puxarTudo).mockResolvedValueOnce([{
       id: 'compartilhada', date: '2026-06-05', competencia: '2026-06', description: 'MERCADO',

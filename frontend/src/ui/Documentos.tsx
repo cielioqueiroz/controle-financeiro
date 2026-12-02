@@ -8,7 +8,7 @@ import { mesAbrev } from '../domain/normalize/data'
 import { localeAtual } from '../domain/normalize/locale'
 import { gastoRealPorGrupoDeDocumentos } from '../domain/agrupar'
 import { impactoDeApagarDocumento, type ProvasDeTransacao } from '../domain/provas-documentos'
-import { temaDoBanco } from '../domain/banks'
+import { codigoDoBanco, temaDoBanco } from '../domain/banks'
 import { useT } from '../i18n/IdiomaProvider'
 import { useDinheiro } from '../dados/DiscretoProvider'
 import { Confirmacao } from './acesso/Confirmacao'
@@ -18,9 +18,12 @@ import { CoberturaDocumentos } from './CoberturaDocumentos'
 import { ConferenciaVinculos } from './ConferenciaVinculos'
 import type { TransacaoParaConferencia } from '../domain/link/conferencia-vinculos'
 import { FiltrosDoHistorico } from './FiltrosDoHistorico'
-import { bancoDoDocumento, correspondeAosFiltros, type FiltrosDocumentos } from './filtros-documentos'
+import { correspondeAosFiltros, type FiltrosDocumentos } from './filtros-documentos'
+import { CartoesDosBancos } from './CartoesDosBancos'
 
 type Props = {
+  competenciaBancos?: string | null
+  onSelecionarCompetenciaBancos?: (competencia: string) => void
   /** Chamado quando algo é apagado, para o histórico recarregar. */
   onMudou: () => void
   /** Contagem/soma por documento, vinda do provider (já em memória). */
@@ -104,7 +107,7 @@ export function DocumentoNaoEncontrado({ onLimpar }: { onLimpar?: () => void }) 
 }
 
 export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada, filtro,
-  carregarDocumentos = puxarDocumentos }: Props) {
+  competenciaBancos, onSelecionarCompetenciaBancos, carregarDocumentos = puxarDocumentos }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const [docs, setDocs] = useState<DocumentoSalvo[] | null>(null)
@@ -269,11 +272,15 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
 
   return (
     <section className="cartao">
-      <header className="border-b border-carvao-800 px-6 py-4">
-        <h2 className="font-display text-xl text-tinta">{t('docs.titulo')}</h2>
-        <p className="text-xs text-tinta-fraca">{t('docs.subtitulo')}</p>
+      <header className="border-b border-borda px-4 py-5 sm:px-6">
+        <h2 className="font-display text-2xl text-tinta">{t('docs.titulo')}</h2>
+        <p className="mt-1 max-w-prose text-sm leading-relaxed text-tinta-fraca">{t('docs.subtitulo')}</p>
       </header>
 
+      {!erro && docs !== null && onVerDocumento && (
+        <CartoesDosBancos documentos={docs} competencia={competenciaBancos} onSelecionarCompetencia={onSelecionarCompetenciaBancos}
+          onVerDocumento={onVerDocumento} className="border-b border-borda px-4 py-4 sm:px-6" />
+      )}
       {!erro && docs !== null && <CoberturaDocumentos documentos={docs} onVerDocumento={onVerDocumento} />}
 
       {!erro && docs !== null && transacoes !== undefined && onVerDocumento && (
@@ -292,7 +299,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
           <p className="px-4 py-10 text-center text-sm text-tinta-fraca">{t('docs.vazio')}</p>
         ) : (
           <>
-            {filtro && <FiltrosDoHistorico {...filtro} bancos={docs.map(bancoDoDocumento)}
+            {filtro && <FiltrosDoHistorico {...filtro} bancos={docs.map((d) => codigoDoBanco(d.bank))}
               encontrados={documentosFiltrados.length} total={docs.length} />}
             {selecionadoForaDoFiltro && (
               <section aria-label={t('docs.selecaoForaDosFiltros')} className="mb-3 border-b border-borda pb-3">

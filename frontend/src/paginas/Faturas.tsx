@@ -67,6 +67,8 @@ export function Faturas() {
     <div className="mt-6 mx-auto max-w-3xl">
       <ConteudoDocumentos contagem={carregando || erro || todas === null ? null : contagem} onMudou={recarregar}
         filtro={{ valores: filtros, alterar: alterarFiltros }}
+        competenciaBancos={params.get('competencia')}
+        onSelecionarCompetenciaBancos={(competencia) => atualizarBusca((proximos) => proximos.set('competencia', competencia))}
         transacoes={carregando || erro ? null : todas}
         onVerDocumento={(id) => atualizarBusca((busca) => busca.set('documento', id), false)}
         documentoSelecionado={params.get('documento')}

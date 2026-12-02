@@ -141,7 +141,7 @@ describe('Painel — comparação com o período anterior', () => {
       tx({ competencia: '2026-06', amount_cents: 100300 }),
     ])
     const resumo = await screen.findByRole('group', { name: 'Resumo financeiro do período' })
-    const gasto = within(resumo).getByText('Gasto real').parentElement!
+    const gasto = within(resumo).getByRole('heading', { name: 'Gasto real' }).parentElement!
     expect(within(gasto).getByText('igual ao período anterior')).toBeInTheDocument()
   })
 

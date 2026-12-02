@@ -1,7 +1,7 @@
 # Retomada — Capital Financeiro
 
 Roteiro para quem pega o projeto sem o contexto das conversas anteriores (outro
-agente, outro editor, ou o dono daqui a semanas). Atualizado em **01/12/2026**.
+agente, outro editor, ou o dono daqui a semanas). Atualizado em **02/12/2026**.
 O histórico completo, com o porquê de cada decisão, está em
 [`ESTADO-ATUAL.md`](./ESTADO-ATUAL.md); as regras de código, em
 [`../AGENTS.md`](../AGENTS.md); os nomes do domínio, em
@@ -35,8 +35,22 @@ O histórico completo, com o porquê de cada decisão, está em
 - Teste de domínio PRIMEIRO, reproduzindo o caso; depois mutação para provar que o
   teste pega o defeito.
 
-## Estado em 01/12/2026
+## Estado em 02/12/2026
 
+- **Produção confirmada no #89** (`8463cb5` na `main`). Faturas tem filtros
+  por banco, tipo e conferência na URL, carimbo no cartão e atalhos por
+  documento. A soma por competência considera uma vez as despesas com
+  múltiplas provas no mesmo grupo. Os diálogos informam o impacto real da
+  exclusão e a contagem única do histórico completo.
+- Na branch `codex/cartoes-por-banco`, Faturas, o Painel mensal e Relatórios
+  mostram bancos e contas por competência, com lacunas de cobertura e links
+  para os documentos. Saldos aparecem por extrato, na data comprovada de
+  fechamento. Os indicadores e o fluxo dos Relatórios abrem as transações
+  que compõem o valor selecionado. As jornadas afetadas passaram em 375 e
+  1280 px nos dois temas, incluindo navegação por teclado e modo discreto.
+- #87 e #88 detalharam Dias de fôlego com links para as evidências, ligaram
+  a revisão ao documento em Faturas e acrescentaram a comparação local
+  PDF/OFX ao piloto do Bradesco.
 - O **#78** (`47dc511`) levou à `main` os logos dos sete bancos, a detecção
   de assinaturas anuais e a medição de contraste e daltonismo dos gráficos.
 - A revisão de 30/11 confere fontes por conta nos comparativos financeiros
@@ -75,20 +89,18 @@ O histórico completo, com o porquê de cada decisão, está em
 
 ## Validação na conta real
 
-- A revisão do extrato original do Bradesco de outubro mostrou o saldo
-  recuperável na branch de ensaio. A aplicação ao histórico individual
-  depende da confirmação na aba Importar.
+- O extrato original do Bradesco de outubro/2026 foi revisado em produção
+  pela aba Importar. O saldo final voltou ao histórico e as 15 transações
+  do documento foram preservadas.
 - O PDF do Mercado Pago de setembro fechou sem diferença. Os R$ 1.688,55
   de setembro e outubro estão vinculados como quitações das duas faturas.
-- Abrir os Relatórios em produção e ver se o "Sobrou"/"Faltou" do fluxo do período
-  bate com o card de Resultado. Testar o login REAL (o `medir:login` usa Auth de
-  mentira).
+- Na branch, a conferência local comparou "Sobrou"/"Faltou" ao Resultado em
+  12 recortes de 25 PDFs reais. Dois PDFs divergentes ficaram de fora.
+- Em produção, as telas públicas de acesso e recuperação abriram. Login,
+  Google, entrega do link e redefinição dependem de uma conta de teste.
 
 ## Fila de trabalho
 
-- O histórico em Faturas abre a revisão diretamente no documento e a prévia
-  mostra quais evidências mudam. Dias de fôlego abre os documentos ou as
-  transações identificadas e aponta para Importação quando falta um extrato.
 - Ampliar o piloto OFX quando houver amostras reais anonimizadas de outros
   formatos de exportação. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local

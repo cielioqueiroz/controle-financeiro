@@ -74,19 +74,19 @@ beforeEach(() => vi.clearAllMocks())
 describe('Painel — de onde vem cada número do cabeçalho', () => {
   it('o gasto real abre só as despesas, sem o vínculo e sem a entrada', async () => {
     abrirEmJunho([tx(), salario, quitacao])
-    await userEvent.click(await screen.findByRole('button', { name: 'De onde vem: Gasto real' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'De onde vem Gasto real' }))
 
     const painel = detalhe()
     expect(within(painel).getByRole('heading', { name: 'Gasto real' })).toHaveFocus()
     expect(within(painel).getByText('Mercado')).toBeInTheDocument()
     expect(within(painel).queryByText('Salario Empresa')).not.toBeInTheDocument()
     expect(within(painel).queryByText('Pagto Fatura Nubank')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'De onde vem: Gasto real' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'De onde vem Gasto real' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('as entradas aparecem positivas, como no número', async () => {
     abrirEmJunho([tx(), salario, quitacao])
-    await userEvent.click(await screen.findByRole('button', { name: 'De onde vem: Entradas' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'De onde vem Entradas' }))
 
     const painel = detalhe()
     expect(within(painel).getByText('Salario Empresa')).toBeInTheDocument()
@@ -96,7 +96,7 @@ describe('Painel — de onde vem cada número do cabeçalho', () => {
 
   it('o resultado soma as entradas e subtrai as despesas', async () => {
     abrirEmJunho([tx(), salario, quitacao])
-    await userEvent.click(await screen.findByRole('button', { name: 'De onde vem: Resultado' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'De onde vem Resultado' }))
 
     const painel = detalhe()
     expect(within(painel).getByText('Salario Empresa')).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('Painel — de onde vem cada número do cabeçalho', () => {
 
   it('Fechar devolve o foco ao botão que abriu', async () => {
     abrirEmJunho([tx(), salario])
-    const gatilho = await screen.findByRole('button', { name: 'De onde vem: Gasto real' })
+    const gatilho = await screen.findByRole('button', { name: 'De onde vem Gasto real' })
     await userEvent.click(gatilho)
     await userEvent.click(within(detalhe()).getByRole('button', { name: 'Fechar' }))
 
@@ -119,7 +119,7 @@ describe('Painel — de onde vem cada número do cabeçalho', () => {
 
   it('o mesmo botão abre e fecha', async () => {
     abrirEmJunho([tx(), salario])
-    const gatilho = await screen.findByRole('button', { name: 'De onde vem: Entradas' })
+    const gatilho = await screen.findByRole('button', { name: 'De onde vem Entradas' })
     await userEvent.click(gatilho)
     expect(screen.getByText('Transações e documentos deste valor')).toBeInTheDocument()
     await userEvent.click(gatilho)
@@ -128,7 +128,7 @@ describe('Painel — de onde vem cada número do cabeçalho', () => {
 
   it('sem entradas no recorte, o número não ganha botão', async () => {
     abrirEmJunho([tx()])
-    expect(await screen.findByRole('button', { name: 'De onde vem: Gasto real' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'De onde vem: Entradas' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'De onde vem Gasto real' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'De onde vem Entradas' })).not.toBeInTheDocument()
   })
 })
