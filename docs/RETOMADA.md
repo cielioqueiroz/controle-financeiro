@@ -37,17 +37,18 @@ O histórico completo, com o porquê de cada decisão, está em
 
 ## Estado em 02/12/2026
 
-- **Produção confirmada no #89** (`8463cb5` na `main`). Faturas tem filtros
-  por banco, tipo e conferência na URL, carimbo no cartão e atalhos por
-  documento. A soma por competência considera uma vez as despesas com
-  múltiplas provas no mesmo grupo. Os diálogos informam o impacto real da
-  exclusão e a contagem única do histórico completo.
-- Na branch `codex/cartoes-por-banco`, Faturas, o Painel mensal e Relatórios
-  mostram bancos e contas por competência, com lacunas de cobertura e links
-  para os documentos. Saldos aparecem por extrato, na data comprovada de
-  fechamento. Os indicadores e o fluxo dos Relatórios abrem as transações
-  que compõem o valor selecionado. As jornadas afetadas passaram em 375 e
-  1280 px nos dois temas, incluindo navegação por teclado e modo discreto.
+- **Produção confirmada no #90** (`0b5b1c8` na `main`). Faturas, o Painel
+  mensal e Relatórios mostram bancos e contas por competência, com lacunas
+  de cobertura e links para os documentos. Saldos aparecem por extrato, na
+  data comprovada de fechamento. Os indicadores e o fluxo dos Relatórios
+  abrem as transações que compõem o valor selecionado. As jornadas afetadas
+  passaram em 375 e 1280 px nos dois temas, incluindo teclado e modo discreto.
+  O deploy foi publicado manualmente após o merge. No próximo merge,
+  acompanhar o disparo automático e conferir o commit no domínio público.
+- O #89 (`8463cb5`) colocou os filtros de banco, tipo e conferência de
+  Faturas na URL. A soma por competência considera uma vez as despesas com
+  múltiplas provas. Os diálogos informam o impacto real da exclusão e a
+  contagem única do histórico completo.
 - #87 e #88 detalharam Dias de fôlego com links para as evidências, ligaram
   a revisão ao documento em Faturas e acrescentaram a comparação local
   PDF/OFX ao piloto do Bradesco.
@@ -94,15 +95,25 @@ O histórico completo, com o porquê de cada decisão, está em
   do documento foram preservadas.
 - O PDF do Mercado Pago de setembro fechou sem diferença. Os R$ 1.688,55
   de setembro e outubro estão vinculados como quitações das duas faturas.
-- Na branch, a conferência local comparou "Sobrou"/"Faltou" ao Resultado em
-  12 recortes de 25 PDFs reais. Dois PDFs divergentes ficaram de fora.
-- Em produção, as telas públicas de acesso e recuperação abriram. Login,
-  Google, entrega do link e redefinição dependem de uma conta de teste.
+- A conferência local comparou "Sobrou"/"Faltou" ao Resultado em 12 recortes
+  de 25 PDFs reais. Dois PDFs divergentes ficaram de fora.
+- Em produção, uma conta de teste recebeu o código de confirmação, entrou
+  com e-mail e senha, manteve a sessão ao recarregar e saiu.
+- O login com Google abriu a página do provedor. Falta confirmar o retorno
+  com uma conta Google de teste. A recuperação aceitou duas solicitações,
+  mas o link não chegou à caixa temporária usada no ensaio. Falta conferir
+  a entrega e concluir a troca com uma caixa de teste controlada.
 
 ## Fila de trabalho
 
-- Ampliar o piloto OFX quando houver amostras reais anonimizadas de outros
-  formatos de exportação. A prova inicial de equivalência OFX/PDF usa um
+- Concluir a validação de recuperação de senha e do login com Google pelo
+  [roteiro manual](./VALIDACAO-MANUAL.md).
+- Diagnosticar os dois PDFs que divergiram e registrar os casos com amostras
+  anonimizadas.
+- Nos cartões por conta, indicar qual documento pode preencher uma lacuna e
+  levar à importação ou revisão correspondente.
+- Ampliar o piloto OFX quando houver pares reais PDF/OFX anonimizados da
+  mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local
   `npm run --silent conferir:ofx` compara um PDF e um OFX sem gravar arquivos
   nem enviar dados bancários.

@@ -2,6 +2,7 @@
 
     npm run dev --workspace frontend      # em outro terminal
     python scripts/gerar-prints.py
+    python scripts/gerar-prints.py http://127.0.0.1:5173 print-bancos-contas.png
 
 Por que uma folha de provas e nao o app logado: os prints precisam ser
 regeraveis por qualquer pessoa que clone o repositorio, e o app logado mostra
@@ -19,16 +20,41 @@ from playwright.sync_api import sync_playwright
 RAIZ = Path(__file__).resolve().parent.parent
 DESTINO = RAIZ / "docs" / "img"
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173"
+CARTOES_BANCOS = '[data-prova="cartoes-bancos"]'
+DETALHE_RELATORIO = '[data-prova="detalhe-relatorio"]'
+
+
+def abrir_banco(pag):
+    cartoes = pag.locator(CARTOES_BANCOS)
+    cartoes.locator("summary").filter(has_text="Bradesco").click()
+    cartoes.get_by_text("Cobertura parcial do extrato", exact=True).wait_for()
+
+
+def abrir_bancos_desktop(pag):
+    abrir_banco(pag)
+    pag.locator(CARTOES_BANCOS).locator("summary").filter(has_text="Mercado Pago").click()
+
+
+def abrir_evidencia(pag):
+    pag.get_by_role("button", name="De onde vem Resultado", exact=True).click()
+    detalhe = pag.locator(DETALHE_RELATORIO)
+    detalhe.locator("summary").first.click()
+    detalhe.get_by_role("button", name="Ver documento importado", exact=True).wait_for()
+
+
+def abrir_confirmacao(pag):
+    pag.get_by_role("button", name="Confirmar agora").click()
+
 
 DESTINO.mkdir(parents=True, exist_ok=True)
 
 # (arquivo, url, seletor do recorte ou None para a pagina inteira, largura,
-#  texto de um botao a clicar antes do print ou None)
+#  preparo da pagina antes do print ou None)
 #
-# O tema sai do `prefers-color-scheme` do contexto (o index.html estampa
-# data-theme antes da primeira pintura, lendo essa preferencia): por isso o
-# alvo escuro roda num contexto proprio, definido em ESQUEMA_ESCURO.
-ESQUEMA_ESCURO = {"print-acesso-escuro.png"}
+# A tela de acesso le prefers-color-scheme. A folha de provas usa ?tema=claro
+# para o modo claro e escuro por padrao.
+ESQUEMA_ESCURO = {"print-acesso-escuro.png", "print-bancos-mobile.png"}
+ROTA_BANCOS = "/demo.html?tela=documentos&amostra=meses&competencia=2026-10"
 
 ALVOS = [
     ("print-acesso.png", "/", None, 1280, None),
@@ -47,12 +73,23 @@ ALVOS = [
     ("print-fluxo-periodo.png", "/demo.html?tela=relatorios", '[data-prova="fluxo-periodo"]', 1280, None),
     # Aberto: o print precisa mostrar o CAMPO do codigo, que e a razao de a
     # faixa existir. Fechada, ela nao conta a historia toda.
-    ("print-aviso-email.png", "/demo.html", '[data-prova="aviso-email"]', 1100, "Confirmar agora"),
+    ("print-aviso-email.png", "/demo.html", '[data-prova="aviso-email"]', 1100, abrir_confirmacao),
+    ("print-bancos-contas.png", ROTA_BANCOS + "&tema=claro", CARTOES_BANCOS, 1280, abrir_bancos_desktop),
+    ("print-bancos-mobile.png", ROTA_BANCOS, CARTOES_BANCOS, 375, abrir_banco),
+    ("print-relatorios-evidencias.png", "/demo.html?tela=relatorios&janela=3&amostra=comparavel&tema=claro",
+     DETALHE_RELATORIO, 1280, abrir_evidencia),
 ]
+
+pedidos = set(sys.argv[2:])
+desconhecidos = pedidos - {alvo[0] for alvo in ALVOS}
+if desconhecidos:
+    sys.exit("Print desconhecido: " + ", ".join(sorted(desconhecidos)))
 
 with sync_playwright() as p:
     nav = p.chromium.launch(headless=True)
-    for nome, rota, seletor, largura, clique in ALVOS:
+    for nome, rota, seletor, largura, preparar in ALVOS:
+        if pedidos and nome not in pedidos:
+            continue
         pag = nav.new_page(
             viewport={"width": largura, "height": 900},
             device_scale_factor=2,
@@ -69,8 +106,8 @@ with sync_playwright() as p:
             "document.fonts.status === 'loaded' && document.fonts.size > 0", timeout=15000
         )
         pag.wait_for_timeout(900)  # as barras entram com mola; espera assentar
-        if clique:
-            pag.get_by_role("button", name=clique).click()
+        if preparar:
+            preparar(pag)
             pag.wait_for_timeout(250)
         alvo = pag.locator(seletor) if seletor else pag
         alvo.screenshot(path=str(DESTINO / nome))
