@@ -38,10 +38,13 @@ O comando usa os leitores do aplicativo e compara a quantidade de
 ocorrências de cada transação pela chave de deduplicação. A comparação
 exige um PDF com período declarado e conferência pelos totais de entradas
 e saídas ou pelos saldos declarados. A saída informa o resultado, o tipo
-de recorte e as contagens. `--silent` evita que o npm ecoe os caminhos
-dos arquivos. A leitura é local e dispensa conta no aplicativo.
+de recorte, as contagens e a conferência do saldo final. O saldo só pode
+ser conferido quando os dois extratos o informam para a mesma data de
+fechamento. A saída omite os valores bancários. `--silent` evita que o npm
+ecoe os caminhos dos arquivos. A leitura é local e dispensa conta no aplicativo.
 
-O código de saída zero confirma equivalência em todo o período dos dois
-documentos. Uma equivalência limitada à sobreposição é indicada na
-saída, com código de saída um. Mantenha os extratos reais fora do Git e
-use apenas dados anonimizados em testes versionados.
+O código de saída zero confirma a equivalência das transações no período
+integral. Saldos finais comparáveis e divergentes ou uma equivalência
+limitada à sobreposição produzem código de saída um. Um saldo sem gabarito
+fica identificado na saída. Mantenha os extratos reais fora do Git e use
+apenas dados anonimizados em testes versionados.

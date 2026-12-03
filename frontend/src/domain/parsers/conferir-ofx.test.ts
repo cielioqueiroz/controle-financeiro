@@ -32,7 +32,7 @@ function ofx(over: Partial<ParseResult> = {}): ParseResult {
 describe('conferência local do par PDF/OFX', () => {
   it('reconhece as ocorrências iguais e o período integral sem expor os dados', () => {
     expect(conferirParOfx(extrato(), ofx())).toEqual({
-      status: 'equivalente', recorte: 'integral', pdf: 2, ofx: 2, coincidentes: 2,
+      status: 'equivalente', recorte: 'integral', pdf: 2, ofx: 2, coincidentes: 2, saldoFinal: 'sem-gabarito',
     })
   })
 
@@ -46,26 +46,57 @@ describe('conferência local do par PDF/OFX', () => {
       transactions: [transacao(18, 'COMUM'), transacao(31, 'OFX FORA DO INTERVALO')],
     })
     expect(conferirParOfx(pdf, outra)).toEqual({
-      status: 'equivalente', recorte: 'sobreposicao', pdf: 1, ofx: 1, coincidentes: 1,
+      status: 'equivalente', recorte: 'sobreposicao', pdf: 1, ofx: 1, coincidentes: 1, saldoFinal: 'sem-gabarito',
+    })
+  })
+
+  it('confere saldo zero da mesma data de fechamento mesmo na sobreposição', () => {
+    const balance = { initial: null, final: 0 }
+    const pdf = extrato({ balance })
+    const outra = ofx({ balance, period: { start: data(2), end: periodo.end } })
+
+    expect(conferirParOfx(pdf, outra)).toMatchObject({
+      status: 'equivalente', recorte: 'sobreposicao', saldoFinal: 'confere',
+    })
+  })
+
+  it('identifica saldo final divergente mesmo quando todas as transações coincidem', () => {
+    const pdf = extrato({ balance: { initial: null, final: 800 } })
+    const outra = ofx({ balance: { initial: null, final: 801 } })
+
+    expect(conferirParOfx(pdf, outra)).toEqual({
+      status: 'saldos-divergem', recorte: 'integral', pdf: 2, ofx: 2, coincidentes: 2, saldoFinal: 'diverge',
+    })
+  })
+
+  it('mantém o saldo sem gabarito quando os extratos fecham em datas diferentes', () => {
+    const pdf = extrato({ balance: { initial: null, final: 800 } })
+    const outra = ofx({
+      balance: { initial: null, final: 900 },
+      period: { start: periodo.start, end: data(30) },
+    })
+
+    expect(conferirParOfx(pdf, outra)).toMatchObject({
+      status: 'equivalente', recorte: 'sobreposicao', saldoFinal: 'sem-gabarito',
     })
   })
 
   it('rejeita multiplicidade diferente de transações financeiramente iguais', () => {
     expect(conferirParOfx(extrato(), ofx({ transactions: [transacao(3, 'PAO & MEL')] }))).toEqual({
-      status: 'transacoes-divergem', recorte: 'integral', pdf: 2, ofx: 1, coincidentes: 1,
+      status: 'transacoes-divergem', recorte: 'integral', pdf: 2, ofx: 1, coincidentes: 1, saldoFinal: 'sem-gabarito',
     })
   })
 
   it('preserva a diferença de data e valor mesmo quando a descrição coincide', () => {
     const outra = ofx({ transactions: [transacao(4, 'PAO & MEL'), { ...transacao(3, 'PAO & MEL'), amountCents: 600 }] })
     expect(conferirParOfx(extrato(), outra)).toEqual({
-      status: 'transacoes-divergem', recorte: 'integral', pdf: 2, ofx: 2, coincidentes: 0,
+      status: 'transacoes-divergem', recorte: 'integral', pdf: 2, ofx: 2, coincidentes: 0, saldoFinal: 'sem-gabarito',
     })
   })
 
   it('não conclui equivalência em um intervalo sem transações', () => {
     expect(conferirParOfx(extrato({ transactions: [], declaredExpense: 0 }), ofx({ transactions: [] }))).toEqual({
-      status: 'sem-transacoes', recorte: 'integral', pdf: 0, ofx: 0, coincidentes: 0,
+      status: 'sem-transacoes', recorte: 'integral', pdf: 0, ofx: 0, coincidentes: 0, saldoFinal: 'sem-gabarito',
     })
   })
 
