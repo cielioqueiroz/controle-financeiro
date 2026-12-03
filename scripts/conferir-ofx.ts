@@ -19,8 +19,15 @@ const mensagens = {
   'sem-sobreposicao': 'Os arquivos abrangem períodos distintos.',
   'sem-transacoes': 'O recorte comum está sem transações para comparar.',
   'transacoes-divergem': 'As transações do recorte comum divergem.',
+  'saldos-divergem': 'As transações do recorte comum são equivalentes.',
   equivalente: 'As transações do recorte comum são equivalentes.',
 } satisfies Record<ReturnType<typeof conferirParOfx>['status'], string>
+
+const mensagensSaldo = {
+  confere: 'Os saldos finais da mesma data coincidem.',
+  diverge: 'Os saldos finais da mesma data divergem.',
+  'sem-gabarito': 'A conferência do saldo final exige os dois saldos na mesma data.',
+}
 
 async function lerArquivo(caminho: string, limite: number): Promise<ArrayBuffer> {
   const arquivo = await open(caminho, 'r')
@@ -87,6 +94,7 @@ async function main(args: string[]): Promise<number> {
     console.log(resultado.recorte === 'integral' ? 'Recorte: período integral dos dois extratos.'
       : 'Recorte: somente a sobreposição dos períodos.')
     console.log(`Contagens no recorte: PDF ${resultado.pdf}, OFX ${resultado.ofx}, coincidentes ${resultado.coincidentes}.`)
+    console.log(mensagensSaldo[resultado.saldoFinal])
   }
   return resultado.status === 'equivalente' && resultado.recorte === 'integral' ? 0 : 1
 }

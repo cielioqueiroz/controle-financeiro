@@ -1,6 +1,6 @@
 import { chaveTransacao } from '../dedupe/hash'
 import { isoLocal } from '../normalize/date'
-import { validar } from '../validate/checksum'
+import { validar, type ValidacaoStatus } from '../validate/checksum'
 import type { ParseResult } from './types'
 
 type Recorte = { inicio: string; fim: string }
@@ -9,11 +9,12 @@ type Resultado = {
   status: 'fora-do-piloto' | 'conta-diferente' | 'periodo-pdf-incompleto'
     | 'periodo-ofx-incompleto' | 'pdf-sem-conferencia' | 'sem-sobreposicao'
 } | {
-  status: 'equivalente' | 'sem-transacoes' | 'transacoes-divergem'
+  status: 'equivalente' | 'sem-transacoes' | 'transacoes-divergem' | 'saldos-divergem'
   recorte: 'integral' | 'sobreposicao'
   pdf: number
   ofx: number
   coincidentes: number
+  saldoFinal: ValidacaoStatus
 }
 
 function dias(periodo: ParseResult['period'] | undefined): Recorte | null {
@@ -37,8 +38,8 @@ function ocorrencias(extrato: ParseResult, recorte: Recorte, conta: string) {
   return { porChave, total }
 }
 
-/** Prova a equivalência que a guarda de gravação espera no recorte comum.
- *  As chaves ficam em memória. O resultado contém só contagens e a conclusão. */
+/** Compara as ocorrências no recorte comum e os saldos da mesma data.
+ *  As chaves e os valores financeiros ficam em memória. */
 export function conferirParOfx(pdf: ParseResult, ofx: ParseResult): Resultado {
   if (pdf.formato === 'ofx' || ofx.formato !== 'ofx'
     || [pdf, ofx].some(({ account }) => account.bank !== 'bradesco' || account.type !== 'checking')) {
@@ -72,7 +73,15 @@ export function conferirParOfx(pdf: ParseResult, ofx: ParseResult): Resultado {
 
   const noPdf = ocorrencias(pdf, { inicio, fim }, number)
   const noOfx = ocorrencias(ofx, { inicio, fim }, number)
+  const saldoPdf = pdf.balance?.final
+  const saldoOfx = ofx.balance?.final
+  let saldoFinal: ValidacaoStatus = 'sem-gabarito'
+  if (periodoPdf.fim === periodoOfx.fim && saldoPdf != null && saldoOfx != null) {
+    saldoFinal = saldoPdf === saldoOfx ? 'confere' : 'diverge'
+  }
+
   const totais = {
+    saldoFinal,
     pdf: noPdf.total,
     ofx: noOfx.total,
     coincidentes: 0,
@@ -85,5 +94,5 @@ export function conferirParOfx(pdf: ParseResult, ofx: ParseResult): Resultado {
   if (totais.coincidentes !== totais.pdf || totais.coincidentes !== totais.ofx) {
     return { status: 'transacoes-divergem', ...totais }
   }
-  return { status: 'equivalente', ...totais }
+  return { status: saldoFinal === 'diverge' ? 'saldos-divergem' : 'equivalente', ...totais }
 }
