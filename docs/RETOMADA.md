@@ -37,6 +37,9 @@ O histórico completo, com o porquê de cada decisão, está em
 
 ## Estado em 03/12/2026
 
+- Os cartões indicam os dias sem cobertura declarada em meses encerrados e
+  encaminham à importação ou revisão. Depois de salvar, o app volta ao
+  banco e à competência. Faturas tem um atalho do topo para os filtros.
 - O #92 (`5468be5`) destacou o Resultado, identificou os valores do gráfico
   financeiro e organizou a composição por documento. O domínio público da
   Vercel serviu o commit publicado automaticamente após o merge.
@@ -105,15 +108,15 @@ O histórico completo, com o porquê de cada decisão, está em
   Os testes reproduzem a diferença com valores fictícios.
 - Em produção, uma conta de teste recebeu o código de confirmação, entrou
   com e-mail e senha, manteve a sessão ao recarregar e saiu.
+- Em 03/12, outra conta de teste recebeu o código de confirmação e o
+  link de recuperação. O link abriu a tela do app, a senha mudou, o token
+  saiu da URL e o login com a nova senha funcionou.
 - O login com Google abriu a página do provedor. Falta confirmar o retorno
-  com uma conta Google de teste. A recuperação aceitou duas solicitações,
-  mas o link não chegou à caixa temporária usada no ensaio. Falta conferir
-  a entrega e concluir a troca com uma caixa de teste controlada.
+  com uma conta Google de teste.
 
 ## Fila de trabalho
 
-- Concluir a validação de recuperação de senha e do login com Google pelo
-  [roteiro manual](./VALIDACAO-MANUAL.md).
+- Concluir a validação do login com Google pelo [roteiro manual](./VALIDACAO-MANUAL.md).
 - Ampliar o piloto OFX quando houver pares reais PDF/OFX anonimizados da
   mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local

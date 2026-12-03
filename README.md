@@ -185,8 +185,7 @@ as mesmas jornadas a 375 e 1280 px.
 
 ## Próximos passos
 
-- Confirmar a entrega do e-mail de recuperação em uma caixa de teste
-  controlada e validar o retorno do login com Google.
+- Validar o retorno do login com Google em uma conta de teste.
 - Ampliar a cobertura dos leitores com pares reais PDF/OFX anonimizados
   da mesma conta e período.
 
