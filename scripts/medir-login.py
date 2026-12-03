@@ -22,7 +22,9 @@ O QUE ELE COBRE, e e o essencial da classe de regressao que preocupava:
   - o formulario chama `POST /sign-in/email` com o que foi digitado;
   - sessao boa leva a tela LOGADA, com a navegacao no lugar;
   - credencial recusada mantem na tela de acesso e MOSTRA o erro;
-  - sessao ja existente entra direto, sem passar pelo formulario;
+  - a recarga da aba logada reaproveita a sessao;
+  - abrir o app com uma sessao antiga pede novo login;
+  - uma tentativa do Google retorna ao app e autoriza a aba;
   - sair derruba a sessao e volta para a tela de acesso.
 
 O QUE ELE NAO COBRE, e continua valendo o roteiro manual: o Neon de verdade
@@ -43,7 +45,9 @@ import json
 import re
 import socket
 import sys
+import tempfile
 import threading
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -210,9 +214,10 @@ REGRAS = [
 class Auth:
     """O estado do Auth de mentira. Um objeto por cenario."""
 
-    def __init__(self, *, logado: bool, aceita_login: bool = True):
+    def __init__(self, *, logado: bool, aceita_login: bool = True, aceita_saida: bool = True):
         self.logado = logado
         self.aceita_login = aceita_login
+        self.aceita_saida = aceita_saida
         self.pedidos: list[str] = []
         self.credenciais: dict | None = None
 
@@ -248,7 +253,13 @@ def servidor(auth: Auth) -> http.server.ThreadingHTTPServer:
             bruto = self.rfile.read(n).decode('utf-8', 'replace') if n else '{}'
             auth.pedidos.append('POST %s' % self.path)
 
-            if self.path.startswith('/auth/sign-in'):
+            if self.path.startswith('/auth/sign-in/social'):
+                dados = json.loads(bruto)
+                auth.logado = True
+                self._responder({'redirect': True, 'url': dados['callbackURL']})
+                return
+
+            if self.path.startswith('/auth/sign-in/email'):
                 try:
                     auth.credenciais = json.loads(bruto)
                 except ValueError:
@@ -266,6 +277,9 @@ def servidor(auth: Auth) -> http.server.ThreadingHTTPServer:
                 return
 
             if self.path.startswith('/auth/sign-out'):
+                if not auth.aceita_saida:
+                    self._responder({'message': 'Falha no serviço de saída'}, 503)
+                    return
                 auth.logado = False
                 self._responder({'success': True})
                 return
@@ -308,13 +322,14 @@ def servidor(auth: Auth) -> http.server.ThreadingHTTPServer:
         def log_message(self, *a):
             pass
 
-        def handle_error(self, *a):
-            # O Chromium fecha conexoes ociosas quando a pagina troca, e o
-            # ThreadingHTTPServer despeja o traceback do WinError 10053 no
-            # meio do relatorio. Nao e falha do medidor nem do app.
-            pass
+    class ServidorDeTeste(http.server.ThreadingHTTPServer):
+        def handle_error(self, request, client_address):
+            # Trocar de página ou encerrar o Chromium fecha sockets em uso.
+            if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+                return
+            super().handle_error(request, client_address)
 
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORTA), Handler)
+    srv = ServidorDeTeste(('127.0.0.1', PORTA), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
@@ -341,7 +356,7 @@ def entrar(page, email=EMAIL, senha=SENHA):
 TUTORIAL_VISTO = "try { localStorage.setItem('cf:tutorial-visto', '1') } catch (e) {}"
 
 
-def cenario(nome, auth, roteiro) -> tuple[bool, str]:
+def cenario(nome, auth, roteiro, script_inicial=None) -> tuple[bool, str]:
     srv = servidor(auth)
     try:
         with sync_playwright() as p:
@@ -355,6 +370,8 @@ def cenario(nome, auth, roteiro) -> tuple[bool, str]:
             # 08/09: nao presumir o ambiente, estabelece-lo.
             ctx = nav.new_context(locale='pt-BR')
             ctx.add_init_script(TUTORIAL_VISTO)
+            if script_inicial:
+                ctx.add_init_script(script_inicial)
             page = ctx.new_page()
             erros: list[str] = []
             page.on('pageerror', lambda e: erros.append(str(e)))
@@ -375,8 +392,8 @@ def cenario(nome, auth, roteiro) -> tuple[bool, str]:
 def sem_sessao(page, auth):
     page.wait_for_selector('input[type=email]', timeout=10000)
     assert NA_ENTRADA in page.inner_text('body'), 'nao mostrou a tela de acesso'
-    assert 'GET /auth/get-session' in auth.pedidos, 'nem perguntou se havia sessao'
-    return True, 'sem sessao, mostra a tela de acesso e pergunta ao servidor'
+    assert 'GET /auth/get-session' not in auth.pedidos, 'consultou uma sessao sem autorizacao da aba'
+    return True, 'nova abertura mostra a tela de acesso'
 
 
 def login_bom(page, auth):
@@ -385,8 +402,8 @@ def login_bom(page, auth):
     page.wait_for_function(
         "() => document.body.innerText.includes('%s')" % LOGADO, timeout=15000
     )
-    assert auth.credenciais == {'email': EMAIL, 'password': SENHA}, (
-        'mandou outra coisa: %r' % (auth.credenciais,)
+    assert auth.credenciais == {'email': EMAIL, 'password': SENHA, 'rememberMe': False}, (
+        'login nao enviou os dados esperados com rememberMe desativado'
     )
     assert 'POST /auth/sign-in/email' in auth.pedidos, 'nao chamou o sign-in'
     return True, 'entra com credencial boa e chega na tela logada'
@@ -412,14 +429,32 @@ def login_recusado(page, auth):
     return True, 'credencial recusada: fica na tela e diz o porque'
 
 
-def ja_logado(page, auth):
-    page.wait_for_function(
-        "() => document.body.innerText.includes('%s')" % LOGADO, timeout=15000
-    )
-    assert page.query_selector('input[type=password]') is None, (
-        'pediu senha para quem ja tinha sessao'
-    )
-    return True, 'sessao existente entra direto, sem passar pelo formulario'
+def recarregar(page, auth):
+    login_bom(page, auth)
+    page.reload()
+    page.get_by_text(LOGADO, exact=True).first.wait_for(timeout=15000)
+    assert page.query_selector('input[type=password]') is None, 'a recarga perdeu a sessao da aba'
+    return True, 'recarregar a aba ainda logada abre o Painel'
+
+
+def nova_abertura(page, auth):
+    page.wait_for_selector('input[type=password]', timeout=5000)
+    assert 'GET /auth/get-session' not in auth.pedidos, 'reusou uma sessao na nova abertura'
+    assert 'GET (data)' not in auth.pedidos, 'abriu dados na nova abertura'
+    return True, 'sessao anterior e marca restaurada nao abrem o Painel'
+
+
+def retorno_sem_tentativa(page, auth):
+    page.goto(BASE + '/?retornoGoogle=sem-tentativa')
+    return nova_abertura(page, auth)
+
+
+def retorno_do_google(page, auth):
+    page.get_by_role('button', name='Continuar com o Google').click()
+    page.get_by_text(LOGADO, exact=True).first.wait_for(timeout=15000)
+    assert 'GET /auth/get-session' in auth.pedidos, 'aceitou retorno sem consultar o Auth'
+    assert 'retornoGoogle=' not in page.url, 'deixou o parametro de retorno na URL'
+    return True, 'retorno iniciado na aba consulta o Auth e abre o Painel'
 
 
 def sair(page, auth):
@@ -437,9 +472,7 @@ def sair(page, auth):
     a variante da calha se chama "<nome da pessoa>, Conta" e nao tem mais
     o atributo. O seletor por atributo achava so o botao do cabecalho, que
     em lg+ esta escondido, e o clique estourava o tempo."""
-    page.wait_for_function(
-        "() => document.body.innerText.includes('%s')" % LOGADO, timeout=15000
-    )
+    login_bom(page, auth)
 
     page.get_by_role('button', name=re.compile(r'(^|, )Conta$')).filter(visible=True).first.click()
     page.locator('button:has-text("Sair da conta"):visible').first.click()
@@ -450,15 +483,60 @@ def sair(page, auth):
 
     page.wait_for_selector('input[type=email]', timeout=10000)
     assert 'POST /auth/sign-out' in auth.pedidos, 'nao avisou o servidor'
-    return True, 'sair pede confirmacao, derruba a sessao e volta para a entrada'
+    if auth.aceita_saida:
+        return True, 'sair pede confirmacao, derruba a sessao e volta para a entrada'
+    assert auth.logado, 'a falha simulada nao preservou a sessao remota'
+    auth.pedidos.clear()
+    page.reload(wait_until='networkidle')
+    nova_abertura(page, auth)
+    return True, 'falha remota de saida nao restaura o Painel apos recarga'
+
+
+def reiniciar_navegador():
+    auth = Auth(logado=False)
+    srv = servidor(auth)
+    try:
+        with tempfile.TemporaryDirectory(prefix='capital-login-') as perfil, sync_playwright() as p:
+            assert Path(perfil).resolve().parent == Path(tempfile.gettempdir()).resolve()
+            primeira = p.chromium.launch_persistent_context(perfil, locale='pt-BR')
+            try:
+                primeira.add_init_script(TUTORIAL_VISTO)
+                page = primeira.pages[0]
+                page.goto(BASE)
+                login_bom(page, auth)
+                primeira.add_cookies([{'name': 'sessao-antiga', 'value': 'teste', 'url': BASE,
+                                       'expires': time.time() + 3600}])
+            finally:
+                primeira.close()
+
+            auth.pedidos.clear()
+            segunda = p.chromium.launch_persistent_context(perfil, locale='pt-BR')
+            try:
+                assert any(c['name'] == 'sessao-antiga' for c in segunda.cookies(BASE)), 'cookie de controle sumiu'
+                page = segunda.pages[0]
+                page.goto(BASE, wait_until='networkidle')
+                nova_abertura(page, auth)
+            finally:
+                segunda.close()
+    except Exception as e:  # noqa: BLE001
+        return False, 'reiniciar navegador: %s' % str(e).split('\n')[0][:150]
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    return True, 'reiniciar navegador: reabre o mesmo perfil na tela de login, inclusive com cookie antigo'
 
 
 CENARIOS = [
     ('sem sessao', lambda: Auth(logado=False), sem_sessao),
     ('login aceito', lambda: Auth(logado=False), login_bom),
     ('login recusado', lambda: Auth(logado=False, aceita_login=False), login_recusado),
-    ('sessao existente', lambda: Auth(logado=True), ja_logado),
-    ('sair', lambda: Auth(logado=True), sair),
+    ('recarregar', lambda: Auth(logado=False), recarregar),
+    ('sessao antiga', lambda: Auth(logado=True), nova_abertura),
+    ('aba restaurada', lambda: Auth(logado=True), nova_abertura, "sessionStorage.setItem('cf:sessao-aba', '1')"),
+    ('retorno Google', lambda: Auth(logado=False), retorno_do_google),
+    ('URL de retorno sem tentativa', lambda: Auth(logado=True), retorno_sem_tentativa),
+    ('sair', lambda: Auth(logado=False), sair),
+    ('sair com erro remoto', lambda: Auth(logado=False, aceita_saida=False), sair),
 ]
 
 
@@ -479,13 +557,14 @@ def main() -> int:
         print('a porta %d esta ocupada — feche o que estiver nela.' % PORTA)
         return 1
 
-    resultados = [cenario(nome, faz(), roteiro) for nome, faz, roteiro in CENARIOS]
+    resultados = [cenario(nome, faz(), roteiro, *opcoes) for nome, faz, roteiro, *opcoes in CENARIOS]
+    resultados.append(reiniciar_navegador())
 
     for ok, msg in resultados:
         print('  [%s] %s' % ('  OK  ' if ok else 'FALHOU', msg))
 
     if all(ok for ok, _ in resultados):
-        print('\nRESULTADO: OK - o login funciona nos %d cenarios.' % len(CENARIOS))
+        print('\nRESULTADO: OK - o login funciona nos %d cenarios.' % len(resultados))
         return 0
     print('\nRESULTADO: FALHOU.')
     return 1

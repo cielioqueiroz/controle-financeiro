@@ -476,9 +476,9 @@ Fica fora do `npm run verificar` porque precisa de um build à parte
 **`medir:login` é a rede que a [ADR-0008](./docs/adr/0008-o-login-nao-tem-rede-de-testes.md)
 dizia não existir**, e ela existe desde 08/09. Sobe um **Auth de mentira** em
 `127.0.0.1:4599`, serve o `dist` no mesmo endereço e dirige a tela num Chromium:
-o SDK de verdade roda, e são cinco cenários — sem sessão, login aceito, login
-recusado, sessão já existente e sair. A suíte não substitui isso, porque ela
-mocka o `@neondatabase/neon-js` inteiro.
+o SDK de verdade roda. O medidor cobre login, recarga na mesma aba, retorno
+OAuth, saída e reabertura do navegador com uma sessão antiga. A suíte mocka
+o `@neondatabase/neon-js` inteiro.
 
 ⚠️ **A porta é fixa (4599) porque as `VITE_*` são assadas no build**, e por isso
 existe o `.env.login`, **versionado** (dois endereços de localhost, nenhum

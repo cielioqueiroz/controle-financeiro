@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import * as sessaoRemota from './lib/sessao-remota'
+import * as sessaoDaAba from './lib/sessao-da-aba'
 import { guardarEmailReset, marcarTutorialVisto } from './lib/perfil'
 
 // C1: o fluxo de recuperação de senha (aberto via ?token= na URL) tinha que
@@ -108,13 +109,34 @@ function comTokenNaUrl() {
   window.history.replaceState({}, '', '/?token=tok123')
 }
 
+const lerInicioDaSessao = vi.spyOn(sessaoDaAba, 'lerInicioDaSessao')
+
 beforeEach(() => {
   vi.clearAllMocks()
+  lerInicioDaSessao.mockReturnValue('recarga')
+  sessionStorage.clear()
   authMocks.setSessaoAtiva(false)
   authMocks.setEmailVerificado(undefined)
   localStorage.clear()
   marcarTutorialVisto()
   window.history.replaceState({}, '', '/')
+})
+
+it('não consulta a sessão anterior quando o app é aberto de novo', async () => {
+  lerInicioDaSessao.mockReturnValue('abertura')
+  authMocks.setSessaoAtiva(true)
+  const remota = vi.spyOn(sessaoRemota, 'usuarioDaSessao')
+
+  try {
+    render(<App />)
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.queryByText('DASHBOARD_STUB')).not.toBeInTheDocument()
+    expect(remota).not.toHaveBeenCalled()
+    expect(authMocks.getSession).not.toHaveBeenCalled()
+  } finally {
+    remota.mockRestore()
+  }
 })
 
 it('preserva a sessão confirmada pelo SDK quando a leitura inicial termina depois', async () => {

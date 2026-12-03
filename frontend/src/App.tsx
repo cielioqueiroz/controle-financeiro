@@ -47,16 +47,18 @@ import { gravarPreferencias, sincronizarPreferencias } from './aplicacao/comando
 import { aquecerNeon, neonConfigurado, obterNeon } from './lib/neon'
 import { lerTokenDaUrl } from './lib/url-token'
 import { avisarSaida, ouvirSaida } from './lib/sessao-canal'
+import { lerInicioDaSessao, limparRetornoGoogle, limparSessaoDaAba, marcarSessaoDaAba } from './lib/sessao-da-aba'
 import { sessaoAindaVale, usuarioDaSessao, type UsuarioRemoto } from './lib/sessao-remota'
 import { puxarRegras } from './aplicacao/consultas/regras'
 import type { Regra } from './domain/categorize/regras'
 
 async function sessaoDoSdk(): Promise<UsuarioRemoto | false | null> {
-  const neon = await obterNeon()
+  const neon = await obterNeon().catch(() => null)
   if (!neon) return null
-  const { data } = await neon.auth.getSession()
-  if (!data?.session) return false
-  const usuario = (data as { user?: { name?: string; email?: string; emailVerified?: boolean } }).user
+  const resposta = await neon.auth.getSession().catch(() => null)
+  if (!resposta || resposta.error) return null
+  if (!resposta.data?.session) return false
+  const usuario = resposta.data.user
   return {
     nome: usuario?.name ?? null, email: usuario?.email ?? null, emailVerificado: usuario?.emailVerified,
   }
@@ -65,6 +67,7 @@ async function sessaoDoSdk(): Promise<UsuarioRemoto | false | null> {
 export default function App() {
   const [logado, setLogado] = useState(false)
   const [usuario, setUsuario] = useState<UsuarioRemoto | null>(null)
+  const versaoDaSessao = useRef(0)
   /** Regras aprendidas com as correções do usuário. Carregadas no login e
    *  recarregadas quando ele corrige uma compra, para que a prévia da
    *  próxima importação já reflita a correção. */
@@ -93,22 +96,39 @@ export default function App() {
   // Auth chama de volta (onRecuperacaoConcluida) para soltar o token quando
   // a redefinição acaba, por qualquer saída — daí o setter existir.
   const [tokenReset, setTokenReset] = useState(() => lerTokenDaUrl(window.location.search))
+  const [inicioDaSessao] = useState(() => tokenReset ? 'abertura' : lerInicioDaSessao())
 
   /** Sem regras o app ainda funciona (cai nas globais), então falha aqui
    *  não interrompe nada — `puxarRegras` já devolve [] em erro. */
   const recarregarRegras = useCallback(async () => {
-    setRegras(await puxarRegras())
+    const versao = versaoDaSessao.current
+    const novas = await puxarRegras()
+    if (versaoDaSessao.current === versao) setRegras(novas)
+  }, [])
+
+  const encerrarAba = useCallback(() => {
+    versaoDaSessao.current += 1
+    limparSessaoDaAba()
+    setLogado(false)
+    setUsuario(null)
+    setRegras([])
   }, [])
 
   const aplicarSessaoDoSdk = useCallback((quem: UsuarioRemoto | false) => {
-    setLogado(Boolean(quem))
-    setUsuario(quem || null)
-    if (quem) void recarregarRegras()
-  }, [recarregarRegras])
+    if (!quem) {
+      encerrarAba()
+      return
+    }
+    marcarSessaoDaAba()
+    setLogado(true)
+    setUsuario(quem)
+    void recarregarRegras()
+  }, [encerrarAba, recarregarRegras])
 
   async function checarSessao() {
+    const versao = ++versaoDaSessao.current
     const quem = await sessaoDoSdk()
-    if (quem !== null) aplicarSessaoDoSdk(quem)
+    if (quem !== null && versaoDaSessao.current === versao) aplicarSessaoDoSdk(quem)
   }
 
   async function sair() {
@@ -116,17 +136,16 @@ export default function App() {
     // como continuação da conversa.
     const quem = comoChamar(usuario?.nome, usuario?.email)
     try {
-      await (await obterNeon())?.auth.signOut()
-      setLogado(false)
-      setUsuario(null)
-      // Derruba as OUTRAS abas. Depois do signOut de propósito: avisar antes
-      // faria as outras caírem por uma saída que ainda pode falhar.
-      avisarSaida()
+      const resposta = await (await obterNeon())?.auth.signOut()
+      if (resposta?.error) throw new Error(resposta.error.message)
       toast.success(t('header.ateLogo', { quem }), {
         description: t('header.sessaoEncerrada'),
       })
     } catch (err) {
       toast.error(t(chaveDeErro(err, 'erro.sair')))
+    } finally {
+      encerrarAba()
+      avisarSaida()
     }
   }
 
@@ -136,18 +155,18 @@ export default function App() {
    *  em memória, as regras e os providers ainda guardam o que foi apagado. */
   function dadosExcluidos(loginExcluido: boolean) {
     if (!loginExcluido) {
-      window.location.assign('/')
+      window.history.replaceState(window.history.state, '', '/')
+      window.location.reload()
       return
     }
-    setLogado(false)
-    setUsuario(null)
+    encerrarAba()
     void obterNeon()
       .then((neon) => neon?.auth.signOut())
       .catch(() => {})
     avisarSaida()
   }
 
-  /** ## Duas perguntas na montagem, e a mais rápida decide a tela
+  /** ## Em uma recarga autorizada, a mais rápida decide a tela
    *
    *  O SDK entra por import dinâmico (242 kB, quase todos `zod` — ver
    *  `lib/neon.ts`), e a primeira pintura não o espera. Mas quem já está
@@ -170,27 +189,34 @@ export default function App() {
   useEffect(() => {
     if (!neonConfigurado) return
 
-    // Começa o download agora, sem ninguém esperando: quem vai digitar
-    // e-mail e senha leva alguns segundos, e nesse tempo o chunk chega.
+    // Antecipa o download para quem vai digitar e-mail e senha.
     aquecerNeon()
+    limparRetornoGoogle()
+    if (inicioDaSessao === 'abertura') {
+      limparSessaoDaAba()
+      return
+    }
 
     let vivo = true
     let sdkDecidiu = false
-    void usuarioDaSessao().then((quem) => {
-      if (!vivo || sdkDecidiu || quem === null) return
-      setLogado(Boolean(quem))
-      setUsuario(quem || null)
-    })
+    const versao = versaoDaSessao.current
+    if (inicioDaSessao === 'recarga') {
+      void usuarioDaSessao().then((quem) => {
+        if (!vivo || sdkDecidiu || quem === null || versaoDaSessao.current !== versao) return
+        setLogado(Boolean(quem))
+        setUsuario(quem || null)
+      })
+    }
 
     void sessaoDoSdk().then((quem) => {
-      if (!vivo || quem === null) return
+      if (!vivo || quem === null || versaoDaSessao.current !== versao) return
       sdkDecidiu = true
       aplicarSessaoDoSdk(quem)
     })
     return () => {
       vivo = false
     }
-  }, [aplicarSessaoDoSdk])
+  }, [aplicarSessaoDoSdk, inicioDaSessao])
 
   // Outra aba saiu da conta: esta cai junto.
   //
@@ -200,19 +226,17 @@ export default function App() {
   // 13/08): perguntar a ele aqui ouviria "ainda logado" e a aba continuaria
   // mostrando dado financeiro de uma conta sem sessão.
   //
-  // O `signOut` local é só higiene — limpa o que esta aba ainda guardava —
-  // e vai sem `await` e com o erro engolido: a sessão já não existe do lado
-  // do servidor, então falhar aqui é esperado e não muda nada na tela.
+  // O `signOut` em segundo plano limpa o SDK desta aba. Também tenta
+  // encerrar a sessão remota se a saída original falhou.
   useEffect(() => {
     return ouvirSaida(() => {
-      setLogado(false)
-      setUsuario(null)
+      encerrarAba()
       void obterNeon()
         .then((neon) => neon?.auth.signOut())
         .catch(() => {})
       toast.info(t('header.saiuNoutraAba'))
     })
-  }, [t])
+  }, [encerrarAba, t])
 
   // Rede de segurança do aviso acima: ao voltar para a aba, confere a sessão
   // NO SERVIDOR.
@@ -237,9 +261,9 @@ export default function App() {
       if (document.visibilityState !== 'visible') return
       if (Date.now() - ultima < INTERVALO) return
       ultima = Date.now()
-      if ((await sessaoAindaVale()) === false) {
-        setLogado(false)
-        setUsuario(null)
+      const versao = versaoDaSessao.current
+      if ((await sessaoAindaVale()) === false && versaoDaSessao.current === versao) {
+        encerrarAba()
         void obterNeon()
           .then((neon) => neon?.auth.signOut())
           .catch(() => {})
@@ -253,7 +277,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', conferir)
       window.removeEventListener('focus', conferir)
     }
-  }, [logado, t])
+  }, [encerrarAba, logado, t])
 
   // Com Neon configurado e sem login → tela de entrar. Token de redefinição
   // na URL também leva ao card, mesmo com sessão ativa.
@@ -298,8 +322,7 @@ export default function App() {
               // cima — mesmo a UI tendo acabado de dizer "entre com a
               // senha nova". Aqui só forçamos o card de entrar a aparecer
               // sempre que a recuperação termina.
-              setLogado(false)
-              setUsuario(null)
+              encerrarAba()
             }}
           />
         </TelaAcesso>
