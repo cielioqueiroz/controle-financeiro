@@ -176,16 +176,26 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
       {modo === 'acumulado' && pontos.some((p) => !p.dados) && (
         <p className="mb-3 text-xs leading-relaxed text-tinta-fraca">{t('fluxo.lacunasAviso')}</p>
       )}
-      <div className="mb-2 flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-afundado px-3 py-2">
-        <span className="rotulo">{rotulo(emLeitura.competencia)}</span>
-        {emLeitura.dados ? <>
-        <span className="tabular text-xs text-credito">+{valorCompacto(emLeitura.dados.entradasCents, formatBRL)}</span>
-        <span className="tabular text-xs text-debito">−{valorCompacto(emLeitura.dados.gastoCents, formatBRL)}</span>
-        <span className={`ml-auto tabular text-xs ${resultadoLeitura !== null && resultadoLeitura < 0 ? 'text-debito' : 'text-tinta'}`}>
-          <span className="mr-1 text-tinta-tenue">{tituloResultado}</span>
-          {resultadoLeitura !== null ? valorCompacto(resultadoLeitura, formatBRL) : '—'}
-        </span>
-        </> : <span className="text-xs text-tinta-fraca">{t('relatorios.mesSemDados')}</span>}
+      <div className="mb-3 rounded-lg bg-afundado px-3 py-2.5">
+        <time dateTime={emLeitura.competencia} className="rotulo">{rotulo(emLeitura.competencia, true)}</time>
+        {emLeitura.dados ? (
+          <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
+            <div className="min-w-0">
+              <dt className="text-xs text-tinta-fraca">{t('evolucao.entradas')}</dt>
+              <dd className="tabular mt-0.5 text-sm text-credito [overflow-wrap:anywhere]">+{valorCompacto(emLeitura.dados.entradasCents, formatBRL)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-xs text-tinta-fraca">{t('evolucao.saidas')}</dt>
+              <dd className="tabular mt-0.5 text-sm text-debito [overflow-wrap:anywhere]">−{valorCompacto(emLeitura.dados.gastoCents, formatBRL)}</dd>
+            </div>
+            <div className="col-span-2 min-w-0 border-t border-borda pt-2 sm:col-span-1 sm:border-t-0 sm:border-s sm:ps-3 sm:pt-0">
+              <dt className="text-xs font-semibold text-tinta-fraca">{tituloResultado}</dt>
+              <dd className={`tabular mt-0.5 text-sm font-medium [overflow-wrap:anywhere] ${resultadoLeitura !== null && resultadoLeitura < 0 ? 'text-debito' : 'text-tinta'}`}>
+                {resultadoLeitura !== null ? valorCompacto(resultadoLeitura, formatBRL) : '—'}
+              </dd>
+            </div>
+          </dl>
+        ) : <p className="mt-1.5 text-xs text-tinta-fraca">{t('relatorios.mesSemDados')}</p>}
       </div>
 
       <p className="mb-1 text-[10px] text-tinta-tenue tabular">

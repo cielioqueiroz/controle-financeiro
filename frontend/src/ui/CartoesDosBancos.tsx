@@ -4,6 +4,7 @@ import { useDinheiro } from '../dados/DiscretoProvider'
 import { rotuloPeriodo } from '../dados/periodo'
 import { isoLocal } from '../domain/agrupar'
 import { temaDoBanco } from '../domain/banks'
+import type { CelulaCobertura } from '../domain/cobertura'
 import { competenciasDosDocumentos, documentosPorBanco, type DocumentoDaCompetencia, type DocumentoDoBanco } from '../domain/documentos-por-banco'
 import { dataLongaDe } from '../domain/normalize/data'
 import { localeAtual } from '../domain/normalize/locale'
@@ -19,7 +20,33 @@ type Props = {
   className?: string
 }
 
-const classeAtalho = 'inline-flex min-h-11 items-center rounded-md px-2 text-start text-sm font-medium text-marca hover:bg-afundado hover:underline'
+type CoberturaDaConta = Pick<CelulaCobertura, 'estado' | 'dias'>
+
+const classeAtalho = 'inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-md px-2 text-start text-sm font-medium text-marca underline decoration-marca/40 underline-offset-4 hover:decoration-current'
+
+function temLacunaDeCobertura(cobertura: CoberturaDaConta) {
+  return cobertura.estado === 'faltando' || cobertura.dias === 'parcial' || cobertura.dias === 'nao-declarados'
+}
+
+function SituacaoDaCobertura({ cobertura }: { cobertura: CoberturaDaConta }) {
+  const { t } = useT()
+  const temLacuna = temLacunaDeCobertura(cobertura)
+  const temDocumento = cobertura.estado === 'importado'
+  const rotulo = cobertura.dias ? t(`cobertura.dias.${cobertura.dias}`) : t(`cobertura.estado.${cobertura.estado}`)
+  const cor = temLacuna ? 'bg-ressalva/10 text-ressalva'
+    : temDocumento ? 'bg-confere/10 text-confere' : 'bg-afundado text-tinta-fraca'
+  const icone = temLacuna ? 'M8 2.5 14.1 13H1.9L8 2.5ZM8 6.4v2.5m0 1.9v.1'
+    : temDocumento ? 'm3.5 8 3 3 6-6' : 'M4 8h8'
+
+  return (
+    <p className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${cor}`}>
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="size-4 shrink-0">
+        <path d={icone} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>{rotulo}</span>
+    </p>
+  )
+}
 
 function mes(competencia: string) {
   return rotuloPeriodo('mes', new Date(`${competencia}-01T12:00:00`))
@@ -35,9 +62,17 @@ function AtalhoDocumento({ doc, competencia, onVerDocumento }: {
   const id = doc.id
   const rotulo = t(doc.doc_type === 'fatura' ? 'bancos.abrirFatura' : 'bancos.abrirExtrato')
   const texto = doc.filename ? `${rotulo} · ${doc.filename}` : rotulo
+  const conteudo = (
+    <>
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" className="size-4 shrink-0">
+        <path d="M4 2.5h5l3 3v8H4zM9 2.5v3h3M6 8h4m-4 2.5h4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span className="min-w-0">{texto}</span>
+    </>
+  )
   return onVerDocumento
-    ? <button type="button" onClick={() => onVerDocumento(id)} className={classeAtalho}>{texto}</button>
-    : <Link to={`/faturas?${new URLSearchParams({ documento: id, competencia })}`} className={classeAtalho}>{texto}</Link>
+    ? <button type="button" onClick={() => onVerDocumento(id)} className={classeAtalho}>{conteudo}</button>
+    : <Link to={`/faturas?${new URLSearchParams({ documento: id, competencia })}`} className={classeAtalho}>{conteudo}</Link>
 }
 
 function DetalheDocumento({ documento, competencia, onVerDocumento }: {
@@ -66,9 +101,9 @@ function DetalheDocumento({ documento, competencia, onVerDocumento }: {
         </div>
       </dl>
       {data && !data.startsWith(competencia) && <p className="mt-1 text-xs text-tinta-fraca">{t('bancos.fechamentoForaDaCompetencia')}</p>}
-      <div className="-ms-2 [overflow-wrap:anywhere]">
+      {doc.id && <div className="mt-2 border-t border-borda [overflow-wrap:anywhere]">
         <AtalhoDocumento doc={doc} competencia={competencia} onVerDocumento={onVerDocumento} />
-      </div>
+      </div>}
     </li>
   )
 }
@@ -107,8 +142,7 @@ export function CartoesDosBancos({ documentos, competencia, competencias, onSele
       <ul className="grid items-start gap-3 md:grid-cols-2">
         {bancos.map(({ banco, contas, nome }) => {
           const quantidade = contas.reduce((total, conta) => total + conta.documentos.length, 0)
-          const lacunas = contas.filter(({ cobertura }) => cobertura
-            && (cobertura.estado === 'faltando' || cobertura.dias === 'parcial' || cobertura.dias === 'nao-declarados')).length
+          const lacunas = contas.filter(({ cobertura }) => cobertura && temLacunaDeCobertura(cobertura)).length
           const numeracao = {
             fatura: contas.filter(({ tipo, conta }) => tipo === 'fatura' && conta),
             extrato: contas.filter(({ tipo, conta }) => tipo === 'extrato' && conta),
@@ -141,8 +175,7 @@ export function CartoesDosBancos({ documentos, competencia, competencias, onSele
                     return (
                       <li key={`${tipo}|${conta ?? ''}`} className="min-w-0 space-y-2 py-3">
                         <h4 className="font-medium text-tinta">{titulo} · {identificacao}</h4>
-                        {cobertura && <p className="text-sm text-tinta-fraca">{cobertura.dias
-                          ? t(`cobertura.dias.${cobertura.dias}`) : t(`cobertura.estado.${cobertura.estado}`)}</p>}
+                        {cobertura && <SituacaoDaCobertura cobertura={cobertura} />}
                         {comprovantes.length > 0 && <ul className="space-y-2">
                           {comprovantes.map((documento, i) => <DetalheDocumento key={documento.doc.id ?? i}
                             documento={documento} competencia={ativa} onVerDocumento={onVerDocumento} />)}

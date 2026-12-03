@@ -152,6 +152,11 @@ export function Relatorios() {
   }
 
   const intervalo = relatorio ? `${rotuloMes(relatorio.atual.inicio)} — ${rotuloMes(relatorio.atual.fim)}` : ''
+  const avisoComparacao = relatorio && relatorio.comparacao !== 'disponivel' ? t({
+    'meses-insuficientes': 'relatorios.comparacaoBloqueada',
+    'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
+    'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
+  }[relatorio.comparacao]) : null
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
   const variacaoGasto = relatorio?.variacaoGasto ?? null
@@ -228,19 +233,32 @@ export function Relatorios() {
         </>
       ) : (
         <>
-          <Procedencia txs={txs} periodo={intervalo} />
-          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
-            foraDaJanela={relatorio.foraDaJanela} />
-          <section aria-label={t('relatorios.resumoAria')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div>
+            <Procedencia txs={txs} periodo={intervalo} />
+            {avisoComparacao && (
+              <p role="note" className="-mt-2 rounded-md border-s-2 border-ressalva bg-afundado px-3 py-2 text-sm text-tinta-fraca">
+                {avisoComparacao}
+              </p>
+            )}
+          </div>
+          <section aria-label={t('relatorios.resumoAria')} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <Cartao as="article" className="col-span-2 border-t-2 border-t-marca xl:col-span-1">
+              <h3 className="rotulo">{t('relatorios.resultado')}</h3>
+              <p className={`tabular mt-1.5 leading-tight text-3xl ${resumo.saldoCents < 0 ? 'text-falha' : 'text-tinta'}`}>
+                {dinheiro(resumo.saldoCents)}
+              </p>
+              <p className="mt-1 text-xs text-tinta-fraca">{t('relatorios.resultadoDescricao')}</p>
+              {botaoComposicao('resultado')}
+            </Cartao>
             <Cartao as="article">
               <h3 className="rotulo">{t('relatorios.receitas')}</h3>
-              <p className="tabular mt-3 text-2xl text-credito">{dinheiro(resumo.entradasCents)}</p>
+              <p className="tabular mt-1.5 text-base leading-tight sm:text-xl text-credito">{dinheiro(resumo.entradasCents)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">{t('relatorios.mesesContagem', { n: relatorio.atual.mesesComDados, total: janela })}</p>
               {botaoComposicao('entradas')}
             </Cartao>
             <Cartao as="article">
               <h3 className="rotulo">{t('relatorios.despesas')}</h3>
-              <p className="tabular mt-3 text-2xl text-debito">{dinheiro(resumo.gastoCents)}</p>
+              <p className="tabular mt-1.5 text-base leading-tight sm:text-xl text-debito">{dinheiro(resumo.gastoCents)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">
                 {variacaoGasto === null ? t('relatorios.semComparacao')
                   : variacaoGasto.tipo === 'percentual' ? t('relatorios.variacao', { valor: percentual(variacaoGasto.fracao * 100) })
@@ -249,17 +267,9 @@ export function Relatorios() {
               <DetalheGasto consumoCents={resumo.consumoCents} dividasCents={resumo.dividasCents} />
               {botaoComposicao('gasto')}
             </Cartao>
-            <Cartao as="article" className="border-t-2 border-t-marca">
-              <h3 className="rotulo">{t('relatorios.resultado')}</h3>
-              <p className={`tabular mt-3 break-words text-2xl ${resumo.saldoCents < 0 ? 'text-falha' : 'text-tinta'}`}>
-                {dinheiro(resumo.saldoCents)}
-              </p>
-              <p className="mt-1 text-xs text-tinta-fraca">{t('relatorios.resultadoDescricao')}</p>
-              {botaoComposicao('resultado')}
-            </Cartao>
-            <Cartao as="article">
+            <Cartao as="article" className="col-span-2 xl:col-span-1">
               <h3 className="rotulo">{t('relatorios.taxaEconomia')}</h3>
-              <p className={`tabular mt-3 text-2xl ${taxaAtual !== null && taxaAtual < 0 ? 'text-debito' : 'text-credito'}`}>{percentual(taxaAtual)}</p>
+              <p className={`tabular mt-1.5 text-base leading-tight sm:text-xl ${taxaAtual !== null && taxaAtual < 0 ? 'text-debito' : 'text-credito'}`}>{percentual(taxaAtual)}</p>
               <p className="mt-1 text-xs text-tinta-fraca">
                 {taxaAnterior === null ? t(relatorio.comparavel ? 'relatorios.semBaseEntradas' : 'relatorios.semComparacao') : t('relatorios.comparadoAnterior', { valor: percentual(taxaAnterior) })}
               </p>
@@ -270,6 +280,9 @@ export function Relatorios() {
             txs={transacoesDetalhe} periodo={intervalo} contribuicao={composicao?.contribuicao}
             descricao={numeroSelecionado ? t(NUMEROS[numeroSelecionado].descricao) : detalhe.tipo === 'banco' ? t('dash.composicaoEntradas') : undefined}
             onFechar={fecharDetalhe} onVerDocumento={abrirDocumento} />}
+
+          <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
+            foraDaJanela={relatorio.foraDaJanela} mostrarMensagemComparacao={!avisoComparacao} />
 
           <Cartao>
             <GraficoFluxo serie={serie} competencias={competencias} ativo={compAtiva} onSelecionar={selecionarMes} />
