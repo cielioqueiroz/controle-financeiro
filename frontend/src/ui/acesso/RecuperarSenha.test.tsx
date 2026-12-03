@@ -86,7 +86,7 @@ describe('RecuperarSenha — pedir o link', () => {
     // A subtitle passa a usar a mesma frase condicional do toast (C4), então
     // o texto aparece duas vezes na tela — aqui o alvo é o toast mesmo.
     expect(
-      await screen.findByText(/se houver conta com esse e-mail/i, { selector: '[data-title]' }),
+      await screen.findByText(/pedido recebido.*se houver uma conta com esse e-mail/i, { selector: '[data-title]' }),
     ).toBeInTheDocument()
     // Garantir que a afirmação de envio não está presente (F2).
     expect(screen.queryByText(/^Enviamos/, { selector: '[data-title]' })).not.toBeInTheDocument()
@@ -100,7 +100,7 @@ describe('RecuperarSenha — pedir o link', () => {
     await usuario.type(screen.getByPlaceholderText('seu@email.com'), 'alguem@exemplo.com')
     await usuario.click(screen.getByRole('button', { name: 'Enviar link' }))
 
-    await screen.findByText(/se houver conta com esse e-mail/i, { selector: '[data-title]' })
+    await screen.findByText(/pedido recebido.*se houver uma conta com esse e-mail/i, { selector: '[data-title]' })
     // Lido via lerEmailReset (não a chave crua): a partir do F2 o valor
     // guardado é um envelope { email, ts }, não mais o e-mail puro.
     expect(lerEmailReset()).toBe('alguem@exemplo.com')

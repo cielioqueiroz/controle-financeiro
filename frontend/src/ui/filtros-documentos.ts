@@ -21,6 +21,26 @@ export type CampoFiltroDocumentos = keyof typeof camposFiltroDocumentos
 export const chavesFiltroDocumentos = Object.keys(camposFiltroDocumentos) as CampoFiltroDocumentos[]
 export type FiltrosDocumentos = Partial<Record<CampoFiltroDocumentos, string>>
 
+export function lerFiltrosDocumentos(params: URLSearchParams): FiltrosDocumentos {
+  const valores: FiltrosDocumentos = {}
+  for (const campo of chavesFiltroDocumentos) {
+    const { parametro, opcoes } = camposFiltroDocumentos[campo]
+    const valor = params.get(parametro)
+    if (valor && Object.hasOwn(opcoes, valor)) valores[campo] = valor
+  }
+  return valores
+}
+
+export function aplicarFiltrosDocumentos(params: URLSearchParams, mudanca: FiltrosDocumentos | null) {
+  for (const campo of chavesFiltroDocumentos) {
+    if (mudanca !== null && !(campo in mudanca)) continue
+    const { parametro } = camposFiltroDocumentos[campo]
+    const valor = mudanca?.[campo]
+    if (valor) params.set(parametro, valor)
+    else params.delete(parametro)
+  }
+}
+
 export function correspondeAosFiltros(documento: DocumentoSalvo, filtros?: FiltrosDocumentos): boolean {
   return (!filtros?.banco || filtros.banco === codigoDoBanco(documento.bank))
     && (!filtros?.tipo || filtros.tipo === documento.doc_type)

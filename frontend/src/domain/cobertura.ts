@@ -34,16 +34,23 @@ export function deslocarDia(iso: string, dias: number): string {
   return new Date(Date.parse(iso) + dias * DIA_MS).toISOString().slice(0, 10)
 }
 
-export function intervalosCobremPeriodo(intervalos: Intervalo[], inicio: string, fim: string): boolean {
+function lacunasNoPeriodo(intervalos: Intervalo[], inicio: string, fim: string): Intervalo[] {
+  const lacunas: Intervalo[] = []
   const ordenados = [...intervalos].sort((a, b) => a.inicio.localeCompare(b.inicio))
   let proximoDia = inicio
   for (const intervalo of ordenados) {
     if (intervalo.fim < proximoDia) continue
-    if (intervalo.inicio > proximoDia) return false
-    if (intervalo.fim >= fim) return true
+    if (intervalo.inicio > fim) break
+    if (intervalo.inicio > proximoDia) lacunas.push({ inicio: proximoDia, fim: deslocarDia(intervalo.inicio, -1) })
+    if (intervalo.fim >= fim) return lacunas
     proximoDia = deslocarDia(intervalo.fim, 1)
   }
-  return false
+  if (proximoDia <= fim) lacunas.push({ inicio: proximoDia, fim })
+  return lacunas
+}
+
+export function intervalosCobremPeriodo(intervalos: Intervalo[], inicio: string, fim: string): boolean {
+  return inicio <= fim && lacunasNoPeriodo(intervalos, inicio, fim).length === 0
 }
 
 export function extratosCobremPeriodo(documentos: DocParaCobertura[], inicio: string, fim: string): boolean {
@@ -121,13 +128,17 @@ export function coberturaDaCompetencia<T extends DocParaCobertura>(docs: T[], co
     if (sobrepoe) intervalos.push(intervalo)
     if (sobrepoe || doc.period_end.startsWith(competencia)) documentos.push(doc)
   }
+  const diasSemExtrato = lacunasNoPeriodo(intervalos, inicio, fim)
   let dias: CelulaCobertura['dias']
-  if (intervalos.length > 0) dias = intervalosCobremPeriodo(intervalos, inicio, fim) ? 'integral' : 'parcial'
+  if (intervalos.length > 0) dias = diasSemExtrato.length === 0 ? 'integral' : 'parcial'
   else if (documentos.some((doc) => doc.doc_type === 'extrato')) dias = 'nao-declarados'
+
+  const lacunas = dias === 'parcial' && competencia < hoje && documentos.length === intervalos.length
+    ? diasSemExtrato : []
 
   const estado: EstadoCobertura = documentos.length > 0 ? 'importado'
     : !haviaDocumento ? 'antes' : competencia >= hoje ? 'em-curso' : 'faltando'
-  return { documentos, estado, dias }
+  return { documentos, estado, dias, lacunas }
 }
 
 const ORDEM_BANCO = new Map(Object.keys(BANCOS).map((b, i) => [b, i]))

@@ -28,7 +28,10 @@ que monta os mesmos componentes da interface.
 ### Bancos e contas por competência
 
 No histórico de **Faturas**, abra um banco para ver as contas, os documentos
-e as lacunas de cobertura. Cada saldo vem com a data de fechamento e o atalho
+e as lacunas de cobertura. Quando o período declarado permite identificar os
+  dias faltantes, o cartão mostra as datas e o atalho para importar outro
+  extrato. Registros com datas indisponíveis podem levar à revisão pelo PDF.
+Cada saldo vem com a data de fechamento e o atalho
 para o extrato que o sustenta. A competência e os filtros do histórico
 ficam na URL. A mesma visão aparece no Painel mensal e nos Relatórios.
 
@@ -182,14 +185,9 @@ as mesmas jornadas a 375 e 1280 px.
 
 ## Próximos passos
 
-- Confirmar a entrega do e-mail de recuperação em uma caixa de teste
-  controlada e validar o retorno do login com Google.
-- Acompanhar o próximo merge até a publicação do mesmo commit no domínio
-  público.
-- Orientar, nos cartões por conta, qual documento pode preencher uma lacuna
-  e levar à importação ou revisão correspondente.
-- Ampliar a cobertura dos leitores com amostras reais anonimizadas de
-  layouts divergentes e de pares PDF/OFX correspondentes.
+- Validar o retorno do login com Google em uma conta de teste.
+- Ampliar a cobertura dos leitores com pares reais PDF/OFX anonimizados
+  da mesma conta e período.
 
 [Estado do projeto](docs/ESTADO-ATUAL.md) · [Roteiro para retomar](docs/RETOMADA.md)
 

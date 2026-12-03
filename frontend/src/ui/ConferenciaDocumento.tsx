@@ -2,13 +2,18 @@ import type { ParseResult } from '../domain/parsers/types'
 import { compararGabaritos, validar } from '../domain/validate/checksum'
 import { linhasSuspeitas } from '../domain/validate/suspeitas'
 import { useT } from '../i18n/IdiomaProvider'
+import { useDinheiro } from '../dados/DiscretoProvider'
 import { CarimboConferencia } from './CarimboConferencia'
 import { ComparacoesConferencia } from './ComparacoesConferencia'
 
 export function ConferenciaDocumento({ result }: { result: ParseResult }) {
   const { t } = useT()
+  const dinheiro = useDinheiro()
   const conf = validar(result)
   const comparacoes = compararGabaritos(result)
+  const subtotal = result.declaredPurchasesTotal
+  const subtotalConferido = subtotal != null && comparacoes.some((c) =>
+    c.criterio === 'total-fatura' && c.diferencaCents !== 0 && c.extraidoCents === subtotal) ? subtotal : null
   const suspeitas = Object.fromEntries(comparacoes.map((c) => [c.criterio, linhasSuspeitas(result, c)]))
 
   return (
@@ -27,6 +32,11 @@ export function ConferenciaDocumento({ result }: { result: ParseResult }) {
         {t(conf.status === 'confere' ? 'conferencia.confereAjuda'
           : conf.status === 'diverge' ? 'conferencia.divergeAjuda' : 'conferencia.semGabaritoAjuda')}
       </p>
+      {subtotalConferido !== null && (
+        <p className="mt-3 rounded-md bg-afundado px-3 py-2 text-sm text-tinta-fraca">
+          {t('conferencia.subtotalComprasConfere', { valor: dinheiro(subtotalConferido) })}
+        </p>
+      )}
       <ComparacoesConferencia comparacoes={comparacoes} suspeitas={suspeitas} />
     </section>
   )

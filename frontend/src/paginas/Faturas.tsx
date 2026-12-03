@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ConteudoDocumentos } from '../ui/Documentos'
 import { useDados } from '../dados/DadosProvider'
-import { camposFiltroDocumentos, chavesFiltroDocumentos, type FiltrosDocumentos } from '../ui/filtros-documentos'
+import { aplicarFiltrosDocumentos, lerFiltrosDocumentos, type FiltrosDocumentos } from '../ui/filtros-documentos'
 import { provasDaTransacao } from '../domain/provas-documentos'
 
 /** Faturas e extratos importados. Era o modal "Documentos", aberto por um
@@ -19,15 +19,7 @@ export function Faturas() {
   const { todas, recarregar, carregando, erro } = useDados()
   const [params, setParams] = useSearchParams()
   const buscaPendente = useRef<{ anterior: URLSearchParams; atual: URLSearchParams } | null>(null)
-  const filtros = useMemo(() => {
-    const valores: FiltrosDocumentos = {}
-    for (const campo of chavesFiltroDocumentos) {
-      const { parametro, opcoes } = camposFiltroDocumentos[campo]
-      const valor = params.get(parametro)
-      if (valor && Object.hasOwn(opcoes, valor)) valores[campo] = valor
-    }
-    return valores
-  }, [params])
+  const filtros = useMemo(() => lerFiltrosDocumentos(params), [params])
 
   function atualizarBusca(mudar: (busca: URLSearchParams) => void, replace = true) {
     // A navegação pode demorar a repintar. Um segundo filtro parte da URL já solicitada.
@@ -39,15 +31,7 @@ export function Faturas() {
   }
 
   function alterarFiltros(mudanca: FiltrosDocumentos | null) {
-    atualizarBusca((proximos) => {
-      for (const campo of chavesFiltroDocumentos) {
-        if (mudanca !== null && !(campo in mudanca)) continue
-        const { parametro } = camposFiltroDocumentos[campo]
-        const valor = mudanca?.[campo]
-        if (valor) proximos.set(parametro, valor)
-        else proximos.delete(parametro)
-      }
-    })
+    atualizarBusca((proximos) => aplicarFiltrosDocumentos(proximos, mudanca))
   }
 
   const contagem = useMemo(() => {
@@ -68,6 +52,7 @@ export function Faturas() {
       <ConteudoDocumentos contagem={carregando || erro || todas === null ? null : contagem} onMudou={recarregar}
         filtro={{ valores: filtros, alterar: alterarFiltros }}
         competenciaBancos={params.get('competencia')}
+        bancoAberto={params.get('bancoAberto')}
         onSelecionarCompetenciaBancos={(competencia) => atualizarBusca((proximos) => proximos.set('competencia', competencia))}
         transacoes={carregando || erro ? null : todas}
         onVerDocumento={(id) => atualizarBusca((busca) => busca.set('documento', id), false)}

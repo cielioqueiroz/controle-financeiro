@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { buildLines } from '../pdf/lines'
+import { buildLines, type Line } from '../pdf/lines'
 import { parseNubankFatura } from './nubank-fatura'
 import { parseNubankExtrato } from './nubank-extrato'
 import { validar } from '../validate/checksum'
@@ -36,6 +36,24 @@ describe('parseNubankFatura — gabarito', () => {
   it('lê o pagamento da fatura anterior com o MINUS SIGN U+2212', () => {
     expect(soma(['pagamento'])).toBe(-364497) // −R$ 3.644,97
   })
+})
+
+it.each([['199,99', 1], ['200,01', -1]])('separa subtotal de compras e total a pagar quando divergem por um centavo (%s)', (total, diferenca) => {
+  const linha = (...itens: [string, number, number][]): Line => ({
+    page: 1, y: 0,
+    cells: itens.map(([text, x, right]) => ({ text, x, right, width: right - x })),
+    text: itens.map(([text]) => text).join(' '),
+  })
+  const lida = parseNubankFatura([
+    linha(['FATURA 29 AGO 2026', 100, 250]),
+    linha(['RESUMO DA FATURA ATUAL', 100, 280]),
+    linha(['Total de compras de todos os cartões, 20 JUL a 20 AGO', 100, 400], ['R$ 200,00', 480, 535]),
+    linha(['Total a pagar', 100, 180], [`R$ ${total}`, 480, 535]),
+    linha(['22 JUL', 123, 150], ['•• 7777', 172, 210], ['Compra de exemplo', 214, 375], ['R$ 200,00', 480, 535]),
+  ])
+  expect(lida.declaredPurchasesTotal).toBe(20000)
+  expect(lida.transactions).toHaveLength(1)
+  expect(validar(lida)).toMatchObject({ status: 'diverge', diferenca })
 })
 
 describe('parseNubankFatura — transações', () => {

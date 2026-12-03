@@ -1,5 +1,5 @@
 import { codigoDoBanco } from './banks'
-import { competenciasEntre, coberturaDaCompetencia, intervaloDeclarado, type CelulaCobertura, type DocParaCobertura } from './cobertura'
+import { competenciasEntre, coberturaDaCompetencia, intervaloDeclarado, type DocParaCobertura } from './cobertura'
 import type { Bank, DocType } from './pdf/detect'
 
 type TipoDocumento = Exclude<DocType, 'desconhecido'>
@@ -7,6 +7,7 @@ type TipoDocumento = Exclude<DocType, 'desconhecido'>
 export type DocumentoDoBanco = DocParaCobertura & {
   declared_total?: number | null
   filename?: string | null
+  conferencia?: { formato?: 'ofx' } | null
   imported_at?: string
 }
 
@@ -15,7 +16,7 @@ export type DocumentoDaCompetencia<T> = { doc: T; data: string | null; valorCent
 type ContaDoBanco<T> = {
   conta: string | null
   tipo: TipoDocumento
-  cobertura: Pick<CelulaCobertura, 'estado' | 'dias'> | null
+  cobertura: Omit<ReturnType<typeof coberturaDaCompetencia>, 'documentos'> | null
   documentos: DocumentoDaCompetencia<T>[]
   semCompetencia: T[]
 }
@@ -51,15 +52,16 @@ export function documentosPorBanco<T extends DocumentoDoBanco>(docs: T[], compet
   const bancos = new Map<Bank, ContaDoBanco<T>[]>()
   for (const { banco, conta, tipo, docs: daConta } of porConta.values()) {
     const datados = daConta.filter((doc) => doc.period_end)
-    const { documentos, ...cobertura } = coberturaDaCompetencia(datados, competencia, hoje)
+    const semCompetencia = daConta.filter((doc) => !doc.period_end)
+    const { documentos, lacunas, ...cobertura } = coberturaDaCompetencia(datados, competencia, hoje)
     const contas = bancos.get(banco) ?? []
     contas.push({
       conta, tipo,
-      cobertura: datados.length > 0 ? cobertura : null,
+      cobertura: datados.length > 0 ? { ...cobertura, lacunas: semCompetencia.length === 0 ? lacunas : [] } : null,
       documentos: documentos.map((doc) => valorDoDocumento(doc, competencia))
         .sort((a, b) => (b.data ?? '').localeCompare(a.data ?? '')
           || Date.parse(b.doc.imported_at ?? '') - Date.parse(a.doc.imported_at ?? '') || (a.doc.id ?? '').localeCompare(b.doc.id ?? '')),
-      semCompetencia: daConta.filter((doc) => !doc.period_end),
+      semCompetencia,
     })
     bancos.set(banco, contas)
   }

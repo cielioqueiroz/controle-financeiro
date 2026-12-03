@@ -66,6 +66,8 @@ export type ParseResult = {
   /** Gabarito de FATURA: o "Total a pagar" declarado. Null em extrato e
    *  no parser genérico. Ver spec, "Validação". */
   declaredTotal: number | null
+  /** Subtotal de compras declarado à parte no resumo da fatura. */
+  declaredPurchasesTotal?: number | null
   /** Gabaritos de EXTRATO: total de entradas e de saídas declarados
    *  (magnitude, centavos). O extrato não tem um "total" único — tem os
    *  dois fluxos. Null em fatura. */

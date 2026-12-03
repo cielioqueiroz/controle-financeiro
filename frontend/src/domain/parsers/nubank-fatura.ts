@@ -25,6 +25,7 @@ const CARTAO = /^•+\s*(\d{4})$/
 const VENCIMENTO = /FATURA\s+(\d{2})\s+([A-Z]{3})\s+(\d{4})/i
 const PERIODO = /DE\s+(\d{2})\s+([A-Z]{3})\s+A\s+(\d{2})\s+([A-Z]{3})/i
 const TOTAL_A_PAGAR = /^Total a pagar$/i
+const SUBTOTAL_COMPRAS = /^Total de compras de todos os cartões(?:,.*)?$/i
 const RESUMO = /RESUMO DA FATURA ATUAL/i
 const IOF_LINHA = /^IOF de /i
 const PAGAMENTO = /^Pagamento em /i
@@ -71,16 +72,16 @@ function periodo(lines: Line[], ref: Date): { start: Date; end: Date } | null {
  *  11.630,56" — quanto você pagaria SE financiasse em 3x ou 6x). O real
  *  está no RESUMO DA FATURA ATUAL. Pegar o primeiro infla a fatura em
  *  21% com um valor hipotético. */
-function totalDeclarado(lines: Line[]): number | null {
+function valorDoResumo(lines: Line[], rotulo: RegExp): number | null {
   const inicioResumo = lines.findIndex((l) => RESUMO.test(l.text))
   if (inicioResumo === -1) return null
 
   for (const line of lines.slice(inicioResumo)) {
-    const rotulo = line.cells.find((c) => TOTAL_A_PAGAR.test(c.text.trim()))
-    if (!rotulo) continue
+    const celula = line.cells.find((c) => rotulo.test(c.text.trim()))
+    if (!celula) continue
 
     const valores = line.cells.filter(
-      (c) => c !== rotulo && /R\$\s*[\d.]+,\d{2}/.test(c.text),
+      (c) => c !== celula && /R\$\s*[\d.]+,\d{2}/.test(c.text),
     )
     // A linha da simulação traz dois valores; a do resumo, um só.
     if (valores.length === 1) return parseBRL(valores[0].text)
@@ -194,7 +195,8 @@ export function parseNubankFatura(lines: Line[]): ParseResult {
 
   return {
     transactions,
-    declaredTotal: totalDeclarado(lines),
+    declaredTotal: valorDoResumo(lines, TOTAL_A_PAGAR),
+    declaredPurchasesTotal: valorDoResumo(lines, SUBTOTAL_COMPRAS),
     declaredIncome: null,
     declaredExpense: null,
     period: periodo(lines, vencimento),
