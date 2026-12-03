@@ -36,6 +36,12 @@ import { caixaDeTitulo, nomeExibido } from '../domain/normalize/descricao'
 type Detalhe = { tipo: 'categoria' | 'categorias' | 'estabelecimento' | 'transacao' | 'banco'; chave: string }
   | { tipo: 'numero'; chave: NumeroDoResumo }
 
+const AVISOS_COMPARACAO = {
+  'meses-insuficientes': 'relatorios.comparacaoBloqueada',
+  'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
+  'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
+} as const
+
 const NUMEROS = {
   entradas: { titulo: 'relatorios.receitas', descricao: 'dash.composicaoEntradas' },
   gasto: { titulo: 'relatorios.despesas', descricao: 'dash.composicaoGasto' },
@@ -152,11 +158,8 @@ export function Relatorios() {
   }
 
   const intervalo = relatorio ? `${rotuloMes(relatorio.atual.inicio)} — ${rotuloMes(relatorio.atual.fim)}` : ''
-  const avisoComparacao = relatorio && relatorio.comparacao !== 'disponivel' ? t({
-    'meses-insuficientes': 'relatorios.comparacaoBloqueada',
-    'fontes-diferentes': 'relatorios.comparacaoFontesDiferentes',
-    'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
-  }[relatorio.comparacao]) : null
+  const avisoComparacao = relatorio && relatorio.comparacao !== 'disponivel'
+    ? t(AVISOS_COMPARACAO[relatorio.comparacao]) : null
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
   const variacaoGasto = relatorio?.variacaoGasto ?? null
