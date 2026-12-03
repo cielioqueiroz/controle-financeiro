@@ -55,8 +55,7 @@ export function RecuperarSenha({ token, onVoltar }: Props) {
       return
     }
     setEnviado(true)
-    // O servidor responde 200 mesmo sem conta, de propósito. Afirmar o envio
-    // revelaria quem tem cadastro — daí o "se houver".
+    // O servidor aceita o pedido de forma indistinta. A entrega só é confirmada na caixa de entrada.
     toast.success(t('recuperar.ajuda.enviado'), {
       description: t('recuperar.toast.enviadoDesc'),
     })

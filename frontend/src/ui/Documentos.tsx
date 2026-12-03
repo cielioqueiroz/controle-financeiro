@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { chaveDeErro } from '../lib/erro-usuario'
 import { puxarDocumentos, type DocumentoSalvo } from '../aplicacao/consultas/documentos'
@@ -23,6 +23,7 @@ import { CartoesDosBancos } from './CartoesDosBancos'
 
 type Props = {
   competenciaBancos?: string | null
+  bancoAberto?: string | null
   onSelecionarCompetenciaBancos?: (competencia: string) => void
   /** Chamado quando algo é apagado, para o histórico recarregar. */
   onMudou: () => void
@@ -107,7 +108,7 @@ export function DocumentoNaoEncontrado({ onLimpar }: { onLimpar?: () => void }) 
 }
 
 export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada, filtro,
-  competenciaBancos, onSelecionarCompetenciaBancos, carregarDocumentos = puxarDocumentos }: Props) {
+  competenciaBancos, bancoAberto, onSelecionarCompetenciaBancos, carregarDocumentos = puxarDocumentos }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const [docs, setDocs] = useState<DocumentoSalvo[] | null>(null)
@@ -115,6 +116,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
   const [confirmando, setConfirmando] = useState<string | null>(null)
   const [apagandoTudo, setApagandoTudo] = useState(false)
   const [ocupado, setOcupado] = useState(false)
+  const primeiroFiltro = useRef<HTMLSelectElement>(null)
 
   const receberDocumentos = useCallback((vivo: () => boolean) => carregarDocumentos().then(
     (documentos) => { if (vivo()) setDocs(documentos) },
@@ -272,13 +274,20 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
 
   return (
     <section className="cartao">
-      <header className="border-b border-borda px-4 py-5 sm:px-6">
-        <h2 className="font-display text-2xl text-tinta">{t('docs.titulo')}</h2>
-        <p className="mt-1 max-w-prose text-sm leading-relaxed text-tinta-fraca">{t('docs.subtitulo')}</p>
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-borda px-4 py-5 sm:px-6">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="font-display text-2xl text-tinta">{t('docs.titulo')}</h2>
+          <p className="mt-1 max-w-prose text-sm leading-relaxed text-tinta-fraca">{t('docs.subtitulo')}</p>
+        </div>
+        {!erro && filtro && docs && docs.length > 0 && (
+          <button type="button" className="acao-painel" onClick={() => primeiroFiltro.current?.focus()}>
+            {t('docs.irAosFiltros')}
+          </button>
+        )}
       </header>
 
       {!erro && docs !== null && onVerDocumento && (
-        <CartoesDosBancos documentos={docs} competencia={competenciaBancos} onSelecionarCompetencia={onSelecionarCompetenciaBancos}
+        <CartoesDosBancos documentos={docs} competencia={competenciaBancos} bancoAberto={bancoAberto} onSelecionarCompetencia={onSelecionarCompetenciaBancos}
           onVerDocumento={onVerDocumento} className="border-b border-borda px-4 py-4 sm:px-6" />
       )}
       {!erro && docs !== null && <CoberturaDocumentos documentos={docs} onVerDocumento={onVerDocumento} />}
@@ -300,7 +309,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
         ) : (
           <>
             {filtro && <FiltrosDoHistorico {...filtro} bancos={docs.map((d) => codigoDoBanco(d.bank))}
-              encontrados={documentosFiltrados.length} total={docs.length} />}
+              encontrados={documentosFiltrados.length} total={docs.length} primeiroFiltro={primeiroFiltro} />}
             {selecionadoForaDoFiltro && (
               <section aria-label={t('docs.selecaoForaDosFiltros')} className="mb-3 border-b border-borda pb-3">
                 <h3 className="px-3 py-2 text-xs font-medium text-tinta-fraca">{t('docs.selecaoForaDosFiltros')}</h3>

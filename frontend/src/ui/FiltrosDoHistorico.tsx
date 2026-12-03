@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { temaDoBanco } from '../domain/banks'
 import { localeAtual } from '../domain/normalize/locale'
 import { useT } from '../i18n/IdiomaProvider'
@@ -9,9 +10,10 @@ type Props = {
   bancos: string[]
   encontrados: number
   total: number
+  primeiroFiltro?: Ref<HTMLSelectElement>
 }
 
-export function FiltrosDoHistorico({ valores, alterar, bancos, encontrados, total }: Props) {
+export function FiltrosDoHistorico({ valores, alterar, bancos, encontrados, total, primeiroFiltro }: Props) {
   const { t } = useT()
   const bancosDisponiveis = [...new Set([...bancos, ...(valores.banco ? [valores.banco] : [])])]
     .map((codigo) => ({
@@ -33,7 +35,7 @@ export function FiltrosDoHistorico({ valores, alterar, bancos, encontrados, tota
         {chavesFiltroDocumentos.map((campo) => (
           <label key={campo} className="min-w-0 text-xs font-medium text-tinta-fraca">
             {t(camposFiltroDocumentos[campo].rotulo)}
-            <select value={valores[campo] ?? ''}
+            <select ref={campo === 'banco' ? primeiroFiltro : undefined} value={valores[campo] ?? ''}
               onChange={(e) => alterar({ [campo]: e.target.value })}
               className="campo-painel mt-1 block w-full">
               <option value="">{t(camposFiltroDocumentos[campo].todos)}</option>

@@ -54,6 +54,15 @@ it('sem linha que explique a diferença, não aponta nenhuma', () => {
   expect(screen.queryByText(/A diferença é/)).not.toBeInTheDocument()
 })
 
+it('explica a divergência quando as compras batem com o subtotal do PDF', () => {
+  render(<ConferenciaDocumento result={{
+    ...resultado, declaredIncome: null, declaredExpense: null, declaredTotal: 9001,
+    declaredPurchasesTotal: 9000, transactions: [transacao],
+  }} />)
+  expect(screen.getByText(/As compras lidas somam.*subtotal de compras/)).toBeVisible()
+  expect(screen.getByRole('status')).toHaveTextContent('Diverge')
+})
+
 it('explica o alcance de uma conferência que bateu', () => {
   render(<ConferenciaDocumento result={{ ...resultado, declaredIncome: 11000, declaredExpense: 9000 }} />)
   expect(screen.getByText('Confere com o banco')).toBeVisible()

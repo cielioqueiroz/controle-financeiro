@@ -66,6 +66,14 @@ JORNADAS = [
      [("ativar-cartao-banco", "Bradesco")],
      [("ver-secao", "cartoes-bancos"), ("ver-texto", "Conta corrente · Conta 2"),
       ("ver-texto", "Cobertura parcial do extrato"), ("ver-texto", "R$ 1.299,00")], 4),
+    ("faturas-lacunas", "/demo.html?tela=documentos&amostra=meses&competencia=2026-10",
+     [("ativar-cartao-banco", "Bradesco"), ("clicar", "Filtrar documentos")],
+     [("focado-campo", "Banco"), ("ver-texto", "Importar extrato para a lacuna"),
+      ("ver-texto", "Dias sem extrato com período declarado")], 4),
+    ("faturas-lacunas-claro", "/demo.html?tela=documentos&amostra=meses&competencia=2026-10&tema=claro",
+     [("ativar-cartao-banco", "Bradesco"), ("clicar", "Filtrar documentos")],
+     [("focado-campo", "Banco"), ("ver-texto", "Importar extrato para a lacuna"),
+      ("ver-texto", "Dias sem extrato com período declarado")], 4),
     ("painel-bancos", "/demo.html?tela=painel&amostra=saldo&p=mes&ref=2026-07",
      [("ativar-cartao-banco", "Nubank")],
      [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
@@ -355,6 +363,8 @@ def conferir(pagina: Page, provas: list[tuple[str, str]]) -> None:
     for acao, alvo in provas:
         if acao == "mes-escolhido":
             expect(pagina.get_by_role("combobox", name="Escolher mês", exact=True)).to_have_value(alvo)
+        elif acao == "focado-campo":
+            expect(pagina.get_by_role("combobox", name=alvo, exact=True)).to_be_focused()
         elif acao == "focado-botao-parcial":
             expect(pagina.get_by_role("button").filter(has_text=alvo).first).to_be_focused()
         elif acao == "ver-botao":

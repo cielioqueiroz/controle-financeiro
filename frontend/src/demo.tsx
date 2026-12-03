@@ -38,6 +38,7 @@ import { ResultadoImport } from './ui/ResultadoImport'
 import { DocumentoImportado } from './ui/DocumentoImportado'
 import { ConferenciaVinculos } from './ui/ConferenciaVinculos'
 import { ConteudoDocumentos, DocumentoNaoEncontrado } from './ui/Documentos'
+import { aplicarFiltrosDocumentos, lerFiltrosDocumentos } from './ui/filtros-documentos'
 import { AvisoDadosParciais } from './ui/AvisoDadosParciais'
 import type { ParseResult } from './domain/parsers/types'
 import type { DocumentoSalvo } from './aplicacao/consultas/documentos'
@@ -595,6 +596,12 @@ function PreviaMeses() {
   return (
     <div className="mx-auto max-w-3xl">
       <ConteudoDocumentos onMudou={() => {}} contagem={contagem} carregarDocumentos={async () => documentos}
+        filtro={{ valores: lerFiltrosDocumentos(params), alterar: (mudanca) => {
+          const proximos = new URLSearchParams(params)
+          aplicarFiltrosDocumentos(proximos, mudanca)
+          setParams(proximos)
+        } }}
+        bancoAberto={params.get('bancoAberto')}
         competenciaBancos={params.get('competencia')} onSelecionarCompetenciaBancos={(competencia) => {
           const proximos = new URLSearchParams(params)
           proximos.set('competencia', competencia)

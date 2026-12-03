@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useDinheiro } from '../dados/DiscretoProvider'
+import { importarPelaCobertura, type AlvoDaCobertura } from '../dados/alvo-da-cobertura'
 import { rotuloPeriodo } from '../dados/periodo'
 import { isoLocal } from '../domain/agrupar'
 import { temaDoBanco } from '../domain/banks'
@@ -14,6 +15,7 @@ import { LogoBanco } from './LogoBanco'
 type Props = {
   documentos: DocumentoDoBanco[]
   competencia?: string | null
+  bancoAberto?: string | null
   competencias?: string[]
   onSelecionarCompetencia?: (competencia: string) => void
   onVerDocumento?: (id: string) => void
@@ -75,10 +77,11 @@ function AtalhoDocumento({ doc, competencia, onVerDocumento }: {
     : <Link to={`/faturas?${new URLSearchParams({ documento: id, competencia })}`} className={classeAtalho}>{conteudo}</Link>
 }
 
-function DetalheDocumento({ documento, competencia, onVerDocumento }: {
+function DetalheDocumento({ documento, competencia, onVerDocumento, alvo }: {
   documento: DocumentoDaCompetencia<DocumentoDoBanco>
   competencia: string
   onVerDocumento?: Props['onVerDocumento']
+  alvo: AlvoDaCobertura
 }) {
   const { t } = useT()
   const dinheiro = useDinheiro()
@@ -103,12 +106,33 @@ function DetalheDocumento({ documento, competencia, onVerDocumento }: {
       {data && !data.startsWith(competencia) && <p className="mt-1 text-xs text-tinta-fraca">{t('bancos.fechamentoForaDaCompetencia')}</p>}
       {doc.id && <div className="mt-2 border-t border-borda [overflow-wrap:anywhere]">
         <AtalhoDocumento doc={doc} competencia={competencia} onVerDocumento={onVerDocumento} />
+        {!fatura && !data && <AtalhoRevisao doc={doc} alvo={alvo} />}
       </div>}
     </li>
   )
 }
 
-export function CartoesDosBancos({ documentos, competencia, competencias, onSelecionarCompetencia, onVerDocumento, className }: Props) {
+function AtalhoRevisao({ doc, alvo }: { doc: DocumentoDoBanco; alvo: AlvoDaCobertura }) {
+  const { t } = useT()
+  if (!doc.id || doc.conferencia?.formato === 'ofx') return null
+  return <Link to={importarPelaCobertura(alvo, doc.id)} className={classeAtalho}>{t('bancos.revisarPeriodo')}</Link>
+}
+
+function DiasSemExtrato({ intervalos }: { intervalos: { inicio: string; fim: string }[] }) {
+  const { t } = useT()
+  if (intervalos.length === 0) return null
+  const data = (dia: string) => <time dateTime={dia}>{dataLongaDe(new Date(`${dia}T12:00:00`))}</time>
+  return (
+    <div className="text-sm text-tinta-fraca">
+      <p className="font-medium">{t('bancos.diasSemExtrato')}</p>
+      <ul className="tabular mt-1 space-y-0.5 text-xs">{intervalos.map(({ inicio, fim }) => (
+        <li key={inicio}>{data(inicio)}{fim !== inicio && <> – {data(fim)}</>}</li>
+      ))}</ul>
+    </div>
+  )
+}
+
+export function CartoesDosBancos({ documentos, competencia, bancoAberto, competencias, onSelecionarCompetencia, onVerDocumento, className }: Props) {
   const { t } = useT()
   const tituloId = useId()
   const [hoje] = useState(() => isoLocal(new Date()).slice(0, 7))
@@ -150,7 +174,7 @@ export function CartoesDosBancos({ documentos, competencia, competencias, onSele
 
           return (
             <li key={banco} className="min-w-0">
-              <details className="group rounded-xl border border-t-2 border-borda bg-cartao"
+              <details open={bancoAberto === banco || undefined} className="group rounded-xl border border-t-2 border-borda bg-cartao"
                 style={{ borderTopColor: temaDoBanco(banco).accent }}>
                 <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-t-xl px-3 py-2.5 hover:bg-afundado [&::-webkit-details-marker]:hidden">
                   <LogoBanco bank={banco} />
@@ -170,21 +194,34 @@ export function CartoesDosBancos({ documentos, competencia, competencias, onSele
                   {contas.map((grupo) => {
                     const { conta, tipo, cobertura, documentos: comprovantes, semCompetencia } = grupo
                     const titulo = t(tipo === 'fatura' ? 'bancos.cartao' : 'bancos.contaCorrente')
-                    const identificacao = conta ? t('cobertura.conta', { n: numeracao[tipo].indexOf(grupo) + 1 })
-                      : t('cobertura.contaDesconhecida')
+                    const numeroConta = conta ? numeracao[tipo].indexOf(grupo) + 1 : null
+                    const identificacao = numeroConta === null ? t('cobertura.contaDesconhecida')
+                      : t('cobertura.conta', { n: numeroConta })
+                    const alvo = { banco, tipo, competencia: ativa, conta: numeroConta }
+                    const diasSemExtrato = cobertura?.lacunas ?? []
+                    const faltaDocumento = (cobertura?.estado === 'faltando' && semCompetencia.length === 0) || diasSemExtrato.length > 0
                     return (
                       <li key={`${tipo}|${conta ?? ''}`} className="min-w-0 space-y-2 py-3">
                         <h4 className="font-medium text-tinta">{titulo} · {identificacao}</h4>
                         {cobertura && <SituacaoDaCobertura cobertura={cobertura} />}
+                        <DiasSemExtrato intervalos={diasSemExtrato} />
+                        {faltaDocumento && banco !== 'desconhecido' && (
+                          <Link to={importarPelaCobertura(alvo)} className="acao-painel">
+                            {t(tipo === 'fatura' ? 'bancos.importarFaturaFaltante' : 'bancos.importarExtratoFaltante')}
+                          </Link>
+                        )}
                         {comprovantes.length > 0 && <ul className="space-y-2">
                           {comprovantes.map((documento, i) => <DetalheDocumento key={documento.doc.id ?? i}
-                            documento={documento} competencia={ativa} onVerDocumento={onVerDocumento} />)}
+                            documento={documento} competencia={ativa} onVerDocumento={onVerDocumento} alvo={alvo} />)}
                         </ul>}
                         {semCompetencia.length > 0 && (
                           <div className="text-sm text-tinta-fraca">
                             <p>{t('bancos.semCompetencia')}</p>
                             <ul className="-ms-2 [overflow-wrap:anywhere]">{semCompetencia.map((doc, i) => (
-                              <li key={doc.id ?? i}><AtalhoDocumento doc={doc} competencia={ativa} onVerDocumento={onVerDocumento} /></li>
+                              <li key={doc.id ?? i}>
+                                <AtalhoDocumento doc={doc} competencia={ativa} onVerDocumento={onVerDocumento} />
+                                <AtalhoRevisao doc={doc} alvo={alvo} />
+                              </li>
                             ))}</ul>
                           </div>
                         )}

@@ -7,6 +7,9 @@ import { RevisaoImportacao } from '../ui/RevisaoImportacao'
 import { prepararRevisaoDocumento } from '../aplicacao/comandos/importacao'
 import { lerDocumentoPdf } from '../domain/pdf/ler-documento'
 import { useImportacao } from '../dados/ImportacaoProvider'
+import { lerAlvoDaCobertura, voltarParaCobertura, type AlvoDaCobertura } from '../dados/alvo-da-cobertura'
+import { rotuloPeriodo } from '../dados/periodo'
+import { temaDoBanco } from '../domain/banks'
 import { useT } from '../i18n/IdiomaProvider'
 
 /** Importar um PDF: soltar o arquivo e conferir a prévia antes de salvar.
@@ -18,21 +21,54 @@ import { useT } from '../i18n/IdiomaProvider'
 export function Importacao() {
   const [params] = useSearchParams()
   const selecionado = params.get('revisar')
-  return selecionado === null ? <ImportacaoNormal /> : <RevisaoDoHistorico key={selecionado} selecionado={selecionado} />
+  const alvo = lerAlvoDaCobertura(params)
+  const retorno = alvo ? voltarParaCobertura(alvo) : null
+  return (
+    <>
+      {alvo && <OrientacaoDaCobertura alvo={alvo} revisao={selecionado !== null} />}
+      {selecionado === null ? <ImportacaoNormal retorno={retorno} />
+        : <RevisaoDoHistorico key={selecionado} selecionado={selecionado} retorno={retorno} />}
+    </>
+  )
 }
 
-function RevisaoDoHistorico({ selecionado }: { selecionado: string }) {
+function OrientacaoDaCobertura({ alvo, revisao }: { alvo: AlvoDaCobertura; revisao: boolean }) {
+  const { t } = useT()
+  const banco = temaDoBanco(alvo.banco).nome
+  const conta = alvo.conta === null ? t('cobertura.contaDesconhecida') : t('cobertura.conta', { n: alvo.conta })
+  const competencia = rotuloPeriodo('mes', new Date(`${alvo.competencia}-01T12:00:00`))
+
+  return (
+    <section className="cartao mx-auto mt-6 flex max-w-2xl flex-wrap items-center justify-between gap-3 p-4" data-prova="alvo-cobertura">
+      <div>
+        <h2 className="font-display text-lg text-tinta">
+          {t(revisao ? 'bancos.revisarPeriodo' : alvo.tipo === 'fatura' ? 'bancos.importarFaturaFaltante' : 'bancos.importarExtratoFaltante')}
+        </h2>
+        <p className="mt-1 text-sm text-tinta-fraca">
+          {banco} · {conta}{!revisao && <> · <time dateTime={alvo.competencia}>{competencia}</time></>}
+        </p>
+      </div>
+      <Link to={voltarParaCobertura(alvo)} className="acao-painel">{t('bancos.voltarCobertura')}</Link>
+    </section>
+  )
+}
+
+function RevisaoDoHistorico({ selecionado, retorno }: { selecionado: string; retorno: string | null }) {
   const { t } = useT()
   const { logado, avisarRevisaoSalva, regras, salvando } = useImportacao()
+  const navigate = useNavigate()
   const valido = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(selecionado)
   const documento = selecionado.toLowerCase()
   return (
     <div className="mx-auto mt-6 max-w-4xl space-y-4">
-      <Link to={valido ? `/faturas?documento=${documento}` : '/faturas'} className="acao-painel">
+      {!retorno && <Link to={valido ? `/faturas?documento=${documento}` : '/faturas'} className="acao-painel">
         {t('revisao.voltarHistorico')}
-      </Link>
+      </Link>}
       {logado && valido ? (
-        <RevisaoImportacao aoRevisar={avisarRevisaoSalva} desabilitada={salvando}
+        <RevisaoImportacao aoRevisar={() => {
+          avisarRevisaoSalva()
+          if (retorno) navigate(retorno, { replace: true })
+        }} desabilitada={salvando}
           prepararArquivo={async (arquivo) => {
             const { kind, result, bytes } = await lerDocumentoPdf(arquivo)
             return prepararRevisaoDocumento(result, kind, bytes, arquivo.name, regras, documento)
@@ -44,7 +80,7 @@ function RevisaoDoHistorico({ selecionado }: { selecionado: string }) {
   )
 }
 
-function ImportacaoNormal() {
+function ImportacaoNormal({ retorno }: { retorno: string | null }) {
   const {
     estado,
     regras,
@@ -73,8 +109,8 @@ function ImportacaoNormal() {
   useEffect(() => {
     if (!recemSalvo) return
     consumirRecemSalvo()
-    navigate('/', { replace: true })
-  }, [recemSalvo, navigate, consumirRecemSalvo])
+    navigate(retorno ?? '/', { replace: true })
+  }, [recemSalvo, navigate, consumirRecemSalvo, retorno])
 
   if (estado.fase === 'falhou') {
     const restantes = progresso ? progresso.total - progresso.atual : 0
@@ -102,7 +138,10 @@ function ImportacaoNormal() {
             <RevisaoImportacao
               desabilitada={salvando}
               preparar={() => prepararRevisaoDocumento(estado.result, estado.kind, estado.bytes, estado.nome, regras)}
-              aoRevisar={avisarRevisaoSalva}
+              aoRevisar={() => {
+                avisarRevisaoSalva()
+                if (retorno) navigate(retorno, { replace: true })
+              }}
             />
           )}
         />

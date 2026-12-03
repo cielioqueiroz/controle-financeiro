@@ -134,6 +134,18 @@ describe('página Faturas', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Isto apaga 2 documentos e 1 lançamento.')
   })
 
+  it('leva o foco do topo ao filtro de banco, preservando a competência e o banco aberto', async () => {
+    montar('/faturas?competencia=2026-06&bancoAberto=nubank&docBanco=nubank')
+    const atalho = await screen.findByRole('button', { name: 'Filtrar documentos' })
+    fireEvent.click(atalho)
+    const banco = screen.getByRole('combobox', { name: 'Banco' })
+    expect(banco).toHaveFocus()
+    expect(banco).toHaveValue('nubank')
+    const bancos = screen.getByRole('region', { name: 'Bancos no histórico' })
+    expect(within(bancos).getByText('Nubank').closest('details')).toHaveAttribute('open')
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('competencia=2026-06')
+  })
+
   it('combina filtros na URL e restaura o histórico quando a combinação fica vazia', async () => {
     montar('/faturas?banco=bradesco&docBanco=nubank&docConferencia=sem-registro')
     const banco = await screen.findByRole('combobox', { name: 'Banco' })

@@ -48,3 +48,25 @@ it('não atribui documentos antigos sem conta e sem data a uma conta conhecida',
   })
   expect(documentosPorBanco([], '2026-08', '2026-10').size).toBe(0)
 })
+
+it('mostra os dias sem extrato declarado em meses encerrados, sem misturar contas', () => {
+  const seguinte = { ...extrato, id: 'seguinte', period_end: '2026-08-25',
+    coverage_start: '2026-08-20', coverage_end: '2026-08-25' }
+  const outraConta = { ...seguinte, id: 'outro', account_id: 'b', period_end: '2026-08-31',
+    coverage_start: '2026-08-01', coverage_end: '2026-08-31' }
+  const contas = documentosPorBanco([seguinte, outraConta, extrato], '2026-08', '2026-09').get('bradesco')
+  expect(contas?.[0].cobertura?.lacunas).toEqual([
+    { inicio: '2026-08-16', fim: '2026-08-19' },
+    { inicio: '2026-08-26', fim: '2026-08-31' },
+  ])
+  expect(contas?.[1].cobertura?.lacunas).toEqual([])
+})
+
+it('omite dias específicos se outro extrato pode cobri-los ou se a competência ainda está em curso', () => {
+  const semPeriodo = { ...extrato, id: 'sem-periodo', coverage_start: null, coverage_end: null }
+  const ler = (docs: DocumentoDoBanco[], hoje: string) =>
+    documentosPorBanco(docs, '2026-08', hoje).get('bradesco')?.[0].cobertura
+  expect(ler([extrato, semPeriodo], '2026-09')).toMatchObject({ dias: 'parcial', lacunas: [] })
+  expect(ler([extrato, { ...semPeriodo, period_end: null }], '2026-09')).toMatchObject({ dias: 'parcial', lacunas: [] })
+  expect(ler([extrato], '2026-08')).toMatchObject({ dias: 'parcial', lacunas: [] })
+})

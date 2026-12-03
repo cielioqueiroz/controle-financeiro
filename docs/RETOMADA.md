@@ -1,7 +1,7 @@
 # Retomada — Capital Financeiro
 
 Roteiro para quem pega o projeto sem o contexto das conversas anteriores (outro
-agente, outro editor, ou o dono daqui a semanas). Atualizado em **02/12/2026**.
+agente, outro editor, ou o dono daqui a semanas). Atualizado em **03/12/2026**.
 O histórico completo, com o porquê de cada decisão, está em
 [`ESTADO-ATUAL.md`](./ESTADO-ATUAL.md); as regras de código, em
 [`../AGENTS.md`](../AGENTS.md); os nomes do domínio, em
@@ -35,16 +35,18 @@ O histórico completo, com o porquê de cada decisão, está em
 - Teste de domínio PRIMEIRO, reproduzindo o caso; depois mutação para provar que o
   teste pega o defeito.
 
-## Estado em 02/12/2026
+## Estado em 03/12/2026
 
-- **Produção confirmada no #90** (`0b5b1c8` na `main`). Faturas, o Painel
-  mensal e Relatórios mostram bancos e contas por competência, com lacunas
+- O #92 (`5468be5`) destacou o Resultado, identificou os valores do gráfico
+  financeiro e organizou a composição por documento. O domínio público da
+  Vercel serviu o commit publicado automaticamente após o merge.
+- O #90 (`0b5b1c8` na `main`) levou a visão por banco e conta à produção.
+  Faturas, o Painel mensal e Relatórios mostram bancos e contas por competência, com lacunas
   de cobertura e links para os documentos. Saldos aparecem por extrato, na
   data comprovada de fechamento. Os indicadores e o fluxo dos Relatórios
   abrem as transações que compõem o valor selecionado. As jornadas afetadas
   passaram em 375 e 1280 px nos dois temas, incluindo teclado e modo discreto.
-  O deploy foi publicado manualmente após o merge. No próximo merge,
-  acompanhar o disparo automático e conferir o commit no domínio público.
+  O primeiro deploy dessa versão foi publicado manualmente após o merge.
 - O #89 (`8463cb5`) colocou os filtros de banco, tipo e conferência de
   Faturas na URL. A soma por competência considera uma vez as despesas com
   múltiplas provas. Os diálogos informam o impacto real da exclusão e a
@@ -95,8 +97,12 @@ O histórico completo, com o porquê de cada decisão, está em
   do documento foram preservadas.
 - O PDF do Mercado Pago de setembro fechou sem diferença. Os R$ 1.688,55
   de setembro e outubro estão vinculados como quitações das duas faturas.
-- A conferência local comparou "Sobrou"/"Faltou" ao Resultado em 12 recortes
-  de 25 PDFs reais. Dois PDFs divergentes ficaram de fora.
+- A conferência local comparou "Sobrou"/"Faltou" ao Resultado em 12 recortes.
+  As duas faturas Nubank divergentes foram reprocessadas em 03/12. Em ambas,
+  as compras extraídas fecham com o subtotal declarado no PDF, e o total a
+  pagar diverge desse subtotal em um centavo. Um caso tem diferença positiva
+  e o outro, negativa. A prévia explica os dois valores e mantém o bloqueio.
+  Os testes reproduzem a diferença com valores fictícios.
 - Em produção, uma conta de teste recebeu o código de confirmação, entrou
   com e-mail e senha, manteve a sessão ao recarregar e saiu.
 - O login com Google abriu a página do provedor. Falta confirmar o retorno
@@ -108,10 +114,6 @@ O histórico completo, com o porquê de cada decisão, está em
 
 - Concluir a validação de recuperação de senha e do login com Google pelo
   [roteiro manual](./VALIDACAO-MANUAL.md).
-- Diagnosticar os dois PDFs que divergiram e registrar os casos com amostras
-  anonimizadas.
-- Nos cartões por conta, indicar qual documento pode preencher uma lacuna e
-  levar à importação ou revisão correspondente.
 - Ampliar o piloto OFX quando houver pares reais PDF/OFX anonimizados da
   mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local
