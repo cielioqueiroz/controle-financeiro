@@ -4,6 +4,7 @@ import { BANCOS } from '../domain/banks'
 import type { Bank } from '../domain/pdf/detect'
 import { nomeExibido } from '../domain/normalize/descricao'
 import { useDinheiro } from '../dados/DiscretoProvider'
+import { rotuloPeriodo } from '../dados/periodo'
 import { useT } from '../i18n/IdiomaProvider'
 import { Cartao } from './Cartao'
 import { Procedencia } from './Procedencia'
@@ -54,29 +55,48 @@ export function DetalheRelatorio({
         {[...documentos].map(([documento, transacoes]) => {
           const primeira = transacoes[0]
           return (
-            <details key={documento} className="rounded-lg border border-borda p-3">
-              <summary className="min-h-11 cursor-pointer text-sm leading-relaxed">
-                {/* nowrap: o navegador quebra a linha depois de hífen — o da
-                    competência ("2026-" / "07") e o de um valor negativo. */}
-                <span className="inline-flex items-center gap-2"><LogoBanco bank={primeira.bank} tamanho="xs" />{BANCOS[primeira.bank as Bank]?.nome ?? primeira.bank}</span> · {t(primeira.doc_type === 'fatura' ? 'proc.fatura1' : 'proc.extrato1')} · <span className="whitespace-nowrap">{primeira.competencia}</span>
-                <span className="tabular ml-2 whitespace-nowrap">{dinheiro(transacoes.reduce((soma, tx) => soma + contribuicao(tx), 0))}</span>
+            <details key={documento} className="group rounded-lg border border-borda">
+              <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2.5 hover:bg-afundado group-open:rounded-b-none group-open:bg-afundado [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 flex-1 basis-32 items-center gap-2">
+                  <LogoBanco bank={primeira.bank} tamanho="xs" />
+                  <span className="min-w-0">
+                    <span className="block break-words text-sm font-medium">{BANCOS[primeira.bank as Bank]?.nome ?? primeira.bank}</span>{' '}
+                    <span className="block text-xs text-tinta-fraca">
+                      {t(primeira.doc_type === 'fatura' ? 'doc.fatura' : 'doc.extrato')}{' · '}
+                      <time dateTime={primeira.competencia} className="whitespace-nowrap">
+                        {rotuloPeriodo('mes', new Date(`${primeira.competencia}-01T12:00:00`))}
+                      </time>
+                    </span>
+                  </span>
+                </span>{' '}
+                <span className="ms-auto flex min-w-0 items-center gap-2">
+                  <span className="tabular break-words text-right text-sm font-medium">
+                    {dinheiro(transacoes.reduce((soma, tx) => soma + contribuicao(tx), 0))}
+                  </span>
+                  <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+                    className="h-4 w-4 shrink-0 text-tinta-fraca transition-transform group-open:rotate-180 motion-reduce:transition-none">
+                    <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
               </summary>
-              {onVerDocumento && <button type="button" className="acao-painel my-3" onClick={() => onVerDocumento(documento)}>
-                {t('relatorios.verDocumento')}
-              </button>}
-              <ul className="divide-y divide-borda">
-                {transacoes.map((tx) => (
-                  <li key={tx.id} className="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm">
-                    <div className="min-w-0 basis-40 flex-1">
-                      <time className="tabular text-xs text-tinta-tenue" dateTime={tx.date}>{tx.date.split('-').reverse().join('/')}</time>
-                      <p className="break-words">{nomeExibido(tx)}</p>
-                      {/* A descrição crua fica à vista aqui: é a vista de auditoria contra o PDF. */}
-                      {nomeExibido(tx) !== tx.description && <p className="break-words text-xs text-tinta-fraca">{tx.description}</p>}
-                    </div>
-                    <span className="tabular whitespace-nowrap">{dinheiro(contribuicao(tx))}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="border-t border-borda px-3">
+                {onVerDocumento && <button type="button" className="acao-painel my-3" onClick={() => onVerDocumento(documento)}>
+                  {t('relatorios.verDocumento')}
+                </button>}
+                <ul className="divide-y divide-borda">
+                  {transacoes.map((tx) => (
+                    <li key={tx.id} className="flex flex-wrap items-baseline justify-between gap-2 py-3 text-sm">
+                      <div className="min-w-0 basis-40 flex-1">
+                        <time className="tabular text-xs text-tinta-tenue" dateTime={tx.date}>{tx.date.split('-').reverse().join('/')}</time>
+                        <p className="break-words">{nomeExibido(tx)}</p>
+                        {/* A descrição crua fica à vista aqui: é a vista de auditoria contra o PDF. */}
+                        {nomeExibido(tx) !== tx.description && <p className="break-words text-xs text-tinta-fraca">{tx.description}</p>}
+                      </div>
+                      <span className="tabular whitespace-nowrap">{dinheiro(contribuicao(tx))}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </details>
           )
         })}

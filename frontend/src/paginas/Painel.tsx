@@ -502,8 +502,19 @@ export function Painel({ onAprendeu }: Props) {
         ) : (
           <>
             <div className="pilha-paineis">
-              <div role="group" aria-label={t('relatorios.resumoAria')} className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
-                <motion.div {...entra(0.05)} className="cartao overflow-hidden">
+              <div role="group" aria-label={t('relatorios.resumoAria')} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4">
+                <motion.div {...entra(0.05)} className="cartao col-span-2 sm:col-span-1 border-t-2 border-t-marca">
+                  <Tile
+                    rotulo={t('dash.resultado')}
+                    destaque
+                    cor={resumo.saldoCents < 0 ? 'var(--color-falha)' : undefined}
+                    composicao={composicoes.resultado.itens.length > 0
+                      ? { aberta: numeroAberto === 'resultado', onAlternar: () => alternarComposicao('resultado') } : undefined}
+                  >
+                    <ValorAnimado valor={resumo.saldoCents} />
+                  </Tile>
+                </motion.div>
+                <motion.div {...entra(0.12)} className="cartao">
                   <Tile
                     rotulo={t('dash.entradas')}
                     variacao={variacao.entradas}
@@ -513,7 +524,7 @@ export function Painel({ onAprendeu }: Props) {
                     <ValorAnimado valor={resumo.entradasCents} />
                   </Tile>
                 </motion.div>
-                <motion.div {...entra(0.12)} className="cartao overflow-hidden">
+                <motion.div {...entra(0.19)} className="cartao">
                   <Tile
                     rotulo={t('dash.gastoRealTitulo')}
                     variacao={variacao.gasto}
@@ -523,17 +534,6 @@ export function Painel({ onAprendeu }: Props) {
                       ? { aberta: numeroAberto === 'gasto', onAlternar: () => alternarComposicao('gasto') } : undefined}
                   >
                     <ValorAnimado valor={resumo.gastoCents} />
-                  </Tile>
-                </motion.div>
-                <motion.div {...entra(0.19)} className="cartao overflow-hidden border-t-2 border-t-marca">
-                  <Tile
-                    rotulo={t('dash.resultado')}
-                    destaque
-                    cor={resumo.saldoCents < 0 ? 'var(--color-falha)' : undefined}
-                    composicao={composicoes.resultado.itens.length > 0
-                      ? { aberta: numeroAberto === 'resultado', onAlternar: () => alternarComposicao('resultado') } : undefined}
-                  >
-                    <ValorAnimado valor={resumo.saldoCents} />
                   </Tile>
                 </motion.div>
               </div>
@@ -835,10 +835,10 @@ function Tile({
   children: React.ReactNode
 }) {
   return (
-    <div className="bg-carvao-900 px-6 py-5">
-      <h2 className="tabular text-xs uppercase tracking-widest text-tinta-tenue">{rotulo}</h2>
+    <div className={`flex h-full flex-col sm:px-5 sm:py-4 ${destaque ? 'px-4 py-3' : 'px-3 py-3'}`}>
+      <h2 className="font-display text-sm font-semibold text-tinta-fraca">{rotulo}</h2>
       <p
-        className={`tabular mt-1.5 break-words ${destaque ? 'text-2xl' : 'text-xl'} text-tinta`}
+        className={`tabular mt-1.5 leading-tight ${destaque ? 'text-3xl' : 'text-base sm:text-xl'} text-tinta`}
         style={cor ? { color: cor } : undefined}
       >
         {children}
@@ -848,7 +848,9 @@ function Tile({
       )}
       {detalhe}
       {composicao && (
-        <BotaoComposicao rotulo={rotulo} aberta={composicao.aberta} onAlternar={composicao.onAlternar} />
+        <div className="mt-auto">
+          <BotaoComposicao rotulo={rotulo} aberta={composicao.aberta} onAlternar={composicao.onAlternar} />
+        </div>
       )}
     </div>
   )

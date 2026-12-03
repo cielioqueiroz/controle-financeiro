@@ -12,7 +12,7 @@ export function BotaoComposicao({ rotulo, aberta, onAlternar }: {
       onClick={onAlternar}
       aria-expanded={aberta}
       data-prova="composicao-numero"
-      className="screen-only -ms-2 mt-1 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-start text-sm text-marca underline-offset-4 hover:bg-afundado hover:underline"
+      className="screen-only -ms-2 mt-1 inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-start text-sm font-medium text-marca underline-offset-4 hover:bg-afundado hover:underline aria-expanded:bg-afundado aria-expanded:underline"
     >
       {t('dash.deOndeVem')}{' '}
       <span className="sr-only">{rotulo}</span>

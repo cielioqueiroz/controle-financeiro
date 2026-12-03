@@ -15,6 +15,7 @@ type Props = {
    *  documento que o mês anterior tem. */
   foraDaJanela?: CompetenciaForaDaJanela[]
   titulo?: string
+  mostrarMensagemComparacao?: boolean
 }
 
 function rotuloMes(competencia: string) {
@@ -29,7 +30,7 @@ const mensagemComparacao = {
   'cobertura-incompleta': 'relatorios.comparacaoCoberturaIncompleta',
 } as const
 
-export function MesesRelatorio({ atual, anterior, comparacao, foraDaJanela = [], titulo }: Props) {
+export function MesesRelatorio({ atual, anterior, comparacao, foraDaJanela = [], titulo, mostrarMensagemComparacao = true }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const fonte = ({ bank, docType }: { bank: string; docType: string }) =>
@@ -42,7 +43,7 @@ export function MesesRelatorio({ atual, anterior, comparacao, foraDaJanela = [],
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <h3 className="font-display text-xl text-tinta">{titulo ?? t('relatorios.mesesTitulo')}</h3>
-          <p className="mt-2 text-sm text-tinta-fraca">{t(mensagemComparacao[comparacao])}</p>
+          {mostrarMensagemComparacao && <p className="mt-2 text-sm text-tinta-fraca">{t(mensagemComparacao[comparacao])}</p>}
           {foraDaJanela.map((mes) => (
             <p key={mes.competencia} className="mt-2 text-sm text-tinta-fraca">
               {t('relatorios.foraDaJanela', { mes: rotuloMes(mes.competencia), fontes: mes.faltam.map(fonte).join(', ') })}
