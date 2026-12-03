@@ -37,6 +37,13 @@ O histórico completo, com o porquê de cada decisão, está em
 
 ## Estado em 03/12/2026
 
+- O #94 passou a pedir login em novas aberturas do site, inclusive depois
+  de fechar e reabrir o navegador no mesmo perfil. A recarga da aba
+  autenticada continua funcionando enquanto a sessão estiver válida. Ver
+  [ADR-0034](./adr/0034-login-vale-na-aba-autenticada.md).
+- O #95 (`d99eeb7` na `main`) corrigiu o contraste dos nomes dos bancos no
+  login. Em produção, contraste, teclado e largura passaram em 375 e 1280 px
+  nos dois temas.
 - Os cartões indicam os dias sem cobertura declarada em meses encerrados e
   encaminham à importação ou revisão. Depois de salvar, o app volta ao
   banco e à competência. Faturas tem um atalho do topo para os filtros.
@@ -111,12 +118,17 @@ O histórico completo, com o porquê de cada decisão, está em
 - Em 03/12, outra conta de teste recebeu o código de confirmação e o
   link de recuperação. O link abriu a tela do app, a senha mudou, o token
   saiu da URL e o login com a nova senha funcionou.
-- O login com Google abriu a página do provedor. Falta confirmar o retorno
-  com uma conta Google de teste.
+- Depois do #94, o login com e-mail e senha foi validado em produção no
+  Chromium. A aba autenticada manteve a sessão ao recarregar. Uma nova aba e
+  a reabertura do navegador no mesmo perfil pediram login. Na recuperação,
+  redefinir a senha voltou ao formulário e a senha nova funcionou.
+- O login com Google foi validado em produção. A mesma aba voltou ao
+  Painel e manteve a sessão na recarga. Outra aba pediu login e, após sair
+  pelo menu, a recarga continuou no formulário. Ver o
+  [registro da validação](validacoes/2026-12-03-login-google-producao.md).
 
 ## Fila de trabalho
 
-- Concluir a validação do login com Google pelo [roteiro manual](./VALIDACAO-MANUAL.md).
 - Ampliar o piloto OFX quando houver pares reais PDF/OFX anonimizados da
   mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local
