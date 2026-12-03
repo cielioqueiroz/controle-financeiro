@@ -66,7 +66,11 @@ describe('procedência entre Relatórios e Faturas', () => {
     </MemoryRouter>)
     await usuario.click(await screen.findByRole('button', { name: /Supermercado.*100,00.*do total\. Ver lançamentos/ }))
     const detalhe = screen.getByRole('region', { name: 'Supermercado' })
-    await usuario.click(within(detalhe).getByText((_, el) => el?.tagName === 'SUMMARY' && /Nubank.*2026-07/.test(el.textContent ?? '')))
+    const competencia = within(detalhe).getByText('jul 2026', { selector: 'time' })
+    expect(competencia).toHaveAttribute('datetime', '2026-07')
+    const documento = competencia.closest('summary')!
+    expect(documento).toHaveTextContent('Nubank')
+    await usuario.click(documento)
     await usuario.click(within(detalhe).getByRole('button', { name: 'Ver documento importado' }))
     expect(await screen.findByText('fatura-origem.pdf')).toBeVisible()
     expect(screen.getByText('Conferência original')).toBeVisible()
