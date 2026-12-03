@@ -80,7 +80,7 @@ describe('Painel — o ritmo diário no período Dia', () => {
     await expandirAnalise()
     // No TÍTULO do gráfico: "jun 2026" também é o rótulo do navegador de
     // período no topo da página, e um getByText solto casaria com os dois.
-    const titulo = await screen.findByText(/Saídas por dia/i)
+    const titulo = await screen.findByRole('heading', { name: /Saídas por dia/i })
     expect(titulo).toHaveTextContent(/jun 2026/i)
   })
 
