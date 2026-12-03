@@ -43,7 +43,7 @@ export function CarrosselBancos() {
             <span
               key={i}
               aria-hidden={i >= bancos.length}
-              className="flex items-center gap-2 font-display text-xl whitespace-nowrap text-tinta-fraca/70 transition-colors"
+              className="flex items-center gap-2 font-display text-xl whitespace-nowrap text-tinta-fraca transition-colors"
             >
               <LogoBanco bank={banco.id} tamanho="sm" />
               {banco.nome}
