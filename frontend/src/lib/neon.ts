@@ -67,7 +67,8 @@ export function obterNeon(): Promise<ClienteNeon | null> {
 
 /** Começa a baixar o SDK sem que ninguém espere por ele.
  *
- *  Chamado uma vez pelo `App`, logo depois da primeira pintura: quem vai
+ *  Aquece o módulo sem criar cliente nem consultar a sessão. Chamado pelo
+ *  `App`, logo depois da primeira pintura: quem vai
  *  digitar e-mail e senha leva alguns segundos, e nesse tempo o chunk já
  *  chegou. Sem isto, o custo do download apareceria inteiro no clique em
  *  "Entrar" — trocaríamos uma primeira pintura mais lenta por um botão que
@@ -76,5 +77,5 @@ export function obterNeon(): Promise<ClienteNeon | null> {
  *  Engole a falha de propósito: é adiantamento, não requisito. Quem precisa
  *  do cliente de verdade chama `obterNeon()` e trata o erro lá. */
 export function aquecerNeon(): void {
-  void obterNeon().catch(() => {})
+  void import('@neondatabase/neon-js').catch(() => {})
 }

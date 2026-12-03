@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { obterNeon } from '../../lib/neon'
 import { salvarApelido } from '../../lib/perfil'
 import { enviarCodigo } from '../../lib/confirmar-email'
+import { limparRetornoGoogle, prepararRetornoGoogle } from '../../lib/sessao-da-aba'
 import { chaveDeErro } from '../../lib/erro-usuario'
 import { Marca } from '../Marca'
 import { MoedaLogo } from '../MoedaLogo'
@@ -17,7 +18,7 @@ import { localeAtual } from '../../domain/normalize/locale'
 
 type Props = {
   /** Chamado após login/cadastro bem-sucedido, para o App re-checar a sessão. */
-  onAutenticado: () => void
+  onAutenticado: () => void | Promise<void>
   /** Token vindo do link do e-mail. Presente → abre direto a nova senha. */
   tokenReset?: string | null
   /** Chamado quando o fluxo de recuperação termina — hoje só existe uma
@@ -59,7 +60,7 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
     // Esse estado é inalcançável hoje; a guarda só documenta a invariante e
     // recusa em silêncio (não há form para reagir) caso a JSX algum dia deixe
     // o form escapar do seu branch.
-    if (modo === 'recuperar') return
+    if (modo === 'recuperar' || ocupado) return
 
     // Validação primeiro: campo vazio sempre vence formato inválido, para
     // as duas mensagens nunca competirem.
@@ -106,20 +107,20 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
     // pagar o download de um SDK que não vai ser usado. Na prática o chunk já
     // chegou — o `aquecerNeon()` do App o pediu logo depois da primeira
     // pintura, enquanto a pessoa digitava.
-    const neon = await obterNeon()
-    if (!neon) {
-      toast.error(t('auth.toast.semBanco'))
-      return
-    }
-
     setOcupado(true)
     try {
+      const neon = await obterNeon()
+      if (!neon) {
+        toast.error(t('auth.toast.semBanco'))
+        return
+      }
       if (modo === 'criar') {
         const nomeCompleto = nome.trim() || email.split('@')[0] || email
         const { error } = await neon.auth.signUp.email({
           email,
           password: senha,
           name: nomeCompleto,
+          rememberMe: false,
         })
         if (error) throw new Error(error.message)
         // Apelido é preferência local (como quer ser chamado na saudação).
@@ -141,11 +142,11 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
             : t('auth.toast.criadaSemEmail'),
           duration: 8000,
         })
-        onAutenticado()
+        await onAutenticado()
       } else {
-        const { error } = await neon.auth.signIn.email({ email, password: senha })
+        const { error } = await neon.auth.signIn.email({ email, password: senha, rememberMe: false })
         if (error) throw new Error(error.message)
-        onAutenticado()
+        await onAutenticado()
       }
     } catch (err) {
       // Os três casos daqui são de AUTENTICAÇÃO e vêm antes do classificador
@@ -172,13 +173,23 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
   }
 
   async function comGoogle() {
-    const neon = await obterNeon()
-    if (!neon) return
-    const { error } = await neon.auth.signIn.social({
-      provider: 'google',
-      callbackURL: window.location.origin,
-    })
-    if (error) toast.error(t('auth.toast.googleFalha'))
+    if (ocupado) return
+    setOcupado(true)
+    try {
+      const neon = await obterNeon()
+      if (!neon) return
+      const { error } = await neon.auth.signIn.social({
+        provider: 'google',
+        callbackURL: prepararRetornoGoogle(),
+        errorCallbackURL: window.location.origin,
+      })
+      if (error) throw new Error(error.message)
+    } catch {
+      limparRetornoGoogle()
+      toast.error(t('auth.toast.googleFalha'))
+    } finally {
+      setOcupado(false)
+    }
   }
 
   return (
@@ -306,6 +317,7 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
 
           <button
             onClick={comGoogle}
+            disabled={ocupado}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-carvao-700 px-4 py-3 text-sm text-tinta transition-all hover:-translate-y-0.5 hover:border-carvao-600 hover:bg-carvao-850 hover:shadow-lg hover:shadow-black/20 active:translate-y-0"
           >
             <GoogleIcon /> {t('auth.google')}

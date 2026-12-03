@@ -60,11 +60,14 @@ def uma_medida(nav, base):
     ctx = nav.new_context(locale='pt-BR')
     ctx.add_init_script(ml.TUTORIAL_VISTO)
     page = ctx.new_page()
+    page.route(base + '/', lambda rota: rota.fulfill(content_type='text/html', body='<title>Preparar recarga</title>'), times=1)
+    page.goto(base)
+    page.evaluate("sessionStorage.setItem('cf:sessao-aba', '1')")
     cdp = ctx.new_cdp_session(page)
     cdp.send('Network.enable')
     cdp.send('Network.emulateNetworkConditions', REDE)
 
-    page.goto(base, wait_until='commit')
+    page.reload(wait_until='commit')
     # Quando a tela de ENTRAR aparece (a piscada comeca).
     entrada = page.evaluate("""async () => {
       const t0 = performance.now()

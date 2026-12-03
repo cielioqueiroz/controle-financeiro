@@ -40,9 +40,12 @@ documentado não significa que essas ações foram executadas nesta rodada.
    tem erro de CSP.
 2. Entrar com e-mail e senha da conta de teste. Cai no Painel com dados.
 3. Recarregar com `F5`. **Continua logado** — a sessão sobrevive ao reload.
-4. Sair pelo menu da conta. Volta à tela de acesso, e o `F5` não ressuscita a
-   sessão.
-5. **Continuar com o Google.** Entra sem passar pela senha.
+4. Fechar o navegador por completo e abri-lo com o mesmo perfil. Abrir o
+   Capital Financeiro e conferir que pede login. Repetir com o navegador
+   configurado para restaurar as abas anteriores.
+5. Entrar e sair pelo menu da conta. Volta à tela de acesso, e o `F5` mantém
+   a tela de login.
+6. **Continuar com o Google.** O retorno na mesma aba abre o app.
    ⚠️ Se der `403 {"code":"INVALID_CALLBACKURL"}`, o domínio não está autorizado:
    *Neon → Auth → Configuration → Domains*.
    Credenciais próprias, retorno do provedor e identidade visual têm roteiro
