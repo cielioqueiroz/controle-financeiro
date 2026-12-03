@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GraficoDiario } from './GraficoDiario'
 import { porDia } from '../../domain/agrupar'
@@ -59,6 +59,23 @@ describe('GraficoDiario', () => {
     render(<GraficoDiario dias={DIAS} onSelecionar={onSelecionar} />)
     await userEvent.click(screen.getByRole('button', { name: /21\/jul/ }))
     expect(onSelecionar).toHaveBeenCalledWith('2026-07-21')
+  })
+
+  it('permite abrir um dia pelo teclado na lista de valores', async () => {
+    const onSelecionar = vi.fn()
+    const user = userEvent.setup()
+    render(<GraficoDiario dias={DIAS} onSelecionar={onSelecionar} destaque="2026-07-03" />)
+
+    const resumo = screen.getByText('Ver dados', { selector: 'summary' })
+    const dados = resumo.nextElementSibling as HTMLElement
+    expect(dados).not.toBeVisible()
+
+    await user.click(resumo)
+    const primeiroDia = await within(dados).findByRole('button', { name: /3\/jul.*50,00/ })
+    expect(primeiroDia).toHaveAttribute('aria-current', 'date')
+    primeiroDia.focus()
+    await user.keyboard('{Enter}')
+    expect(onSelecionar).toHaveBeenCalledWith('2026-07-03')
   })
 
   // Entrada de salário numa escala compartilhada esmagaria todas as saídas, e

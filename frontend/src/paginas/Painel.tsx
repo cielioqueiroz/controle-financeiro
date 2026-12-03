@@ -658,19 +658,19 @@ export function Painel({ onAprendeu }: Props) {
                   </div>
                 )}
 
-                <motion.div {...entra(0.28)} className="screen-only grid gap-4 lg:grid-cols-2">
-                  <Cartao>
-                    {resumoDoGrafico.porCategoria.length > 0 && (
+                <motion.div {...entra(0.28)} className="screen-only grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+                  {resumoDoGrafico.porCategoria.length > 0 && (
+                    <Cartao>
                       <GraficoCategorias
                         formato="barras"
                         categorias={resumoDoGrafico.porCategoria}
                         totalCents={resumoDoGrafico.gastoCents}
                         rotuloTotal={semAtipicos ? t('atipicos.rotina') : undefined}
                       />
-                    )}
-                  </Cartao>
+                    </Cartao>
+                  )}
 
-                  <Cartao>
+                  <Cartao className={resumoDoGrafico.porCategoria.length === 0 ? 'lg:col-span-2' : ''}>
                     {diasDoGrafico.some((d) => d.gastoCents > 0) ? (
                       <GraficoDiario
                         dias={diasDoGrafico}

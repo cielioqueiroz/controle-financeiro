@@ -42,6 +42,12 @@ def abrir_evidencia(pag):
     detalhe.get_by_role("button", name="Ver documento importado", exact=True).wait_for()
 
 
+def abrir_dados_diarios(pag):
+    pag.locator("summary").filter(has_text="Explorar o período").click()
+    pag.locator('[data-prova="grafico-diario"] summary').click()
+    pag.locator('[data-prova="dados-diario"] button').first.wait_for()
+
+
 def abrir_confirmacao(pag):
     pag.get_by_role("button", name="Confirmar agora").click()
 
@@ -60,6 +66,8 @@ ALVOS = [
     ("print-acesso.png", "/", None, 1280, None),
     ("print-acesso-escuro.png", "/", None, 1280, None),
     ("print-graficos.png", "/demo.html", '[data-prova="graficos-painel"]', 1440, None),
+    ("print-grafico-diario-mobile.png", "/demo.html?tela=painel&ref=2026-07&tema=claro",
+     'section:has(> [data-prova="grafico-diario"])', 375, abrir_dados_diarios),
     ("print-saldos.png", "/demo.html", '[data-prova="saldos"]', 1280, None),
     # O carimbo e a tese do produto virando desenho: o app existe para bater
     # o total ao centavo, e este e o unico lugar onde os tres vereditos

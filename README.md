@@ -45,6 +45,22 @@ ficam na URL. A mesma visão aparece no Painel mensal e nos Relatórios.
   </p>
 </details>
 
+### Gráficos do Painel
+
+As saídas por dia abrem o recorte daquele dia. Em **Ver dados**, também dá
+para escolher a data pela lista de valores. No fluxo financeiro, os controles de
+destaque ficam ao lado dos valores da competência em leitura.
+
+<details>
+  <summary>Ver os gráficos no desktop e no celular</summary>
+
+  ![Categorias, saídas por dia e fluxo financeiro no tema escuro](docs/img/print-graficos.png)
+
+  <p align="center">
+    <img src="docs/img/print-grafico-diario-mobile.png" width="300" alt="Gráfico de saídas por dia com a lista de datas e valores aberta no celular">
+  </p>
+</details>
+
 ### Do Resultado ao documento
 
 Em **Relatórios**, escolha uma janela de 3, 6 ou 12 meses. A composição de um

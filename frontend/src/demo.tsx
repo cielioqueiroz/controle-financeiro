@@ -333,7 +333,7 @@ export function Folha() {
       </Secao>
 
       <Secao titulo="graficos-painel">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <Cartao as="div">
             <GraficoCategorias
               categorias={resumo.porCategoria}
@@ -669,7 +669,15 @@ const faturaExemplo = {
   period_end: '2026-08-07', start_balance_cents: null, end_balance_cents: null, declared_total: 32000,
   coverage_start: '2026-07-01', coverage_end: '2026-07-31', fechamento_conferido: true,
 }
-const historicoPrevia = amostraPrevia === 'caixa-com-cartao' ? [
+const historicoPrevia = amostraPrevia === 'dias'
+  ? Array.from({ length: 140 }, (_, i) => {
+      const date = new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10)
+      return tx({
+        date, competencia: date.slice(0, 7), description: 'COMPRA EXEMPLO',
+        amount_cents: 2000 + (i % 19) * 400, category_slug: 'supermercado',
+      })
+    })
+  : amostraPrevia === 'caixa-com-cartao' ? [
   tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-01',
     bank: 'nubank', doc_type: 'extrato', competencia: '2026-07', kind: 'income', description: 'SALARIO', amount_cents: -300000 }),
   tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-10',

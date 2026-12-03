@@ -111,94 +111,108 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
   const zero = yDoValor(0, minimo, maximo)
   const emLeitura = pontos.find((p) => p.competencia === emFoco) ?? pontos.find((p) => p.competencia === ativo) ?? pontos[pontos.length - 1]
   const indiceLeitura = pontos.findIndex((p) => p.competencia === emLeitura.competencia)
-  const acumuladoLeitura = acumulados[indiceLeitura]
-  const resultadoLeitura = emLeitura.dados
-    ? modo === 'acumulado' ? acumuladoLeitura : emLeitura.dados.entradasCents - emLeitura.dados.gastoCents
-    : null
   const titulo = t('fluxo.titulo')
   const rotuloModo = modo === 'acumulado' ? t('fluxo.modoAcumulado') : t('fluxo.modoPeriodo')
   const tituloResultado = modo === 'acumulado' ? t('fluxo.modoAcumulado') : t('fluxo.resultado')
-  const larguraBarra = Math.min(18, LARGURA / pontos.length * 0.28)
+  const valoresEmLeitura: readonly (readonly [Serie, string, number | null])[] = modo === 'periodo'
+    ? [
+        ['entrada', t('evolucao.entradas'), entradas[indiceLeitura]],
+        ['saida', t('evolucao.saidas'), saidas[indiceLeitura]],
+        ['resultado', tituloResultado, resultados[indiceLeitura]],
+      ]
+    : [['acumulado', tituloResultado, acumulados[indiceLeitura]]]
+  const larguraBarra = Math.min(36, LARGURA / pontos.length * 0.24)
   const deslocamentoBarra = larguraBarra / 2 + 2
 
   return (
-    <div className="min-w-0">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <div className="min-w-0" data-prova="grafico-fluxo">
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-lg text-tinta">{titulo}</h3>
+          <h3 className="font-display text-lg font-semibold text-tinta">{titulo}</h3>
           <p className="mt-1 text-sm text-tinta-fraca">{t('fluxo.descricao')}</p>
         </div>
-        <div className="flex flex-col items-start gap-1.5 sm:items-end">
-          <span className="rotulo">{t('fluxo.modoRotulo')}</span>
-          <div role="group" aria-label={t('fluxo.modoRotulo')} className="inline-flex rounded-md border border-campo-borda bg-afundado p-1">
-            {(['periodo', 'acumulado'] as const).map((opcao) => (
-              <button
-                key={opcao}
-                type="button"
-                aria-pressed={modo === opcao}
-                onClick={() => {
-                  setModo(opcao)
-                  setSerieFixada(null)
-                  setSerieEmFoco(null)
-                }}
-                className={`min-h-9 rounded px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca ${
-                  modo === opcao ? 'bg-superficie text-tinta shadow-sm' : 'text-tinta-fraca hover:text-tinta'
-                }`}
-              >
-                {opcao === 'periodo' ? t('fluxo.modoPeriodo') : t('fluxo.modoAcumulado')}
-              </button>
-            ))}
-          </div>
+        <div
+          role="group"
+          aria-label={t('fluxo.modoRotulo')}
+          className="grid w-full grid-cols-2 rounded-xl border border-campo-borda bg-afundado p-1 sm:w-auto"
+        >
+          {(['periodo', 'acumulado'] as const).map((opcao) => (
+            <button
+              key={opcao}
+              type="button"
+              aria-pressed={modo === opcao}
+              onClick={() => {
+                setModo(opcao)
+                setSerieFixada(null)
+                setSerieEmFoco(null)
+              }}
+              className={`min-h-11 rounded-lg px-2 py-1.5 text-xs leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca sm:px-3 ${
+                modo === opcao ? 'bg-superficie font-semibold text-tinta shadow-sm' : 'text-tinta-fraca hover:text-tinta'
+              }`}
+            >
+              {opcao === 'periodo' ? t('fluxo.modoPeriodo') : t('fluxo.modoAcumulado')}
+            </button>
+          ))}
         </div>
-      </div>
-
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-tinta-fraca">
-        {(modo === 'periodo'
-          ? [
-              ['entrada', t('evolucao.entradas')],
-              ['saida', t('evolucao.saidas')],
-              ['resultado', t('fluxo.resultado')],
-            ] as const
-          : [['acumulado', t('fluxo.modoAcumulado')]] as const
-        ).map(([cor, nome]) => (
-          <button key={cor} type="button" aria-pressed={serieFixada === cor}
-            onClick={() => setSerieFixada(serieFixada === cor ? null : cor)}
-            onMouseEnter={() => setSerieEmFoco(cor)} onMouseLeave={() => setSerieEmFoco(null)}
-            onFocus={() => setSerieEmFoco(cor)} onBlur={() => setSerieEmFoco(null)}
-            className={`flex min-h-11 items-center gap-2 rounded-md border px-3 ${destaque === cor ? 'border-campo-borda bg-afundado' : 'border-transparent'}`}>
-            <span aria-hidden className={`w-4 border-t-2 ${cor === 'acumulado' || cor === 'resultado' ? 'border-dashed' : ''}`}
-              style={{ borderColor: `var(--color-grafico-${cor === 'resultado' ? 'acumulado' : cor})` }} />
-            {nome}
-          </button>
-        ))}
-      </div>
+      </header>
 
       {modo === 'acumulado' && pontos.some((p) => !p.dados) && (
         <p className="mb-3 text-xs leading-relaxed text-tinta-fraca">{t('fluxo.lacunasAviso')}</p>
       )}
-      <div className="mb-3 rounded-lg bg-afundado px-3 py-2.5">
-        <time dateTime={emLeitura.competencia} className="rotulo">{rotulo(emLeitura.competencia, true)}</time>
-        {emLeitura.dados ? (
-          <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
-            <div className="min-w-0">
-              <dt className="text-xs text-tinta-fraca">{t('evolucao.entradas')}</dt>
-              <dd className="tabular mt-0.5 text-sm text-credito [overflow-wrap:anywhere]">+{valorCompacto(emLeitura.dados.entradasCents, formatBRL)}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs text-tinta-fraca">{t('evolucao.saidas')}</dt>
-              <dd className="tabular mt-0.5 text-sm text-debito [overflow-wrap:anywhere]">−{valorCompacto(emLeitura.dados.gastoCents, formatBRL)}</dd>
-            </div>
-            <div className="col-span-2 min-w-0 border-t border-borda pt-2 sm:col-span-1 sm:border-t-0 sm:border-s sm:ps-3 sm:pt-0">
-              <dt className="text-xs font-semibold text-tinta-fraca">{tituloResultado}</dt>
-              <dd className={`tabular mt-0.5 text-sm font-medium [overflow-wrap:anywhere] ${resultadoLeitura !== null && resultadoLeitura < 0 ? 'text-debito' : 'text-tinta'}`}>
-                {resultadoLeitura !== null ? valorCompacto(resultadoLeitura, formatBRL) : '—'}
-              </dd>
-            </div>
-          </dl>
-        ) : <p className="mt-1.5 text-xs text-tinta-fraca">{t('relatorios.mesSemDados')}</p>}
+      <div className="mb-3 rounded-xl border border-borda bg-afundado p-3">
+        <time dateTime={emLeitura.competencia} className="rotulo px-1">{rotulo(emLeitura.competencia, true)}</time>
+        <dl className={`mt-2 grid gap-2 ${modo === 'periodo' ? 'grid-cols-2 sm:grid-cols-3' : ''}`}>
+          {valoresEmLeitura.map(([cor, nome, valor]) => {
+            const resultado = cor === 'resultado' || cor === 'acumulado'
+            const legenda = (
+              <>
+                <span
+                  aria-hidden
+                  className={`w-4 shrink-0 border-t-2 ${resultado ? 'border-dashed' : ''}`}
+                  style={{ borderColor: `var(--color-grafico-${resultado ? 'acumulado' : cor})` }}
+                />
+                {nome}
+              </>
+            )
+            const tom = cor === 'entrada' ? 'text-credito' : cor === 'saida' || (valor !== null && valor < 0) ? 'text-debito' : 'text-tinta'
+            return (
+              <div
+                key={cor}
+                className={`min-w-0 rounded-lg border bg-superficie ${
+                  cor === 'resultado' ? 'col-span-2 sm:col-span-1' : ''
+                } ${destaque === cor ? 'border-campo-borda' : 'border-borda'}`}
+              >
+                <dt>
+                  {cor === 'acumulado' ? (
+                    <span className="flex items-center gap-2 px-3 pt-2.5 text-xs font-medium text-tinta-fraca">{legenda}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={serieFixada === cor}
+                      onClick={() => setSerieFixada(serieFixada === cor ? null : cor)}
+                      onMouseEnter={() => setSerieEmFoco(cor)}
+                      onMouseLeave={() => setSerieEmFoco(null)}
+                      onFocus={() => setSerieEmFoco(cor)}
+                      onBlur={() => setSerieEmFoco(null)}
+                      className="flex min-h-11 w-full items-center gap-2 rounded-t-lg px-2.5 text-left text-xs font-medium text-tinta-fraca transition-colors hover:bg-afundado focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca"
+                    >
+                      {legenda}
+                    </button>
+                  )}
+                </dt>
+                <dd className={`tabular px-2.5 pb-2.5 [overflow-wrap:anywhere] ${tom} ${
+                  resultado ? 'text-base font-semibold sm:text-lg' : 'text-sm font-medium sm:text-base'
+                } ${cor === 'acumulado' ? 'mt-1 px-3' : ''}`}>
+                  {valor !== null ? (cor === 'entrada' ? '+' : cor === 'saida' ? '−' : '') + valorCompacto(valor, formatBRL) : '—'}
+                </dd>
+              </div>
+            )
+          })}
+        </dl>
+        {!emLeitura.dados && <p className="mt-2 px-1 text-xs text-tinta-fraca">{t('relatorios.mesSemDados')}</p>}
       </div>
 
-      <p className="mb-1 text-[10px] text-tinta-tenue tabular">
+      <p className="mb-1 text-[11px] leading-relaxed text-tinta-tenue tabular">
         {t('fluxo.escala', { min: valorCompacto(minimo, formatBRL), max: valorCompacto(maximo, formatBRL) })}
       </p>
       <div className="relative h-56 min-w-0" data-grafico="fluxo">
