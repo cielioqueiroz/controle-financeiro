@@ -24,6 +24,23 @@ describe('CoberturaDocumentos', () => {
     expect(within(linha).getAllByText('Importado')).toHaveLength(2)
   })
 
+  it('escreve o estado em cada célula e aponta meses com cobertura a conferir', () => {
+    render(<CoberturaDocumentos documentos={[
+      { ...doc('bradesco', 'extrato', '2026-08-31'), coverage_start: '2026-08-01', coverage_end: '2026-08-31' },
+      { ...doc('bradesco', 'extrato', '2026-09-30'), coverage_start: '2026-09-02', coverage_end: '2026-09-30' },
+      doc('bradesco', 'extrato', '2026-10-28'),
+      doc('mercadopago', 'fatura', '2026-10-16'),
+    ]} />)
+
+    const bradesco = screen.getByRole('row', { name: /Bradesco · Extrato/ })
+    expect(within(bradesco).getByRole('cell', { name: 'Mês coberto', exact: true })).toBeVisible()
+    expect(within(bradesco).getByRole('cell', { name: 'Cobertura parcial', exact: true })).toBeVisible()
+    expect(within(bradesco).getByRole('cell', { name: 'Período não comprovado', exact: true })).toBeVisible()
+    const mercadoPago = screen.getByRole('row', { name: /Mercado Pago · Fatura/ })
+    expect(within(mercadoPago).getAllByRole('cell', { name: 'Antes da 1ª importação', exact: true })).toHaveLength(2)
+    expect(screen.getByText('Há 2 meses com extratos de cobertura parcial ou período não comprovado.')).toBeVisible()
+  })
+
   it('o extrato do mês que ainda não acabou não falta', () => {
     render(<CoberturaDocumentos documentos={[
       doc('bradesco', 'extrato', '2026-09-30'),

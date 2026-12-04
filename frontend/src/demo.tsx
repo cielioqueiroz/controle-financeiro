@@ -511,7 +511,7 @@ function PreviaDocumento() {
   const [params, setParams] = useSearchParams()
   const amostra = params.get('amostra')
   if (amostra === 'vinculos') return <PreviaVinculos />
-  if (amostra === 'meses' || amostra === 'historico-incompleto') return <PreviaMeses />
+  if (amostra === 'meses' || amostra === 'historico-incompleto' || amostra === 'grade-cobertura') return <PreviaMeses />
   const semTransacoes = amostra === 'sem-transacoes'
   const documentoFicticio: DocumentoSalvo = {
     id: 'documento-ficticio', bank: 'nubank', doc_type: 'extrato',
@@ -596,6 +596,9 @@ function PreviaMeses() {
     doc('set-bf', 'bradesco', 'fatura', '2026-09-10'), doc('ago-nu', 'nubank', 'fatura', '2026-08-20'),
   ]
   const historicoIncompleto = params.get('amostra') === 'historico-incompleto'
+  if (params.get('amostra') === 'grade-cobertura') documentos[1] = {
+    ...documentos[1], coverage_start: null, coverage_end: null,
+  }
   if (historicoIncompleto) documentos[0] = {
     ...documentos[0],
     conferencia: { versao: 1, status: 'confere', contagem: 17, comparacoes: [{
