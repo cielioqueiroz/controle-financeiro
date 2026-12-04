@@ -15,6 +15,7 @@ const ANEL_ABERTO = `${CIRCUNFERENCIA / FATIAS - VAO} ${VAO}`
 type Props = {
   /** Lado do SVG em px. O viewBox (64) não muda — só o tamanho renderizado. */
   size?: number
+  animar?: boolean
 }
 
 /** Moeda R$ do logo. Três camadas de movimento: a entrada (que quem monta
@@ -23,8 +24,9 @@ type Props = {
  *
  *  Respeita `prefers-reduced-motion`: quem pede menos movimento recebe a
  *  moeda parada, com o anel fechado. */
-export function MoedaLogo({ size = 56 }: Props) {
-  const semMovimento = useReducedMotion()
+export function MoedaLogo({ size = 56, animar = true }: Props) {
+  const reduzirMovimento = useReducedMotion()
+  const semMovimento = !animar || reduzirMovimento
   // Dois logos na mesma página colidiriam se os ids fossem fixos, e o
   // segundo herdaria o clip do primeiro.
   //

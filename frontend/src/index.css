@@ -495,6 +495,28 @@ body {
     0 0 0 1px var(--color-borda);
 }
 
+.acesso-cartao {
+  --sombra-acesso: rgb(15 26 36 / 0.15);
+  box-shadow: 0 2px 6px -3px var(--sombra-acesso), 0 20px 48px -22px var(--sombra-acesso);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+:root[data-theme="dark"] .acesso-cartao {
+  --sombra-acesso: rgb(0 0 0 / 0.55);
+}
+
+.acesso-cartao:focus-within {
+  border-color: var(--color-borda-forte);
+  box-shadow: 0 4px 12px -6px var(--sombra-acesso), 0 24px 52px -20px var(--sombra-acesso);
+}
+
+@media (hover: hover) {
+  .acesso-cartao:hover {
+    border-color: var(--color-borda-forte);
+    box-shadow: 0 4px 12px -6px var(--sombra-acesso), 0 24px 52px -20px var(--sombra-acesso);
+  }
+}
+
 /* Entrada discreta. Uma animação só, curta: app de dinheiro pede calma, e
    efeito espalhado é o que faz uma tela parecer gerada. */
 @keyframes surgir {
@@ -614,6 +636,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .acesso-cartao { transition: none; }
+
   .surgir,
   .carimbo,
   .pulso {

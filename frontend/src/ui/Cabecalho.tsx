@@ -45,10 +45,6 @@ export function Cabecalho({
   const { pathname } = useLocation()
   const navigate = useNavigate()
 
-  // A saudação é boas-vindas, e boas-vindas se dá UMA vez: repetida em cada
-  // seção ela vira moldura, e o "Importe a fatura, o resto a gente calcula"
-  // fica pedindo importação a quem está no meio de outra tarefa. Fora do
-  // Painel o título é a seção — que, até 2026-08-31, nenhuma página tinha.
   const rota = ROTAS.find((r) => r.caminho === pathname)
   const noPainel = pathname === '/'
 
@@ -122,32 +118,11 @@ export function Cabecalho({
             transition={{ type: 'spring', stiffness: 200, damping: 22 }}
             className="screen-only min-w-0 font-display text-2xl leading-[1.15] text-tinta sm:text-4xl"
           >
-            {logado && !noPainel ? (
-              // Rota desconhecida não chega aqui (o `<Routes>` redireciona ao
-              // Painel), mas se chegasse, cair na saudação é melhor que um
-              // título vazio.
-              t(rota?.chave ?? 'rota.painel')
-            ) : logado ? (
-              <>
-                {t('header.ola', { nome: comoChamar(usuario?.nome, usuario?.email) })}{' '}
-                <motion.span
-                  aria-hidden
-                  className="inline-block origin-[70%_80%]"
-                  animate={{ rotate: [0, 20, -12, 20, -6, 0] }}
-                  transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 1.1 }}
-                >
-                  👋
-                </motion.span>
-                <br />
-                <span className="text-tinta-fraca">{t('header.sub')}</span>
-              </>
-            ) : (
-              // Modo "importa e vê" (neonConfigurado false, ver lib/neon.ts):
-              // precisaLogin nunca é true, então este header — não o
-              // TelaAcesso — é quem o visitante anônimo vê. Mesma frase de
-              // deslogado, para não saudar quem nunca entrou.
-              <FraseDeslogado />
-            )}
+            {logado
+              ? noPainel
+                ? t('header.ola', { nome: comoChamar(usuario?.nome, usuario?.email) })
+                : t(rota?.chave ?? 'rota.painel')
+              : <FraseDeslogado />}
           </motion.h1>
         </div>
         <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-2 sm:gap-3">

@@ -271,7 +271,7 @@ sinônimo autorizado em código.
    regras de anonimização do banco novo. A auditoria do script **só sabe
    procurar o que já lhe ensinaram**: em 31/08 dois dados atravessaram todas as
    gerações anteriores porque ninguém os tinha posto na lista `PROIBIDOS`.
-6. **O carrossel da tela de acesso**, `ui/CarrosselBancos.tsx` — **e só depois
+6. **A lista de bancos da tela de acesso**, `ui/acesso/BancosAcesso.tsx` — **e só depois
    de os passos 1 e 2 existirem**. Aquilo diz "já lê os extratos de", e um nome
    ali sem parser é o app mentindo na vitrine.
 

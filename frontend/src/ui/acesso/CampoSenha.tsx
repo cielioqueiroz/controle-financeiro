@@ -3,6 +3,7 @@ import { CAMPO } from './estilos-campo'
 import { useT } from '../../i18n/IdiomaProvider'
 
 type Props = {
+  id?: string
   refCampo?: React.RefObject<HTMLInputElement | null>
   valor: string
   aoMudar: (v: string) => void
@@ -21,6 +22,7 @@ type Props = {
  *  O botão do olho é type="button": dentro de um <form>, o padrão seria
  *  submit, e clicar no olho enviaria o formulário. */
 export function CampoSenha({
+  id,
   refCampo,
   valor,
   aoMudar,
@@ -33,11 +35,12 @@ export function CampoSenha({
   return (
     <div className="relative">
       <input
+        id={id}
         ref={refCampo}
         type={visivel ? 'text' : 'password'}
         required
         // Placeholder não serve de nome acessível (some ao digitar).
-        aria-label={t('campo.rotulo.senha')}
+        aria-label={id ? undefined : t('campo.rotulo.senha')}
         autoComplete={autoComplete}
         minLength={8}
         // O Better Auth recusa senha acima de 128 caracteres com 400 — o
@@ -55,7 +58,7 @@ export function CampoSenha({
         onClick={alternar}
         aria-label={visivel ? t('campo.ocultarSenha') : t('campo.mostrarSenha')}
         aria-pressed={visivel}
-        className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-tinta-tenue transition-colors hover:text-tinta"
+        className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg text-tinta-tenue transition-colors hover:text-tinta"
       >
         <IconeOlho aberto={visivel} />
       </button>

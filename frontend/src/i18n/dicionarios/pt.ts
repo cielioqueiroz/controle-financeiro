@@ -504,7 +504,6 @@ export const pt = {
 
   // Cabeçalho logado
   'header.ola': 'Olá, {nome}!',
-  'header.sub': 'Importe a fatura, o resto a gente calcula.',
   'header.voltar': '‹ Voltar ao histórico',
   'header.ateLogo': 'Até logo, {quem}!',
   'header.sessaoTerminou': 'Sua sessão foi encerrada.',
