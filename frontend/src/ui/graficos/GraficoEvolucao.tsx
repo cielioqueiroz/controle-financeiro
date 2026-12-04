@@ -75,7 +75,7 @@ export function GraficoEvolucao({ serie, ativo, onSelecionar }: Props) {
 
       {/* Faixa do valor em foco. Altura reservada mesmo vazia: sem isso o
           gráfico inteiro pula 20px quando o mouse entra. */}
-      <div className="mb-2 flex h-9 items-center gap-4 rounded-sm bg-afundado px-3">
+      <div className="leitura-grafico mb-2 flex h-9 items-center gap-4 rounded-lg border border-borda bg-afundado px-3">
         {ponto ? (
           <>
             <span className="rotulo">{rotulo(ponto.competencia)}</span>
@@ -110,7 +110,8 @@ export function GraficoEvolucao({ serie, ativo, onSelecionar }: Props) {
               onMouseLeave={() => setEmFoco(null)}
               onFocus={() => setEmFoco(p.competencia)}
               onBlur={() => setEmFoco(null)}
-              className="group flex h-full flex-1 flex-col justify-end gap-1 rounded-sm px-0.5 pt-1 transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-afundado"
+              data-em-foco={emFoco === p.competencia || undefined}
+              className="alvo-grafico group flex h-full flex-1 flex-col justify-end gap-1 rounded-sm px-0.5 pt-1"
               aria-label={t(cortada ? 'evolucao.rotuloBarraCortada' : 'evolucao.rotuloBarra', {
                 mes: rotulo(p.competencia),
                 entradas: formatBRL(p.entradasCents),
@@ -178,11 +179,11 @@ function Barra({
 }) {
   return (
     <motion.span
-      className={`relative w-full max-w-3 rounded-t-[2px] ${cor}`}
+      className={`relative w-full max-w-3 rounded-t-sm motion-safe:transition-opacity motion-safe:duration-150 ${cor}`}
       initial={semMovimento ? false : { height: 0 }}
       animate={{ height: `${valorCents > 0 ? altura : 1}%` }}
       transition={{ type: 'spring', stiffness: 140, damping: 22 }}
-      style={{ opacity: destacada ? 1 : 0.32, transition: 'opacity .2s ease' }}
+      style={{ opacity: destacada ? 1 : 0.52 }}
     >
       {cortada && (
         // Serrilha do eixo quebrado: diz "continua fora do desenho".

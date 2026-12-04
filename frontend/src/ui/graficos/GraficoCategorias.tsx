@@ -136,9 +136,9 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
           </div>
           <div className="mb-4 flex h-3 overflow-hidden rounded-full bg-afundado" aria-hidden>
             {positivas.map((c) => (
-              <span key={c.cat.slug} className="h-full transition-opacity duration-150"
+              <span key={c.cat.slug} className="h-full motion-safe:transition-opacity motion-safe:duration-150"
                 style={{ width: (c.totalCents / totalPositivoCents * 100) + '%', backgroundColor: corCategoria(c.cat),
-                  opacity: emFoco === null || emFoco.cat.slug === c.cat.slug ? 1 : 0.25 }} />
+                  opacity: emFoco === null || emFoco.cat.slug === c.cat.slug ? 1 : 0.48 }} />
             ))}
           </div>
         </>
@@ -163,15 +163,15 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
                 r={R}
                 fill="none"
                 stroke={cor}
-                strokeWidth={destacada ? 20 : 15}
+                strokeWidth={destacada ? 18 : 15}
                 strokeDashoffset={offset}
-                opacity={ativa === null || destacada ? 1 : 0.28}
+                opacity={ativa === null || destacada ? 1 : 0.48}
                 initial={semMovimento ? false : { strokeDasharray: `0 ${CIRC}` }}
                 animate={{ strokeDasharray: `${arco} ${CIRC - arco}` }}
                 transition={{ duration: 0.6, delay: i * 0.06, ease: suave }}
                 onMouseEnter={() => setAtiva(i)}
                 onMouseLeave={() => setAtiva(null)}
-                style={{ transition: 'stroke-width .16s ease, opacity .26s ease' }}
+                className="motion-safe:transition-[stroke-width,opacity] motion-safe:duration-150"
               />
             )
           })}
@@ -211,7 +211,8 @@ export function GraficoCategorias({ categorias, totalCents, onAbrir, rotuloTotal
               // à parte ("Mercado: R$ 10, 5% do total") quebrava o WCAG 2.5.3
               // — quem fala o que VÊ ("Mercado R$ 10 5%") não acionava o
               // botão por voz. O axe-core 4.14 passou a cobrar isso.
-              className="categoria-gasto grid min-h-11 w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-afundado focus-visible:bg-afundado"
+              data-em-foco={ativa === i || undefined}
+              className="categoria-gasto alvo-grafico grid min-h-11 w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-md px-2 py-2 text-left text-sm"
             >
               <MarcaCategoria cor={corCategoria(c.cat)} />
               {formato === 'donut' && <span aria-hidden className="text-sm">

@@ -146,7 +146,7 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
                 setSerieFixada(null)
                 setSerieEmFoco(null)
               }}
-              className={`min-h-11 rounded-lg px-2 py-1.5 text-xs leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca sm:px-3 ${
+              className={`alvo-grafico min-h-11 rounded-lg px-2 py-1.5 text-xs leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca sm:px-3 ${
                 modo === opcao ? 'bg-superficie font-semibold text-tinta shadow-sm' : 'text-tinta-fraca hover:text-tinta'
               }`}
             >
@@ -159,7 +159,7 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
       {modo === 'acumulado' && pontos.some((p) => !p.dados) && (
         <p className="mb-3 text-xs leading-relaxed text-tinta-fraca">{t('fluxo.lacunasAviso')}</p>
       )}
-      <div className="mb-3 rounded-xl border border-borda bg-afundado p-3">
+      <div className="leitura-grafico mb-3 rounded-xl border border-borda bg-afundado p-3">
         <time dateTime={emLeitura.competencia} className="rotulo px-1">{rotulo(emLeitura.competencia, true)}</time>
         <dl className={`mt-2 grid gap-2 ${modo === 'periodo' ? 'grid-cols-2 sm:grid-cols-3' : ''}`}>
           {valoresEmLeitura.map(([cor, nome, valor]) => {
@@ -194,7 +194,7 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
                       onMouseLeave={() => setSerieEmFoco(null)}
                       onFocus={() => setSerieEmFoco(cor)}
                       onBlur={() => setSerieEmFoco(null)}
-                      className="flex min-h-11 w-full items-center gap-2 rounded-t-lg px-2.5 text-left text-xs font-medium text-tinta-fraca transition-colors hover:bg-afundado focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca"
+                      className="alvo-grafico flex min-h-11 w-full items-center gap-2 rounded-t-lg px-2.5 text-left text-xs font-medium text-tinta-fraca focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca"
                     >
                       {legenda}
                     </button>
@@ -274,9 +274,11 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
             transition={{ duration: 0.55 }}
           />
           {pontos.map((p, i) => p.dados && (
-            <circle key={p.competencia} data-ponto={p.competencia}
+            <circle key={p.competencia} data-ponto={p.competencia} className="ponto-grafico"
               cx={xDoIndice(i, pontos.length)} cy={yDoValor(modo === 'acumulado' ? acumulados[i] ?? 0 : resultados[i] ?? 0, minimo, maximo)}
-              r="3.5" fill="var(--color-grafico-acumulado)" />
+              r={emLeitura.competencia === p.competencia ? 5 : 3.5}
+              stroke="var(--color-cartao)" strokeWidth={emLeitura.competencia === p.competencia ? 1.5 : 0}
+              vectorEffect="non-scaling-stroke" fill="var(--color-grafico-acumulado)" />
           ))}
         </svg>
 
@@ -298,7 +300,8 @@ export function GraficoFluxo({ serie, competencias, ativo, onSelecionar }: Props
                 saidas: formatBRL(p.dados.gastoCents),
                 resultado: formatBRL(p.dados.entradasCents - p.dados.gastoCents),
               }) : t('fluxo.mesSemDados', { mes: rotulo(p.competencia) })}
-              className="group relative h-full min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-marca focus-visible:ring-inset"
+              data-em-foco={emFoco === p.competencia || undefined}
+              className="alvo-grafico group relative h-full min-w-0 flex-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-marca focus-visible:ring-inset"
             >
               <span aria-hidden className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-grafico-acumulado/45 transition-opacity ${
                 emLeitura.competencia === p.competencia ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'

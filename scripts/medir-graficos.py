@@ -10,7 +10,7 @@ BASE = sys.argv[1].rstrip('/') if len(sys.argv) > 1 else 'http://127.0.0.1:5173'
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for tema in ('claro', 'escuro'):
-        for largura in (1280, 390):
+        for largura in (1280, 375):
             page = browser.new_page(viewport={'width': largura, 'height': 844}, locale='pt-BR', reduced_motion='reduce')
             page.goto(f'{BASE}/demo.html?tela=relatorios&janela=3&tema={tema}')
             expect(page.get_by_text('Fluxo financeiro', exact=True)).to_be_visible()
@@ -28,6 +28,23 @@ with sync_playwright() as p:
                 });
             }''')
             assert len(erros) >= 2 and max(erros) < 1, erros
+            page.locator("main h1").click()
+            cartao = page.locator('.cartao-grafico').filter(has=grafico)
+            cartao.evaluate("el => el.scrollIntoView({block: 'center'})")
+            page.mouse.move(0, 0)
+            sombra = cartao.evaluate("el => getComputedStyle(el).boxShadow")
+            assert sombra != 'none'
+            coluna = grafico.get_by_role('button', name='mai:', exact=False)
+            ponto = grafico.locator('circle[data-ponto="2026-05"]')
+            coluna.hover()
+            expect(coluna).to_have_attribute('data-em-foco', 'true')
+            expect(ponto).to_have_attribute('r', '5')
+            assert cartao.evaluate("el => getComputedStyle(el).boxShadow") != sombra
+            assert coluna.evaluate("el => getComputedStyle(el).boxShadow") != 'none'
+            page.mouse.move(0, 0)
+            coluna.focus()
+            expect(ponto).to_have_attribute('r', '5')
+            expect(coluna).to_be_focused()
             barras = grafico.locator('rect[data-serie]')
             assert barras.count() > 0, 'O fluxo mensal deve mostrar barras de entradas e saídas'
             cores = grafico.locator('svg circle').evaluate_all("els => els.map(el => getComputedStyle(el).fill)")

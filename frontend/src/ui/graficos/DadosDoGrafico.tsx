@@ -16,7 +16,7 @@ export function DadosDoGrafico({ titulo, prova, children }: Props) {
       className="mt-4 border-t border-borda"
       onToggle={typeof children === 'function' ? (e) => setAberto(e.currentTarget.open) : undefined}
     >
-      <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-medium text-marca">
+      <summary className="alvo-grafico min-h-11 cursor-pointer rounded-md px-2 py-3 text-sm font-medium text-marca">
         {t('grafico.verDados')}{' '}
         <span className="sr-only">· {titulo}</span>
       </summary>
