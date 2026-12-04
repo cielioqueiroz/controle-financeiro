@@ -1,6 +1,7 @@
 import { categoria, nomeCategoria } from '../../domain/categorize/categorias'
 import { ehVinculo } from '../../domain/link/vinculos'
 import { nomeExibido } from '../../domain/normalize/descricao'
+import { provasDaTransacao } from '../../domain/provas-documentos'
 
 import { useT } from '../../i18n/IdiomaProvider'
 import type { TransacaoSalva } from '../../aplicacao/consultas/historico'
@@ -35,6 +36,8 @@ export function LinhaTransacao({ t, onEditar, onVerDocumento, semIcone, mostrarC
   const { t: tr } = useT()
   const cat = categoria(t.category_slug ?? 'outros')
   const interno = ehVinculo(t.kind)
+  const compartilhada = onVerDocumento && provasDaTransacao(t).length > 1
+  const rotuloDocumento = tr(compartilhada ? 'lancamentos.verComprovantes' : 'relatorios.verDocumento')
   return (
     <li
       className={`group flex flex-wrap items-center gap-x-2 px-2 py-1.5 text-sm transition-colors even:bg-carvao-950/25 hover:bg-carvao-850 sm:flex-nowrap sm:gap-3 sm:px-3 ${
@@ -72,14 +75,16 @@ export function LinhaTransacao({ t, onEditar, onVerDocumento, semIcone, mostrarC
       )}
       {onVerDocumento && (
         <button
+          type="button"
           onClick={() => onVerDocumento(t)}
-          aria-label={tr('relatorios.verDocumento')}
-          title={tr('relatorios.verDocumento')}
+          aria-label={rotuloDocumento}
+          title={rotuloDocumento}
           className="screen-only grid h-11 w-11 shrink-0 place-items-center rounded-md text-tinta-tenue transition-colors hover:bg-carvao-800 hover:text-tinta focus:text-tinta"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" />
             <path strokeLinecap="round" strokeLinejoin="round" d="M14 3.75v4h4M8.5 12h7m-7 3.5h7" />
+            {compartilhada && <path strokeLinecap="round" d="M3.5 7v12a3 3 0 0 0 3 3H15" />}
           </svg>
         </button>
       )}

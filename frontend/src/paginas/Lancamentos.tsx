@@ -8,6 +8,7 @@ import { useDados } from '../dados/DadosProvider'
 import { BarraFiltros } from '../ui/BarraFiltros'
 import { ListaTransacoes, type VistaTransacoes } from '../ui/listas/ListaTransacoes'
 import { LinhaTransacao } from '../ui/listas/LinhaTransacao'
+import { ComprovantesTransacao } from '../ui/listas/ComprovantesTransacao'
 import { EditarCompra } from '../ui/EditarCompra'
 import { ErroCarregar } from '../ui/ErroCarregar'
 import { useT } from '../i18n/IdiomaProvider'
@@ -25,7 +26,9 @@ export function Lancamentos({ onAprendeu }: Props) {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
   const transacaoId = params.get('transacao')
-  const documentoId = transacaoId ? null : params.get('documento')
+  const documentoDoRecorte = params.get('documento')
+  const documentoId = transacaoId ? null : documentoDoRecorte
+  const estado = state as { buscaDocumentos?: unknown; abertaNaLista?: unknown } | null
   const { txs, carregando, erro, filtros } = useRecorte(!documentoId && !transacaoId)
   const vistaNaUrl = params.get('vista')
   const vista = vistaNaUrl === 'categoria' || vistaNaUrl === 'dia' || vistaNaUrl === 'todos'
@@ -40,27 +43,41 @@ export function Lancamentos({ onAprendeu }: Props) {
   )
   const lancamentos = transacoesDoDocumento ?? txs
   const tituloSelecao = useRef<HTMLHeadingElement>(null)
+  const transacaoAnterior = useRef(transacaoId)
   useEffect(() => {
-    if ((transacaoId || documentoId) && !carregando && !erro) tituloSelecao.current?.focus()
+    if (!carregando && !erro && (transacaoId || documentoId || transacaoAnterior.current)) {
+      tituloSelecao.current?.focus()
+    }
+    transacaoAnterior.current = transacaoId
   }, [transacaoId, documentoId, carregando, erro])
 
   function enderecoDocumento(id: string) {
-    const origem: unknown = (state as { buscaDocumentos?: unknown } | null)?.buscaDocumentos
-    const busca = documentoId ? (typeof origem === 'string' ? origem : '') : params
+    const origem = estado?.buscaDocumentos
+    const busca = documentoDoRecorte ? (typeof origem === 'string' ? origem : '') : params
     const proxima = new URLSearchParams(busca)
     proxima.delete('transacao')
     proxima.set('documento', id)
     return { pathname: '/faturas', search: `?${proxima.toString()}` }
   }
 
-  function abrirDocumento(id: string) {
-    navigate(enderecoDocumento(documentoId ?? id))
+  function abrirComprovantes(tx: TransacaoSalva) {
+    if (provasDaTransacao(tx).length === 1) {
+      navigate(enderecoDocumento(documentoId ?? tx.document_id))
+      return
+    }
+    const proxima = new URLSearchParams(params)
+    proxima.set('transacao', tx.id)
+    setParams(proxima, { state: { buscaDocumentos: estado?.buscaDocumentos, abertaNaLista: true } })
   }
 
   function limparSelecao() {
+    if (estado?.abertaNaLista === true) {
+      navigate(-1)
+      return
+    }
     const proxima = new URLSearchParams(params)
     proxima.delete('transacao')
-    setParams(proxima, { replace: true })
+    setParams(proxima, { replace: true, state })
   }
 
   function atualizarLista(mudanca: { vista?: VistaTransacoes; q?: string; cat?: string | null }) {
@@ -86,8 +103,8 @@ export function Lancamentos({ onAprendeu }: Props) {
           <ErroCarregar mensagem={t(erro)} onTentar={recarregar} />
         ) : transacaoId ? (
           <section>
-            <header className="flex flex-wrap items-center justify-between gap-x-3 border-b border-carvao-800 px-4 py-2 sm:px-5">
-              <h2 ref={tituloSelecao} tabIndex={-1} className="text-xs uppercase tracking-widest text-tinta-tenue">
+            <header className="flex flex-wrap items-center justify-between gap-x-3 border-b border-borda px-4 py-3 sm:px-5">
+              <h2 ref={tituloSelecao} tabIndex={-1} className="font-display text-lg font-semibold text-tinta">
                 {t('lancamentos.transacaoSelecionada')}
               </h2>
               <button type="button" className="acao-painel" onClick={limparSelecao}>
@@ -95,9 +112,12 @@ export function Lancamentos({ onAprendeu }: Props) {
               </button>
             </header>
             {selecionada ? (
-              <ul className="py-2">
-                <LinhaTransacao t={selecionada} onEditar={setEditando} onVerDocumento={(tx) => abrirDocumento(tx.document_id)} mostrarCategoria />
-              </ul>
+              <>
+                <ul className="py-2">
+                  <LinhaTransacao t={selecionada} onEditar={setEditando} mostrarCategoria />
+                </ul>
+                <ComprovantesTransacao transacao={selecionada} enderecoDocumento={enderecoDocumento} />
+              </>
             ) : (
               <p role="status" className="px-6 py-10 text-center text-sm text-tinta-fraca">
                 {t('lancamentos.transacaoAusente')}
@@ -127,7 +147,11 @@ export function Lancamentos({ onAprendeu }: Props) {
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda px-4 py-3 sm:px-5">
-                  {!documentoId && <h2 className="font-display text-lg font-semibold text-tinta">{t('dash.lancamentos')}</h2>}
+                  {!documentoId && (
+                    <h2 ref={tituloSelecao} tabIndex={-1} className="font-display text-lg font-semibold text-tinta">
+                      {t('dash.lancamentos')}
+                    </h2>
+                  )}
                   <div role="group" aria-label={t('lancamentos.agrupamento')}
                     className="grid w-full grid-cols-3 gap-1 rounded-xl border border-borda bg-afundado p-1 sm:w-auto">
                     <AbaVista ativa={vista === 'categoria'} onClick={() => atualizarLista({ vista: 'categoria' })}>
@@ -151,7 +175,7 @@ export function Lancamentos({ onAprendeu }: Props) {
                   onCat={(cat) => atualizarLista({ cat })}
                   onLimpar={() => atualizarLista({ q: '', cat: null })}
                   onEditar={setEditando}
-                  onVerDocumento={(tx) => abrirDocumento(tx.document_id)}
+                  onVerDocumento={abrirComprovantes}
                 />
               </>
             )}
