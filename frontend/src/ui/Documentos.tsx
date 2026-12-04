@@ -20,6 +20,7 @@ import type { TransacaoParaConferencia } from '../domain/link/conferencia-vincul
 import { FiltrosDoHistorico } from './FiltrosDoHistorico'
 import { correspondeAosFiltros, type FiltrosDocumentos } from './filtros-documentos'
 import { CartoesDosBancos } from './CartoesDosBancos'
+import { AvisoIntegridadeDocumentos } from './AvisoIntegridadeDocumentos'
 
 type Props = {
   competenciaBancos?: string | null
@@ -288,6 +289,9 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
         )}
       </header>
 
+      {!erro && docs && contagem && onVerDocumento && (
+        <AvisoIntegridadeDocumentos documentos={docs} contagem={contagem} onVerDocumento={onVerDocumento} />
+      )}
       {!erro && docs !== null && onVerDocumento && (
         <CartoesDosBancos documentos={docs} competencia={competenciaBancos} bancoAberto={bancoAberto} onSelecionarCompetencia={onSelecionarCompetenciaBancos}
           onVerDocumento={onVerDocumento} className="border-b border-borda px-4 py-4 sm:px-6" />

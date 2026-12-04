@@ -46,6 +46,7 @@ describe('revisão de uma importação anterior', () => {
     await user.click(screen.getByRole('button', { name: 'Comparar com o histórico' }))
     const comparacao = await screen.findByRole('region', { name: 'Revisar importação anterior' })
     expect(within(comparacao).getByText('No histórico')).toBeVisible()
+    expect(within(comparacao).getByText('Novas transações no histórico')).toBeVisible()
     expect(within(comparacao).getByText('No PDF relido')).toBeVisible()
     expect(confirmar).not.toHaveBeenCalled()
     await user.click(within(comparacao).getByText('Ver alterações em transações (1)'))

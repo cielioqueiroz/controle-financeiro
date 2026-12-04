@@ -101,6 +101,31 @@ describe('página Faturas', () => {
     expect(screen.getAllByText(/1 lançamento/)).toHaveLength(2)
   })
 
+  it('mostra a diferença da leitura original e localiza a fatura para revisão mesmo com filtro ativo', async () => {
+    montar('/faturas?docConferencia=sem-registro')
+    const aviso = await screen.findByRole('region', { name: 'Histórico para revisar' })
+    expect(within(aviso).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(within(aviso).getByRole('button', { name: /fatura-conferida.pdf/ }))
+
+    const documento = await screen.findByRole('region', { name: 'Documento selecionado fora dos filtros' })
+    expect(within(documento).getByText('1 de 2 lançamentos da leitura original vinculados')).toBeVisible()
+    expect(within(documento).getByRole('link', { name: 'Revisar com o PDF original' }))
+      .toHaveAttribute('href', '/importar?revisar=doc-1')
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('docConferencia=sem-registro&documento=doc-1')
+  })
+
+  it('não presume diferença enquanto a contagem do histórico está indisponível', async () => {
+    let concluir!: (linhas: Awaited<ReturnType<typeof puxarTudo>>) => void
+    vi.mocked(puxarTudo).mockImplementationOnce(() => new Promise(resolve => { concluir = resolve }))
+    montar()
+    expect(await screen.findAllByRole('button', { name: 'Apagar documento' })).toHaveLength(2)
+    expect(screen.queryByRole('region', { name: 'Histórico para revisar' })).not.toBeInTheDocument()
+    await act(async () => concluir([]))
+    const contagem = await screen.findByText('0 de 2 lançamentos da leitura original vinculados')
+    expect(contagem).toBeVisible()
+    expect(within(contagem.closest('li')!).queryByText('Este documento não contém transações.')).not.toBeInTheDocument()
+  })
+
   it('soma uma despesa compartilhada uma vez no mês e mostra a prova em cada documento', async () => {
     montar()
     const mes = await screen.findByRole('button', { name: /junho de 2026/i })
