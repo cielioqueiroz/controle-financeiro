@@ -47,16 +47,16 @@ it('distingue o gasto real salvo do gabarito sem inventar uma conferência', () 
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
-it('mostra a conferência original mesmo quando o gasto salvo mudou pela deduplicação', () => {
+it('distingue a conferência original da contagem vinculada e do gasto salvo', () => {
   render(<ul><DocumentoImportado documento={{ ...documento, conferencia: {
     versao: 1, status: 'confere', contagem: 4,
     comparacoes: [{ criterio: 'total-fatura', gabaritoCents: 10000, extraidoCents: 10000, diferencaCents: 0 }],
   } }} contagem={{ qtd: 2, totalCents: 8000 }} onApagar={vi.fn()} /></ul>)
   fireEvent.click(screen.getByText('Ver dados do documento'))
   expect(screen.getByRole('heading', { name: 'Conferência original' })).toBeVisible()
-  expect(screen.getByRole('status')).toHaveTextContent('Confere')
+  expect(screen.getByRole('status')).toHaveTextContent('Confere · 4 lançamentos')
   expect(screen.getByText('Lido pelo app')).toBeVisible()
-  expect(screen.getByText(/4 lançamentos/)).toBeVisible()
+  expect(screen.getByText('2 de 4 lançamentos da leitura original vinculados')).toBeVisible()
   expect(screen.getByText(/Gasto real salvo: R\$ 80,00/)).toBeVisible()
   expect(screen.queryByText(/O histórico não guarda/)).not.toBeInTheDocument()
 })
