@@ -113,11 +113,11 @@ describe('puxarSaldos', () => {
     expect((await puxarDocumentos())[0]).toMatchObject({ ...evidencia, account_id: 'cc', end_balance_cents: 300 })
   })
 
-  it('pede as colunas de saldo e de fatura em aberto', async () => {
+  it('pede o nome do arquivo e as colunas de saldo e de fatura em aberto', async () => {
     montar({ documentos: [doc()] })
     await puxarSaldos()
     const colunas = falso.chamadas[0].colunas ?? ''
-    for (const c of ['end_balance_cents', 'total_open_balance', 'next_invoice_balance']) {
+    for (const c of ['filename', 'end_balance_cents', 'total_open_balance', 'next_invoice_balance']) {
       expect(colunas).toContain(c)
     }
   })

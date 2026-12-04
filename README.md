@@ -76,7 +76,7 @@ Resultado do mesmo período.
 | --- | --- |
 | **Importação** | Prévia com conferência, indicação de linha suspeita em caso de divergência e revisão de importações antigas pelo PDF original. |
 | **Painel** | Entradas, gasto real, resultado, categorias, rankings e comparação com o período anterior. |
-| **Lançamentos e Categorias** | Busca e filtro por categoria nas três vistas do histórico. A vista e os filtros ficam no link. As correções de categoria ensinam as próximas importações. |
+| **Lançamentos e Categorias** | Busca e filtro por categoria nas três vistas do histórico. A vista e os filtros ficam no link. Cada transação dá acesso aos documentos que a comprovam. As correções de categoria ensinam as próximas importações. |
 | **Faturas** | Histórico de faturas e extratos, cobertura por competência, conferência e origem dos valores. Cada documento abre os lançamentos que comprova. A confirmação de exclusão identifica as transações com outro comprovante. |
 | **Recorrências** | Cobranças recorrentes, alertas de mudança de valor, próximas parcelas e calendário do mês seguinte. |
 | **Minha situação financeira** | Saldos e suas datas, gastos por competência, caixa semanal e dias de fôlego quando a cobertura sustenta a estimativa. |

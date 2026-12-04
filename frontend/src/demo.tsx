@@ -21,6 +21,7 @@ import { Lancamentos } from './paginas/Lancamentos'
 import { DadosProvider } from './dados/DadosProvider'
 import { DiscretoProvider } from './dados/DiscretoProvider'
 import { diagnosticar } from './domain/diagnosticos'
+import { provasDaTransacao } from './domain/provas-documentos'
 import { EditarPerfil } from './ui/EditarPerfil'
 import { NavLateral } from './navegacao/NavLateral'
 import { CarimboConferencia } from './ui/CarimboConferencia'
@@ -528,7 +529,7 @@ function PreviaDocumento() {
   }
   const idSelecionado = params.get('documento')
   const transacoesDaOrigem = idSelecionado && idSelecionado !== documentoFicticio.id
-    ? historicoPrevia.filter((transacao) => transacao.document_id === idSelecionado)
+    ? historicoPrevia.filter((transacao) => provasDaTransacao(transacao).includes(idSelecionado))
     : []
   if (idSelecionado && idSelecionado !== documentoFicticio.id && transacoesDaOrigem.length === 0) {
     return <DocumentoNaoEncontrado onLimpar={() => {
@@ -537,15 +538,16 @@ function PreviaDocumento() {
       setParams(proximos, { replace: true })
     }} />
   }
-  const documento: DocumentoSalvo = transacoesDaOrigem.length > 0
+  const prova = amostraPrevia === 'comprovantes' ? comprovantesExemplo.find((doc) => doc.id === idSelecionado) : undefined
+  const documento: DocumentoSalvo = idSelecionado && transacoesDaOrigem.length > 0
     ? {
         ...documentoFicticio,
-        id: transacoesDaOrigem[0].document_id,
-        bank: transacoesDaOrigem[0].bank,
-        doc_type: transacoesDaOrigem[0].doc_type,
-        filename: `documento-exemplo-${transacoesDaOrigem[0].competencia}.pdf`,
-        period_start: `${transacoesDaOrigem[0].competencia}-01`,
-        period_end: (() => {
+        id: idSelecionado,
+        bank: prova?.bank ?? transacoesDaOrigem[0].bank,
+        doc_type: prova?.doc_type ?? transacoesDaOrigem[0].doc_type,
+        filename: prova?.filename ?? `documento-exemplo-${transacoesDaOrigem[0].competencia}.pdf`,
+        period_start: prova?.period_start ?? `${transacoesDaOrigem[0].competencia}-01`,
+        period_end: prova?.period_end ?? (() => {
           const [ano, mes] = transacoesDaOrigem[0].competencia.split('-').map(Number)
           const ultimoDia = new Date(ano, mes, 0).getDate()
           return `${transacoesDaOrigem[0].competencia}-${String(ultimoDia).padStart(2, '0')}`
@@ -670,7 +672,16 @@ const faturaExemplo = {
   period_end: '2026-08-07', start_balance_cents: null, end_balance_cents: null, declared_total: 32000,
   coverage_start: '2026-07-01', coverage_end: '2026-07-31', fechamento_conferido: true,
 }
-const historicoPrevia = amostraPrevia === 'dias'
+const comprovantesExemplo = [
+  { ...caixaExemplo, filename: 'extrato-julho.ofx' },
+  { ...caixaExemplo, id: 'extrato-parcial', period_end: '2026-07-20',
+    filename: 'extrato-julho-primeiros-vinte-dias-com-nome-longo.pdf' },
+]
+const historicoPrevia = amostraPrevia === 'comprovantes' ? [
+  tx({ document_id: caixaExemplo.id, document_ids: comprovantesExemplo.map((doc) => doc.id),
+    account_id: caixaExemplo.account_id, doc_type: 'extrato', description: 'MERCADO EXEMPLO',
+    amount_cents: 18500, category_slug: 'supermercado' }),
+] : amostraPrevia === 'dias'
   ? Array.from({ length: 140 }, (_, i) => {
       const date = new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10)
       return tx({
@@ -713,7 +724,8 @@ const historicoPrevia = amostraPrevia === 'dias'
   ] : []),
 ] : TUDO
 
-const saldosPrevia = amostraPrevia === 'caixa-com-cartao' ? [caixaExemplo, faturaExemplo]
+const saldosPrevia = amostraPrevia === 'comprovantes' ? comprovantesExemplo
+  : amostraPrevia === 'caixa-com-cartao' ? [caixaExemplo, faturaExemplo]
   : amostraPrevia === 'recorrencias-conferencia' ? [caixaExemplo]
   : amostraComparacao ? competenciasPrevia.map((competencia, i) => {
   const [ano, mes] = competencia.split('-').map(Number)

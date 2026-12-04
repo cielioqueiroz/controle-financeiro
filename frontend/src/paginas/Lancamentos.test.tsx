@@ -12,6 +12,7 @@ vi.mock('../persist/categoriasUsuario', () => ({
 vi.mock('../persist/documentos', () => ({ puxarSaldos: vi.fn(() => Promise.resolve([])) }))
 
 import { puxarTudo } from '../persist/puxar'
+import { puxarSaldos } from '../persist/documentos'
 
 function tx(over: Partial<Record<string, unknown>> = {}) {
   return {
@@ -57,6 +58,7 @@ function abrir(rota: string) {
 describe('Lançamentos — os filtros da URL', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(puxarSaldos).mockResolvedValue([])
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(puxarTudo).mockResolvedValue(LISTA as any)
   })
@@ -160,6 +162,51 @@ describe('Lançamentos — os filtros da URL', () => {
     expect(screen.getByRole('button', { name: 'Todos', pressed: true })).toBeVisible()
     expect(screen.queryByRole('combobox', { name: 'Escolher mês' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Voltar ao documento' })).toHaveAttribute('href', '/faturas?documento=d1')
+  })
+
+  it('permite abrir cada comprovante de uma transação e voltar à busca', async () => {
+    vi.mocked(puxarTudo).mockResolvedValueOnce([
+      { ...LISTA[0], document_ids: ['d2', 'd1'] },
+      LISTA[1],
+    ] as Awaited<ReturnType<typeof puxarTudo>>)
+    vi.mocked(puxarSaldos).mockResolvedValueOnce([{
+      id: 'd1', account_id: null, bank: 'nubank', doc_type: 'fatura',
+      filename: 'fatura-de-junho.pdf', period_end: '2026-06-10',
+      end_balance_cents: null, total_open_balance: null, next_invoice_balance: null,
+      next_close_date: null, future_installments_total: null, declared_total: 5000,
+    }])
+    abrir('/lancamentos?ref=2026-06&q=drogasil&vista=dia')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver comprovantes' }))
+    expect(screen.getByRole('heading', { name: 'Transação selecionada' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Comprovantes da transação' })).toBeVisible()
+    const links = screen.getAllByRole('link', { name: /Fatura · Nubank|Comprovante 2/ })
+    expect(links.map((link) => new URLSearchParams(link.getAttribute('href')?.split('?')[1]).get('documento')))
+      .toEqual(['d1', 'd2'])
+    expect(screen.getByText('fatura-de-junho.pdf')).toBeVisible()
+    expect(screen.getByText('Dados do documento indisponíveis')).toBeVisible()
+    expect(screen.getAllByText('Drogasil')).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao recorte' }))
+    expect(screen.getByRole('heading', { name: 'Lançamentos' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Por dia', pressed: true })).toBeVisible()
+    expect(screen.getByRole('searchbox', { name: 'Procurar lançamento' })).toHaveValue('drogasil')
+  })
+
+  it('mantém o recorte de origem ao consultar uma transação compartilhada', async () => {
+    vi.mocked(puxarTudo).mockResolvedValueOnce([
+      { ...LISTA[0], document_ids: ['d1', 'd2'] },
+      LISTA[1],
+    ] as Awaited<ReturnType<typeof puxarTudo>>)
+    abrir('/lancamentos?documento=d2&vista=todos')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver comprovantes' }))
+    expect(screen.getByRole('link', { name: /Comprovante 1/ })).toHaveAttribute('href', '/faturas?documento=d1')
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao recorte' }))
+
+    expect(screen.getByRole('heading', { name: 'Lançamentos do documento' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Voltar ao documento' })).toHaveAttribute('href', '/faturas?documento=d2')
+    expect(screen.queryByText('Uber Trip')).not.toBeInTheDocument()
   })
 
   it('explica quando o documento não tem lançamentos vinculados', async () => {
