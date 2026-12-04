@@ -13,7 +13,7 @@ const competencia = (ref: Date) => `${ref.getFullYear()}-${String(ref.getMonth()
  *  Painel, Lançamentos, Recorrências e Datas mostram recortes diferentes do
  *  MESMO conjunto — sem isto, cada página repetiria o `filtrar`+`agregar` e
  *  elas divergiriam na primeira mudança de regra. */
-export function useRecorte() {
+export function useRecorte(preencherReferencia = true) {
   const { todas, docsSaldo, carregando, erro, competenciaInicial } = useDados()
   const { filtros, setFiltros } = useFiltros()
   const [search] = useSearchParams()
@@ -27,10 +27,10 @@ export function useRecorte() {
   // partir daí já leve o mês certo.
   const semRefNaUrl = !search.get('ref')
   useEffect(() => {
-    if (!semRefNaUrl || !competenciaInicial) return
+    if (!preencherReferencia || !semRefNaUrl || !competenciaInicial) return
     const [y, m] = competenciaInicial.split('-').map(Number)
     setFiltros({ ref: new Date(y, m - 1, 1) })
-  }, [semRefNaUrl, competenciaInicial, setFiltros])
+  }, [preencherReferencia, semRefNaUrl, competenciaInicial, setFiltros])
 
   const visiveis = useMemo(
     () =>

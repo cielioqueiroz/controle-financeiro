@@ -153,6 +153,21 @@ describe('Lançamentos — os filtros da URL', () => {
     expect(screen.getByTestId('url')).not.toHaveTextContent('transacao=')
   })
 
+  it('abre um link direto pelos lançamentos do documento, independente do banco e período da URL', async () => {
+    abrir('/lancamentos?documento=d1&banco=bradesco&ref=2026-01')
+
+    expect(await screen.findByText('Drogasil')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Todos', pressed: true })).toBeVisible()
+    expect(screen.queryByRole('combobox', { name: 'Escolher mês' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Voltar ao documento' })).toHaveAttribute('href', '/faturas?documento=d1')
+  })
+
+  it('explica quando o documento não tem lançamentos vinculados', async () => {
+    abrir('/lancamentos?documento=ausente')
+    expect(await screen.findByText('Nenhum lançamento vinculado a este documento.')).toBeVisible()
+    expect(screen.queryByText('Drogasil')).not.toBeInTheDocument()
+  })
+
   it('avisa quando a transação do link não está no histórico', async () => {
     abrir('/lancamentos?p=dia&ref=2026-06-10&transacao=ausente')
 
