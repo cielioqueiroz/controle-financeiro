@@ -68,6 +68,13 @@ with sync_playwright() as p:
             entrada = page.get_by_role('button', name='Entradas', exact=True)
             entrada.click()
             expect(entrada).to_have_attribute('aria-pressed', 'true')
+            item_fluxo = page.locator('[data-prova="fluxo-periodo"] button.alvo-grafico').first
+            posicao = "el => el.getBoundingClientRect().top + window.scrollY"
+            antes = item_fluxo.evaluate(posicao)
+            item_fluxo.hover()
+            expect(item_fluxo).to_have_attribute('data-em-foco', 'true')
+            assert abs(antes - item_fluxo.evaluate(posicao)) < 1
+            assert item_fluxo.evaluate("el => getComputedStyle(el).boxShadow") != 'none'
             gatilho = page.get_by_role('button').filter(has_text='Supermercado').first
             gatilho.click()
             detalhe = page.locator('[data-prova="detalhe-relatorio"]')

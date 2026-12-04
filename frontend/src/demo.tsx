@@ -597,7 +597,7 @@ function PreviaMeses() {
   ]
   const historicoIncompleto = params.get('amostra') === 'historico-incompleto'
   if (params.get('amostra') === 'grade-cobertura') documentos[1] = {
-    ...documentos[1], coverage_start: null, coverage_end: null,
+    ...documentos[1], coverage_start: undefined, coverage_end: undefined,
   }
   if (historicoIncompleto) documentos[0] = {
     ...documentos[0],
