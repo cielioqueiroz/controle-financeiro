@@ -76,7 +76,7 @@ Resultado do mesmo período.
 | --- | --- |
 | **Importação** | Prévia com conferência, indicação de linha suspeita em caso de divergência e revisão de importações antigas pelo PDF original. |
 | **Painel** | Entradas, gasto real, resultado, categorias, rankings e comparação com o período anterior. |
-| **Lançamentos e Categorias** | Busca, filtros e correção de categorias. O aplicativo reaproveita as regras aprendidas nas próximas importações. |
+| **Lançamentos e Categorias** | Busca e filtro por categoria nas três vistas do histórico. A vista e os filtros ficam no link. As correções de categoria ensinam as próximas importações. |
 | **Faturas** | Histórico de faturas e extratos, cobertura por competência, conferência e procedência dos números. A confirmação de exclusão mostra quais transações permanecem sustentadas por outro documento. |
 | **Recorrências** | Cobranças recorrentes, alertas de mudança de valor, próximas parcelas e calendário do mês seguinte. |
 | **Minha situação financeira** | Saldos e suas datas, gastos por competência, caixa semanal e dias de fôlego quando a cobertura sustenta a estimativa. |

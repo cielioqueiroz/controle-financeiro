@@ -13,7 +13,7 @@ import { CompromissosFuturos } from './ui/CompromissosFuturos'
 import { AvisoConfirmarEmail } from './ui/acesso/AvisoConfirmarEmail'
 import { FalhaImportacao } from './ui/FalhaImportacao'
 import { RankingGastos } from './ui/listas/RankingGastos'
-import { ListaTodos } from './ui/listas/ListaTodos'
+import { ListaTransacoes } from './ui/listas/ListaTransacoes'
 import { Diagnosticos } from './ui/Diagnosticos'
 import { DiscretoToggle } from './ui/DiscretoToggle'
 import { EditarCompra } from './ui/EditarCompra'
@@ -413,13 +413,14 @@ function Interativas() {
       {/* A dica de sintaxe é `sr-only` até o campo receber foco: sem focar,
           o medidor mede uma linha invisível de altura zero. */}
       <Secao titulo="busca-operadores">
-        <ListaTodos
+        <ListaTransacoes
           txs={TUDO}
           onEditar={setEditando}
           termo={termo}
           cat={cat}
           onTermo={setTermo}
           onCat={setCat}
+          onLimpar={() => { setTermo(''); setCat(null) }}
         />
       </Secao>
 

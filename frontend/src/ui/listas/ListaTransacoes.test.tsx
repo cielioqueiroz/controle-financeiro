@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ListaTodos } from './ListaTodos'
+import { ListaTransacoes } from './ListaTransacoes'
 import type { TransacaoSalva } from '../../persist/puxar'
 
-/** A `ListaTodos` é controlada: busca e categoria vêm de fora, porque na tela
+/** A `ListaTransacoes` é controlada: busca e categoria vêm de fora, porque na tela
  *  elas moram na URL (é o que faz o F5 e o clique no donut funcionarem). Este
  *  arnês faz o papel da página, guardando os dois num estado local, para que
  *  os testes continuem exercitando a interação de quem usa — digitar e
@@ -14,13 +14,14 @@ function Lista({ txs, onEditar = () => {} }: { txs: TransacaoSalva[]; onEditar?:
   const [termo, setTermo] = useState('')
   const [cat, setCat] = useState<string | null>(null)
   return (
-    <ListaTodos
+    <ListaTransacoes
       txs={txs}
       onEditar={onEditar}
       termo={termo}
       cat={cat}
       onTermo={setTermo}
       onCat={setCat}
+      onLimpar={() => { setTermo(''); setCat(null) }}
     />
   )
 }
@@ -47,7 +48,7 @@ const lista = [
   tx({ id: 'c', description: 'DROGASIL', category_slug: 'farmacia', date: '2026-06-10' }),
 ]
 
-describe('ListaTodos', () => {
+describe('ListaTransacoes', () => {
   it('pagina a exibição sem limitar totais e busca ao que está visível', async () => {
     const usuario = userEvent.setup()
     render(<Lista txs={Array.from({ length: 120 }, (_, i) => tx({ id: String(i), description: `COMPRA ${i}`, amount_cents: 100 }))} />)
@@ -108,22 +109,18 @@ describe('ListaTodos', () => {
     expect(onEditar).toHaveBeenCalledWith(lista[1])
   })
 
-  it('filtro de categoria que sumiu do período não continua filtrando escondido', async () => {
-    // Bug real: ao trocar de mês, a categoria escolhida podia não existir
-    // mais. O <select> caía visualmente em "todas" (nenhuma option casava com
-    // o value) enquanto o estado seguia filtrando — a tela mostrava 0
-    // lançamentos com um filtro que ninguém via.
-    const { rerender } = render(<Lista txs={lista} onEditar={() => {}} />)
+  it('mantém visível a categoria escolhida mesmo quando ela some do período', async () => {
+    const { rerender } = render(<Lista txs={lista} />)
     await userEvent.selectOptions(screen.getByLabelText('Filtrar por categoria'), 'transporte')
     expect(screen.getByText(/^1 lançamento/)).toBeInTheDocument()
 
-    // Novo período, sem nenhuma transação de transporte.
     const outroMes = [tx({ id: 'novo', description: 'DROGASIL', category_slug: 'farmacia' })]
-    rerender(<Lista txs={outroMes} onEditar={() => {}} />)
+    rerender(<Lista txs={outroMes} />)
 
-    expect(screen.getByText(/^1 lançamento/)).toBeInTheDocument()
-    expect(screen.getByText('Drogasil')).toBeInTheDocument()
-    expect(screen.getByLabelText('Filtrar por categoria')).toHaveValue('')
+    expect(screen.getByLabelText('Filtrar por categoria')).toHaveValue('transporte')
+    expect(screen.getByText('Nada encontrado com esses filtros.')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar busca e categoria' }))
+    expect(screen.getByText('Drogasil')).toBeVisible()
   })
 
   it('soma só as despesas no subtotal — a entrada não abate', () => {
@@ -133,6 +130,6 @@ describe('ListaTodos', () => {
     ]
     render(<Lista txs={mix} onEditar={() => {}} />)
     // O subtotal é R$ 100,00 (só a despesa), não -R$ 800,00 (a soma dos dois).
-    expect(screen.getByText(/^2 lançamentos · R\$\s*100,00$/)).toBeInTheDocument()
+    expect(screen.getByText(/^2 lançamentos/)).toHaveTextContent(/Gasto real R\$\s*100,00/)
   })
 })
