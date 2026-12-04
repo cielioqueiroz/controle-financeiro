@@ -570,7 +570,7 @@ function PreviaDocumento() {
     <ul className="mx-auto max-w-3xl">
       <DocumentoImportado documento={documento}
         selecionado={idSelecionado === documento.id}
-        contagem={contagem} onApagar={() => {}} />
+        contagem={contagem} buscaDeVolta={transacoesDocumento ? params.toString() : undefined} onApagar={() => {}} />
     </ul>
   )
 }

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { provasDaTransacao } from '../domain/provas-documentos'
 import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { useRecorte } from '../dados/useRecorte'
 import { useDados } from '../dados/DadosProvider'
@@ -22,25 +23,38 @@ export function Lancamentos({ onAprendeu }: Props) {
   const { t } = useT()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const { txs, carregando, erro, filtros } = useRecorte()
+  const { state } = useLocation()
+  const transacaoId = params.get('transacao')
+  const documentoId = transacaoId ? null : params.get('documento')
+  const { txs, carregando, erro, filtros } = useRecorte(!documentoId && !transacaoId)
   const vistaNaUrl = params.get('vista')
   const vista = vistaNaUrl === 'categoria' || vistaNaUrl === 'dia' || vistaNaUrl === 'todos'
     ? vistaNaUrl
-    : filtros.categoria || filtros.busca ? 'todos' : 'categoria'
+    : documentoId || filtros.categoria || filtros.busca ? 'todos' : 'categoria'
   const [editando, setEditando] = useState<TransacaoSalva | null>(null)
   const { todas, recarregar, aplicarEdicao } = useDados()
-  const transacaoId = params.get('transacao')
   const selecionada = transacaoId ? todas?.find((tx) => tx.id === transacaoId) : undefined
+  const transacoesDoDocumento = useMemo(
+    () => documentoId ? (todas ?? []).filter((tx) => provasDaTransacao(tx).includes(documentoId)) : null,
+    [documentoId, todas],
+  )
+  const lancamentos = transacoesDoDocumento ?? txs
   const tituloSelecao = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (transacaoId && !carregando && !erro) tituloSelecao.current?.focus()
-  }, [transacaoId, carregando, erro])
+    if ((transacaoId || documentoId) && !carregando && !erro) tituloSelecao.current?.focus()
+  }, [transacaoId, documentoId, carregando, erro])
 
-  function abrirDocumento(id: string) {
-    const proxima = new URLSearchParams(params)
+  function enderecoDocumento(id: string) {
+    const origem: unknown = (state as { buscaDocumentos?: unknown } | null)?.buscaDocumentos
+    const busca = documentoId ? (typeof origem === 'string' ? origem : '') : params
+    const proxima = new URLSearchParams(busca)
     proxima.delete('transacao')
     proxima.set('documento', id)
-    navigate(`/faturas?${proxima.toString()}`)
+    return { pathname: '/faturas', search: `?${proxima.toString()}` }
+  }
+
+  function abrirDocumento(id: string) {
+    navigate(enderecoDocumento(documentoId ?? id))
   }
 
   function limparSelecao() {
@@ -58,12 +72,12 @@ export function Lancamentos({ onAprendeu }: Props) {
       if (valor) proxima.set(chave, valor)
       else proxima.delete(chave)
     }
-    setParams(proxima, { replace: true })
+    setParams(proxima, { replace: true, state })
   }
 
   return (
     <div className="mt-6">
-      {!transacaoId && <BarraFiltros />}
+      {!transacaoId && !documentoId && <BarraFiltros />}
 
       <div className="cartao">
         {carregando ? (
@@ -90,39 +104,57 @@ export function Lancamentos({ onAprendeu }: Props) {
               </p>
             )}
           </section>
-        ) : todas?.length === 0 ? (
+        ) : !documentoId && todas?.length === 0 ? (
           <p className="px-6 py-16 text-center text-sm text-tinta-fraca">
             {t('estado.vazioCorpo')}
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda px-4 py-3 sm:px-5">
-              <h2 className="font-display text-lg font-semibold text-tinta">{t('dash.lancamentos')}</h2>
-              <div role="group" aria-label={t('lancamentos.agrupamento')}
-                className="grid w-full grid-cols-3 gap-1 rounded-xl border border-borda bg-afundado p-1 sm:w-auto">
-                <AbaVista ativa={vista === 'categoria'} onClick={() => atualizarLista({ vista: 'categoria' })}>
-                  {t('dash.porCategoria')}
-                </AbaVista>
-                <AbaVista ativa={vista === 'dia'} onClick={() => atualizarLista({ vista: 'dia' })}>
-                  {t('dash.porDia')}
-                </AbaVista>
-                <AbaVista ativa={vista === 'todos'} onClick={() => atualizarLista({ vista: 'todos' })}>
-                  {t('dash.todos')}
-                </AbaVista>
+            {documentoId && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda px-4 py-3 sm:px-5">
+                <h2 ref={tituloSelecao} tabIndex={-1} className="font-display text-lg font-semibold text-tinta">
+                  {t('lancamentos.documentoSelecionado')}
+                </h2>
+                <Link className="acao-painel" to={enderecoDocumento(documentoId)} replace>
+                  {t('lancamentos.voltarAoDocumento')}
+                </Link>
               </div>
-            </div>
+            )}
+            {documentoId && lancamentos.length === 0 ? (
+              <p role="status" className="px-6 py-10 text-center text-sm text-tinta-fraca">
+                {t('lancamentos.documentoSemTransacoes')}
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borda px-4 py-3 sm:px-5">
+                  {!documentoId && <h2 className="font-display text-lg font-semibold text-tinta">{t('dash.lancamentos')}</h2>}
+                  <div role="group" aria-label={t('lancamentos.agrupamento')}
+                    className="grid w-full grid-cols-3 gap-1 rounded-xl border border-borda bg-afundado p-1 sm:w-auto">
+                    <AbaVista ativa={vista === 'categoria'} onClick={() => atualizarLista({ vista: 'categoria' })}>
+                      {t('dash.porCategoria')}
+                    </AbaVista>
+                    <AbaVista ativa={vista === 'dia'} onClick={() => atualizarLista({ vista: 'dia' })}>
+                      {t('dash.porDia')}
+                    </AbaVista>
+                    <AbaVista ativa={vista === 'todos'} onClick={() => atualizarLista({ vista: 'todos' })}>
+                      {t('dash.todos')}
+                    </AbaVista>
+                  </div>
+                </div>
 
-            <ListaTransacoes
-              txs={txs}
-              vista={vista}
-              termo={filtros.busca}
-              cat={filtros.categoria}
-              onTermo={(q) => atualizarLista({ q })}
-              onCat={(cat) => atualizarLista({ cat })}
-              onLimpar={() => atualizarLista({ q: '', cat: null })}
-              onEditar={setEditando}
-              onVerDocumento={(tx) => abrirDocumento(tx.document_id)}
-            />
+                <ListaTransacoes
+                  txs={lancamentos}
+                  vista={vista}
+                  termo={filtros.busca}
+                  cat={filtros.categoria}
+                  onTermo={(q) => atualizarLista({ q })}
+                  onCat={(cat) => atualizarLista({ cat })}
+                  onLimpar={() => atualizarLista({ q: '', cat: null })}
+                  onEditar={setEditando}
+                  onVerDocumento={(tx) => abrirDocumento(tx.document_id)}
+                />
+              </>
+            )}
           </>
         )}
       </div>

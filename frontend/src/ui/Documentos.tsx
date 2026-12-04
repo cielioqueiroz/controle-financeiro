@@ -30,6 +30,7 @@ type Props = {
   /** Contagem/soma por documento, vinda do provider (já em memória). */
   contagem: Map<string, { qtd: number; totalCents: number }> | null
   documentoSelecionado?: string | null
+  buscaDeVolta?: string
   onLimparSelecao?: () => void
   transacoes?: (TransacaoParaConferencia & ProvasDeTransacao)[] | null
   onVerDocumento?: (id: string) => void
@@ -108,7 +109,7 @@ export function DocumentoNaoEncontrado({ onLimpar }: { onLimpar?: () => void }) 
 }
 
 export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada, filtro,
-  competenciaBancos, bancoAberto, onSelecionarCompetenciaBancos, carregarDocumentos = puxarDocumentos }: Props) {
+  competenciaBancos, bancoAberto, buscaDeVolta, onSelecionarCompetenciaBancos, carregarDocumentos = puxarDocumentos }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const [docs, setDocs] = useState<DocumentoSalvo[] | null>(null)
@@ -266,6 +267,7 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
         documento={d}
         selecionado={d.id === documentoSelecionado}
         revisaoHabilitada={revisaoHabilitada}
+        buscaDeVolta={buscaDeVolta}
         contagem={contagem === null ? null : contagem.get(d.id) ?? { qtd: 0, totalCents: 0 }}
         onApagar={() => setConfirmando(d.id)}
       />

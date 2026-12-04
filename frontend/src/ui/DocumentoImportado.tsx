@@ -16,6 +16,7 @@ type Props = {
   onApagar: () => void
   selecionado?: boolean
   revisaoHabilitada?: boolean
+  buscaDeVolta?: string
 }
 
 function dataDocumento(data: string | null): string {
@@ -24,7 +25,7 @@ function dataDocumento(data: string | null): string {
   return dataLongaDe(new Date(ano, mes - 1, dia))
 }
 
-export function DocumentoImportado({ documento: d, contagem: c, onApagar, selecionado = false, revisaoHabilitada = false }: Props) {
+export function DocumentoImportado({ documento: d, contagem: c, onApagar, selecionado = false, revisaoHabilitada = false, buscaDeVolta }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const tema = temaDoBanco(d.bank)
@@ -75,6 +76,15 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
         <Link to={`/importar?revisar=${encodeURIComponent(d.id)}`}
           className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-tinta underline-offset-4 hover:bg-afundado hover:underline">
           {t('revisao.atalho')}
+        </Link>
+      )}
+      {buscaDeVolta !== undefined && c !== null && c.qtd > 0 && (
+        <Link
+          to={`/lancamentos?${new URLSearchParams({ documento: d.id, vista: 'todos' })}`}
+          state={{ buscaDocumentos: buscaDeVolta }}
+          className="acao-painel mt-3"
+        >
+          {t('docs.verLancamentos')}
         </Link>
       )}
       <details ref={detalhes} className="mt-2">

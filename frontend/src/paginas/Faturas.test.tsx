@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Faturas } from './Faturas'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { Lancamentos } from './Lancamentos'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { DadosProvider } from '../dados/DadosProvider'
 import { puxarTudo } from '../persist/puxar'
 
@@ -122,6 +123,33 @@ describe('página Faturas', () => {
     await waitFor(() => expect(within(selecao).getByText('Ver dados do documento')).toHaveFocus())
   })
 
+  it('abre um comprovante secundário em Lançamentos e volta ao documento com o filtro', async () => {
+    render(
+      <MemoryRouter initialEntries={['/faturas?documento=doc-3&docConferencia=sem-registro']}>
+        <DadosProvider>
+          <Routes>
+            <Route path="/faturas" element={<Faturas />} />
+            <Route path="/lancamentos" element={<Lancamentos />} />
+          </Routes>
+          <Endereco />
+        </DadosProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('link', { name: 'Ver lançamentos deste documento' }))
+
+    const titulo = await screen.findByRole('heading', { name: 'Lançamentos do documento' })
+    expect(titulo).toHaveFocus()
+    expect(await screen.findByText('Mercado')).toBeVisible()
+    expect(screen.queryByText(/pagamento fatura/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('?documento=doc-3&vista=todos')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Por dia' }))
+    expect(screen.getByText('Mercado')).toBeVisible()
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar ao documento' }))
+    await waitFor(() => expect(screen.getByText('Ver dados do documento')).toHaveFocus())
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('?documento=doc-3&docConferencia=sem-registro')
+  })
+
   it('conta as transações únicas ao confirmar a exclusão de todo o histórico', async () => {
     vi.mocked(puxarTudo).mockResolvedValueOnce([{
       id: 'compartilhada', date: '2026-06-05', competencia: '2026-06', description: 'MERCADO',
@@ -186,6 +214,7 @@ describe('página Faturas', () => {
     expect(await screen.findAllByText('Contagem e gasto real indisponíveis no momento.')).toHaveLength(2)
     expect((await screen.findAllByText('Nubank'))[0]).toBeVisible()
     expect(screen.queryByText(/Gasto real salvo|não contém transações/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver lançamentos deste documento' })).not.toBeInTheDocument()
   })
 
   // Era um modal. Numa página, travar a rolagem do body congelaria a página

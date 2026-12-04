@@ -57,6 +57,7 @@ export function Faturas() {
         transacoes={carregando || erro ? null : todas}
         onVerDocumento={(id) => atualizarBusca((busca) => busca.set('documento', id), false)}
         documentoSelecionado={params.get('documento')}
+        buscaDeVolta={params.toString()}
         onLimparSelecao={() => atualizarBusca((busca) => busca.delete('documento'))} revisaoHabilitada />
     </div>
   )
