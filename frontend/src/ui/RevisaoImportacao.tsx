@@ -77,7 +77,12 @@ export function RevisaoImportacao({ preparar, prepararArquivo, aoRevisar, desabi
     }
   }
 
-  const totalMudancas = previa ? previa.datasCorrigidas + previa.transacoesIncluidas + previa.transacoesAssociadas : 0
+  const resumoMudancas = [
+    { rotulo: 'revisao.novasTransacoes', n: previa?.transacoesIncluidas ?? 0 },
+    { rotulo: 'revisao.novasProvas', n: previa?.transacoesAssociadas ?? 0 },
+    { rotulo: 'revisao.datasAjustadas', n: previa?.datasCorrigidas ?? 0 },
+  ] as const
+  const totalMudancas = resumoMudancas.reduce((soma, item) => soma + item.n, 0)
 
   return (
     <section aria-labelledby={id} className={`${prepararArquivo ? 'rounded-xl border' : 'border-y'} border-carvao-800 bg-carvao-950/35 px-5 py-5 sm:px-8`}>
@@ -113,6 +118,16 @@ export function RevisaoImportacao({ preparar, prepararArquivo, aoRevisar, desabi
             <EstadoDocumento titulo={t('revisao.depois')} estado={previa.depois} />
           </div>
           <MudancasEvidencia antes={previa.antes} depois={previa.depois} evidenciaAtualizada={previa.evidenciaAtualizada} />
+          {totalMudancas > 0 && (
+            <dl className="flex flex-wrap gap-x-6 gap-y-3 rounded-lg border border-borda bg-afundado px-4 py-3">
+              {resumoMudancas.filter(({ n }) => n > 0).map(({ rotulo, n }) => (
+                <div className="min-w-0" key={rotulo}>
+                  <dt className="text-xs text-tinta-fraca">{t(rotulo)}</dt>
+                  <dd className="tabular text-lg font-medium text-tinta">{n}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {totalMudancas > 0 && (
             <details className="rounded-lg border border-carvao-800 px-3 py-2 text-sm">
               <summary className="cursor-pointer font-medium text-tinta">

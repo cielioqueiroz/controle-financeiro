@@ -511,7 +511,7 @@ function PreviaDocumento() {
   const [params, setParams] = useSearchParams()
   const amostra = params.get('amostra')
   if (amostra === 'vinculos') return <PreviaVinculos />
-  if (amostra === 'meses') return <PreviaMeses />
+  if (amostra === 'meses' || amostra === 'historico-incompleto') return <PreviaMeses />
   const semTransacoes = amostra === 'sem-transacoes'
   const documentoFicticio: DocumentoSalvo = {
     id: 'documento-ficticio', bank: 'nubank', doc_type: 'extrato',
@@ -520,7 +520,7 @@ function PreviaDocumento() {
     declared_total: null, declared_income: semTransacoes ? null : 10000,
     declared_expense: semTransacoes ? null : 10000,
     conferencia: amostra === 'confere' ? {
-      versao: 1, status: 'confere', contagem: 4,
+      versao: 1, status: 'confere', contagem: 2,
       comparacoes: [
         { criterio: 'entradas', gabaritoCents: 10000, extraidoCents: 10000, diferencaCents: 0 },
         { criterio: 'saidas', gabaritoCents: 10000, extraidoCents: 10000, diferencaCents: 0 },
@@ -595,10 +595,18 @@ function PreviaMeses() {
     doc('set-mp', 'mercadopago', 'fatura', '2026-09-16'), doc('set-br', 'bradesco', 'extrato', '2026-09-30'),
     doc('set-bf', 'bradesco', 'fatura', '2026-09-10'), doc('ago-nu', 'nubank', 'fatura', '2026-08-20'),
   ]
+  const historicoIncompleto = params.get('amostra') === 'historico-incompleto'
+  if (historicoIncompleto) documentos[0] = {
+    ...documentos[0],
+    conferencia: { versao: 1, status: 'confere', contagem: 17, comparacoes: [{
+      criterio: 'total-fatura', gabaritoCents: 125400, extraidoCents: 125400, diferencaCents: 0,
+    }] },
+  }
   const contagem = new Map(documentos.map((d, i) => [d.id, { qtd: 10 + i, totalCents: 82076 + i * 41500 }]))
   return (
     <div className="mx-auto max-w-3xl">
       <ConteudoDocumentos onMudou={() => {}} contagem={contagem} carregarDocumentos={async () => documentos}
+        revisaoHabilitada={historicoIncompleto}
         filtro={{ valores: lerFiltrosDocumentos(params), alterar: (mudanca) => {
           const proximos = new URLSearchParams(params)
           aplicarFiltrosDocumentos(proximos, mudanca)

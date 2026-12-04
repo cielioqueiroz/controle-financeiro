@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { DocumentoSalvo } from '../aplicacao/consultas/documentos'
 import { temaDoBanco } from '../domain/banks'
 import { dataLongaDe } from '../domain/normalize/data'
-import { estadoConferenciaSalva } from '../domain/validate/conferencia-salva'
+import { diferencaDaContagemOriginal, estadoConferenciaSalva } from '../domain/validate/conferencia-salva'
 import { useDinheiro } from '../dados/DiscretoProvider'
 import { useT } from '../i18n/IdiomaProvider'
 import { ComparacoesConferencia } from './ComparacoesConferencia'
@@ -31,6 +31,7 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
   const tema = temaDoBanco(d.bank)
   const estadoConferencia = estadoConferenciaSalva(d.conferencia)
   const rotuloConferencia = t(rotulosConferenciaSalva[estadoConferencia])
+  const contagemDivergente = diferencaDaContagemOriginal(d.conferencia, c?.qtd ?? null) > 0
   const detalhes = useRef<HTMLDetailsElement>(null)
   const resumo = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -68,13 +69,18 @@ export function DocumentoImportado({ documento: d, contagem: c, onApagar, seleci
         </button>
       </div>
       <p className="mt-3 text-xs leading-relaxed text-tinta-fraca">
-        {c === null ? t('docs.contagemIndisponivel') : c.qtd === 0 ? t('docs.semTransacoes') : (
+        {c === null ? t('docs.contagemIndisponivel') : c.qtd === 0 && !contagemDivergente ? t('docs.semTransacoes') : (
           <>{t('docs.nLancamentos', { n: c.qtd })} · {t('docs.gastoReal', { valor: dinheiro(c.totalCents) })}</>
         )}
       </p>
+      {contagemDivergente && c && d.conferencia && (
+        <p className="mt-2 font-medium text-sm text-ressalva">
+          {t('docs.diferencaContagem', { vinculadas: c.qtd, lidas: d.conferencia.contagem })}
+        </p>
+      )}
       {revisaoHabilitada && (d.doc_type === 'fatura' || d.doc_type === 'extrato') && d.conferencia?.formato !== 'ofx' && (
         <Link to={`/importar?revisar=${encodeURIComponent(d.id)}`}
-          className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-tinta underline-offset-4 hover:bg-afundado hover:underline">
+          className={`mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium underline-offset-4 hover:bg-afundado hover:underline ${contagemDivergente ? 'text-marca underline' : 'text-tinta'}`}>
           {t('revisao.atalho')}
         </Link>
       )}

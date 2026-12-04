@@ -23,6 +23,11 @@ export function estadoConferenciaSalva(conferencia: ConferenciaSalva | null | un
   return conferenciaParcial(conferencia.comparacoes) ? 'parcial' : conferencia.status
 }
 
+/** Quantidade lida na importação acima das transações que ainda têm essa prova. */
+export function diferencaDaContagemOriginal(conferencia: ConferenciaSalva | null | undefined, vinculadas: number | null): number {
+  return conferencia && vinculadas !== null ? Math.max(0, conferencia.contagem - vinculadas) : 0
+}
+
 const objeto = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v)
 

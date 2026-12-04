@@ -191,5 +191,102 @@ begin
 end;
 $bradesco$;
 
+do $parcelas$
+declare
+  caso record;
+  conta jsonb;
+  fatura jsonb;
+  arquivo jsonb;
+  ja_salvas jsonb;
+  parcelas_anteriores jsonb;
+  parcelas_atuais jsonb;
+  pagamentos jsonb;
+  comparacoes jsonb;
+  linhas jsonb;
+  total integer;
+  resposta jsonb;
+  doc_id uuid;
+  outra_fatura uuid;
+  quantidade_inicial integer;
+  hash_atual text;
+  previa text;
+begin
+  for caso in select * from (values
+    ('bradesco', 1, 7), ('bradesco', 2, 5), ('bradesco', 3, 4),
+    ('bradesco', 4, 5), ('mercadopago', 5, 7)
+  ) casos(banco, numero, faltantes) loop
+    conta := jsonb_build_object('bank', caso.banco, 'type', 'credit_card',
+      'last4', (8000 + caso.numero)::text);
+    fatura := jsonb_build_object('doc_type', 'fatura', 'period_start', '2026-06-01',
+      'period_end', '2026-06-28', 'file_hash', repeat(md5('anterior-' || caso.numero), 2),
+      'conferencia', jsonb_build_object('versao',1,'status','sem-gabarito','contagem',caso.faltantes,'comparacoes','[]'::jsonb));
+    hash_atual := repeat(md5('atual-' || caso.numero), 2);
+    pagamentos := jsonb_build_array(jsonb_build_object('date','2026-07-05',
+      'description','Pagamento anterior', 'amount_cents',-400,'direction','in','kind','card_payment',
+      'hash',repeat(md5('pagamento-' || caso.numero), 2)));
+    ja_salvas := pagamentos || jsonb_build_array(jsonb_build_object('date','2026-07-05',
+      'description','Outra compra', 'amount_cents',1000,'direction','out','kind','expense',
+      'category_slug', 'outros', 'hash',repeat(md5('compra-preservada-' || caso.numero), 2)));
+
+    -- A fatura anterior tem a mesma compra, data e valor, com outro número de parcela.
+    select jsonb_agg(jsonb_build_object(
+      'date','2026-05-01','description','Compra parcelada ' || n,
+      'amount_cents', 100 + n, 'direction','out','kind','expense',
+      'installment', jsonb_build_object('current',1,'total',4),
+      'hash',repeat(md5(concat('chave-legada-', caso.numero, '-', n)),2)
+    ) order by n) into parcelas_anteriores from generate_series(1, caso.faltantes) n;
+    select jsonb_agg(item || jsonb_build_object(
+      'installment', jsonb_build_object('current',2,'total',4),
+      'hash',repeat(md5(concat('parcela-segunda-', caso.numero, '-', ord)),2)
+    ) order by ord) into parcelas_atuais
+      from jsonb_array_elements(parcelas_anteriores) with ordinality as p(item, ord);
+
+    resposta := public.salvar_documento_atomico(conta, fatura, parcelas_anteriores);
+    assert resposta ->> 'status' = 'salvo';
+    outra_fatura := (resposta ->> 'documentId')::uuid;
+    fatura := fatura || jsonb_build_object('file_hash',hash_atual,
+      'period_start','2026-06-29','period_end','2026-07-28',
+      'conferencia','{"versao":1,"status":"sem-gabarito","contagem":2,"comparacoes":[]}'::jsonb);
+    resposta := public.salvar_documento_atomico(conta, fatura, ja_salvas);
+    assert resposta ->> 'status' = 'salvo';
+    doc_id := (resposta ->> 'documentId')::uuid;
+    update public.transactions set label = 'Rótulo preservado' where document_id = doc_id and kind = 'expense';
+    select count(*) into quantidade_inicial from public.transactions;
+
+    linhas := ja_salvas || parcelas_atuais;
+    select 1000 + sum((item ->> 'amount_cents')::int)
+      into total from jsonb_array_elements(parcelas_atuais) as p(item);
+    comparacoes := case when caso.banco = 'bradesco' then jsonb_build_array(
+      jsonb_build_object('criterio','entradas','gabaritoCents',400,'extraidoCents',400,'diferencaCents',0),
+      jsonb_build_object('criterio','saidas','gabaritoCents',total,'extraidoCents',total,'diferencaCents',0))
+      else jsonb_build_array(jsonb_build_object('criterio','total-fatura',
+        'gabaritoCents',total,'extraidoCents',total,'diferencaCents',0)) end;
+    arquivo := fatura || jsonb_build_object('content_hash_v2',repeat(md5('revisao-' || caso.numero),2),
+      'declared_total',total,'declared_income',400,'declared_expense',total,
+      'conferencia',jsonb_build_object('versao',1,'status','confere','contagem',jsonb_array_length(linhas),
+        'comparacoes',comparacoes));
+
+    resposta := public.prever_revisao_documento(conta, arquivo, linhas, doc_id);
+    assert resposta ->> 'status' = 'previa'
+      and (resposta ->> 'transacoesIncluidas')::int = caso.faltantes
+      and (resposta ->> 'transacoesAssociadas')::int = 0
+      and (resposta #>> '{antes,transacoes}')::int = 2
+      and (resposta #>> '{depois,transacoes}')::int = 2 + caso.faltantes,
+      'cada parcela nova entra na prévia sem reutilizar a parcela anterior';
+    assert (select count(*) from public.transactions) = quantidade_inicial, 'a prévia só lê';
+    previa := resposta ->> 'revisao';
+    resposta := public.revisar_documento_atomico(conta, arquivo, linhas, previa);
+    assert resposta ->> 'status' = 'revisado';
+    assert (select count(*) from public.transactions) = quantidade_inicial + caso.faltantes;
+    assert (select count(*) from public.document_transactions where document_id = outra_fatura) = caso.faltantes;
+    assert (select count(*) from public.document_transactions where document_id = doc_id) = 2 + caso.faltantes;
+    assert (select label = 'Rótulo preservado' from public.transactions
+      where document_id = doc_id and description = 'Outra compra'), 'preserva a personalização da transação anterior';
+    resposta := public.prever_revisao_documento(conta, arquivo, linhas, doc_id);
+    assert resposta ->> 'motivo' = 'sem-mudancas', 'repetir a revisão não duplica parcelas';
+  end loop;
+end;
+$parcelas$;
+
 set constraints all immediate;
 rollback;
