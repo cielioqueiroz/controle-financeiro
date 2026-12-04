@@ -118,8 +118,8 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir, onAbrirBanco, onAbrirResul
   const origem = origens.find((o) => chaveOrigem(o) === chaveAtiva)
   const destino = destinos.find((d) => chaveDestino(d) === chaveAtiva)
   const item = origem ?? destino
-  const opacidade = (chave: string) => !item || chaveAtiva === chave ? 1 : 0.25
-  const opacidadeFaixa = (chave: string) => !item ? 0.35 : chaveAtiva === chave ? 0.9 : 0.09
+  const opacidade = (chave: string) => !item || chaveAtiva === chave ? 1 : 0.5
+  const opacidadeFaixa = (chave: string) => !item ? 0.35 : chaveAtiva === chave ? 0.72 : 0.18
 
   const destaque = (chave: string) => ({
     onPointerEnter: (evento: PointerEvent) => {
@@ -158,13 +158,14 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir, onAbrirBanco, onAbrirResul
         <span className="text-xs text-tinta-tenue">{pct(no.valorCents)}</span>
       </span>
     </>
-    const classe = 'grid min-h-11 w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-md px-2 py-2 text-left text-sm'
+    const classe = 'alvo-grafico grid min-h-11 w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1 rounded-md px-2 py-2 text-left text-sm'
     return (
-      <li key={chave} {...(abrir ? {} : destaque(chave))} className={abrir ? undefined : classe}>
+      <li key={chave} {...(abrir ? {} : destaque(chave))}
+        data-em-foco={!abrir && chaveAtiva === chave || undefined} className={abrir ? undefined : classe}>
         {abrir ? (
           <button type="button" onClick={abrir} {...destaque(chave)}
             onFocus={() => setFoco(chave)} onBlur={() => setFoco(null)}
-            className={`${classe} transition-colors hover:bg-afundado focus-visible:bg-afundado`}>
+            data-em-foco={chaveAtiva === chave || undefined} className={classe}>
             {conteudo}{' '}
             <span className="sr-only">{t('fluxoPeriodo.verLancamentos')}</span>
           </button>
@@ -180,10 +181,13 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir, onAbrirBanco, onAbrirResul
         <p className="mt-1 text-sm text-tinta-fraca">{t('fluxoPeriodo.descricao')}</p>
       </div>
 
-      <p aria-hidden="true" className="tabular mb-2 min-h-10 break-words text-sm text-tinta">
-        {item
-          ? <><strong>{origem ? nomeOrigem(origem) : destino && nomeDestino(destino)}</strong> · {formatBRL(item.valorCents)} · {pct(item.valorCents)}</>
-          : t('fluxoPeriodo.leitura')}
+      <p aria-hidden="true" className="leitura-grafico tabular mb-2 grid min-h-10 min-w-0 break-words rounded-lg border border-borda bg-afundado px-3 py-2 text-sm text-tinta">
+        <span className={`col-start-1 row-start-1 ${item ? 'invisible' : ''}`}>{t('fluxoPeriodo.leitura')}</span>
+        {item && (
+          <span className="col-start-1 row-start-1">
+            <strong>{origem ? nomeOrigem(origem) : destino && nomeDestino(destino)}</strong> · {formatBRL(item.valorCents)} · {pct(item.valorCents)}
+          </span>
+        )}
       </p>
       <div className="relative h-48 min-w-0 sm:h-60" data-grafico="fluxo-periodo">
         <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full"
@@ -196,12 +200,12 @@ export function GraficoFluxoPeriodo({ fluxo, onAbrir, onAbrirBanco, onAbrirResul
           {esquerda.map((f) => (
             <motion.path key={f.chave} data-faixa={f.chave} d={caminho(NO, f.y, MEIO, f.yMeio, f.altura)}
               fill={preenchimento(f)} initial={semMovimento ? false : { opacity: 0 }} animate={{ opacity: opacidadeFaixa(f.chave) }}
-              transition={{ duration: 0.4 }} {...interacaoSvg(f.chave)} />
+              transition={{ duration: semMovimento ? 0 : 0.16 }} {...interacaoSvg(f.chave)} />
           ))}
           {direita.map((f) => (
             <motion.path key={f.chave} data-faixa={f.chave} d={caminho(MEIO + NO, f.yMeio, LARGURA - NO, f.y, f.altura)}
               fill={f.cor} initial={semMovimento ? false : { opacity: 0 }} animate={{ opacity: opacidadeFaixa(f.chave) }}
-              transition={{ duration: 0.4 }} {...interacaoSvg(f.chave)} />
+              transition={{ duration: semMovimento ? 0 : 0.16 }} {...interacaoSvg(f.chave)} />
           ))}
           {[...esquerda.map((f) => ({ ...f, x: 0 })), ...direita.map((f) => ({ ...f, x: LARGURA - NO }))].map((f) => (
             <rect key={`no:${f.chave}`} x={f.x} y={f.y} width={NO} height={Math.max(f.altura, 2)} rx="2"

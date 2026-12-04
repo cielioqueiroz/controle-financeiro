@@ -64,7 +64,7 @@ export function GraficoCompromissos({ meses, onSelecionar }: Props) {
     // desenho cresce com a coluna em vez de flutuar no topo dela.
     // `min-w-0` pelo mesmo motivo do card irmao: filho de grid nao
     // encolhe abaixo do min-content sem isto.
-    <div className="screen-only flex h-full min-w-0 flex-col cartao p-5">
+    <div className="cartao cartao-grafico screen-only flex h-full min-w-0 flex-col p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="rotulo">{t('compGrafico.titulo')}</p>
         <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-tinta-tenue">
@@ -77,7 +77,7 @@ export function GraficoCompromissos({ meses, onSelecionar }: Props) {
         </ul>
       </div>
 
-      <div className="mb-3 rounded-md bg-afundado px-3 py-2" data-prova="compromissos-por-banco">
+      <div className="leitura-grafico mb-3 rounded-lg border border-borda bg-afundado px-3 py-2" data-prova="compromissos-por-banco">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <time dateTime={foco.competencia} className="rotulo">
             {rotuloMes(foco.competencia)} {foco.competencia.slice(0, 4)}
@@ -95,7 +95,7 @@ export function GraficoCompromissos({ meses, onSelecionar }: Props) {
         </dl>
       </div>
 
-      <div className="flex min-h-40 flex-1 items-end gap-0.5 border-b border-carvao-700 sm:gap-1.5">
+      <div className="flex min-h-40 flex-1 items-end gap-0.5 border-b border-borda sm:gap-1.5" data-grafico="compromissos">
         {meses.map((m, i) => (
           <button
             key={m.competencia}
@@ -108,7 +108,8 @@ export function GraficoCompromissos({ meses, onSelecionar }: Props) {
             onMouseLeave={() => setEmFoco(null)}
             onFocus={() => setEmFoco(m.competencia)}
             onBlur={() => setEmFoco(null)}
-            className="relative flex h-full min-w-0 flex-1 flex-col justify-end rounded-sm pb-5 pt-1 transition-[background-color,opacity,transform] hover:-translate-y-0.5 hover:bg-afundado"
+            data-em-foco={emFoco === m.competencia || undefined}
+            className="alvo-grafico relative flex h-full min-w-0 flex-1 flex-col justify-end rounded-sm pb-5 pt-1"
             aria-label={t('compGrafico.rotuloBarra', {
               mes: `${rotuloMes(m.competencia)} ${m.competencia.slice(0, 4)}`,
               total: formatBRL(m.totalCents),
@@ -119,13 +120,12 @@ export function GraficoCompromissos({ meses, onSelecionar }: Props) {
                 maior para o menor), que é estável entre os meses — sem isso
                 as faixas trocariam de lugar de coluna em coluna. */}
             <motion.span
-              className="flex w-full max-w-10 flex-col-reverse justify-start self-center overflow-hidden rounded-t-[2px]"
+              className="flex w-full max-w-10 flex-col-reverse justify-start self-center overflow-hidden rounded-t-sm motion-safe:transition-opacity motion-safe:duration-150"
               initial={semMovimento ? false : { height: 0 }}
               animate={{ height: `${alturaPct(m.totalCents, escala)}%` }}
               transition={{ type: 'spring', stiffness: 140, damping: 22 }}
               style={{
-                opacity: emFoco === null || emFoco === m.competencia ? 1 : 0.3,
-                transition: 'opacity .2s ease',
+                opacity: emFoco === null || emFoco === m.competencia ? 1 : 0.52,
               }}
             >
               {m.porBanco.map((f) => (

@@ -21,7 +21,7 @@ export function TabelaDoGrafico({ titulo, rotuloLinha = titulo, linhas }: Props)
       </thead>
       <tbody className="divide-y divide-borda">
         {linhas.map(({ chave, nome, valorCents, detalhe }) => (
-          <tr key={chave}>
+          <tr key={chave} className="alvo-grafico">
             <th scope="row" className="py-2 pr-3 font-medium wrap-anywhere">{nome}</th>
             <td className="tabular py-2 text-right">
               <span className="whitespace-nowrap">{dinheiro(valorCents)}</span>

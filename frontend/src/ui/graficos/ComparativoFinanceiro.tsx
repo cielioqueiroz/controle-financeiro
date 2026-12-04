@@ -35,7 +35,7 @@ export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents, d
   ]
 
   return (
-    <section className="cartao p-5 sm:p-6">
+    <section className="cartao cartao-grafico p-5 sm:p-6" data-prova="comparativo-financeiro">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="rotulo">{t('comparativo.titulo')}</p>
@@ -51,7 +51,7 @@ export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents, d
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(15rem,0.9fr)] lg:items-end">
         <div className="space-y-4">
           {linhas.map((linha, i) => (
-            <div key={linha.chave}>
+            <div key={linha.chave} className="alvo-grafico -mx-2 rounded-md px-2 py-1.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-xs text-tinta-tenue">{t(linha.chave)}</span>
                 <span className="tabular text-base font-semibold text-tinta">{dinheiro(linha.valor)}</span>
@@ -72,7 +72,7 @@ export function ComparativoFinanceiro({ gastoCents, entradasCents, saldoCents, d
           ))}
         </div>
 
-        <div className="rounded-lg border border-carvao-700 bg-afundado p-4">
+        <div className="leitura-grafico rounded-lg border border-borda bg-afundado p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="rotulo">{t('comparativo.consumoTitulo')}</span>
             <span className="tabular text-sm text-tinta">

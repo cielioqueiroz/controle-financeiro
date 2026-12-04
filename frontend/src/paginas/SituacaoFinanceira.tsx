@@ -218,7 +218,7 @@ export function SituacaoFinanceira() {
             />
           </section>
 
-          <Cartao>
+          <Cartao className="cartao-grafico">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <p className="rotulo">{t('situacao.linhaTempoTitulo')}</p>
@@ -242,7 +242,7 @@ export function SituacaoFinanceira() {
                       type="button"
                       onClick={() => atualizarBusca('mes', mes.competencia)}
                       aria-pressed={mes.competencia === mesDoCaixa}
-                      className={`min-w-0 rounded-lg border bg-afundado p-3 text-left ${mes.competencia === mesDoCaixa ? 'border-marca/60' : 'border-carvao-700 hover:border-carvao-600'}`}
+                      className={`alvo-grafico min-w-0 rounded-lg border p-3 text-left ${mes.competencia === mesDoCaixa ? 'border-marca/60 bg-afundado' : 'border-borda'}`}
                     >
                       <span className="block truncate text-xs text-tinta">{rotuloMes(mes.competencia)}</span>{' '}
                       <span className="mt-2 block text-xs text-tinta-fraca">{t('caixa.titulo')}</span>
@@ -267,7 +267,7 @@ export function SituacaoFinanceira() {
                       type="button"
                       onClick={() => atualizarBusca('mes', ponto.competencia)}
                       aria-pressed={selecionado}
-                      className={`group min-w-0 rounded-lg border p-3 text-left transition-colors ${selecionado ? 'border-marca/60 bg-carvao-850' : 'border-carvao-700 bg-afundado hover:border-carvao-600'}`}
+                      className={`alvo-grafico min-w-0 rounded-lg border p-3 text-left ${selecionado ? 'border-marca/60 bg-afundado' : 'border-borda'}`}
                     >
                       <span className={`block truncate text-xs ${selecionado ? 'font-semibold text-tinta' : 'text-tinta-fraca'}`}>
                         {rotuloMes(ponto.competencia)}
@@ -292,7 +292,7 @@ export function SituacaoFinanceira() {
 
           {!errosParciais.saldos && <CaixaSemanal contas={caixa} competencia={mesDoCaixa} />}
 
-          <Cartao>
+          <Cartao className="cartao-grafico">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <div>
                 <p className="rotulo">{t('situacao.momentosTitulo')}</p>
@@ -346,7 +346,7 @@ export function SituacaoFinanceira() {
                       <p className="rotulo">{t('situacao.mesMaisCaroCategorias')}</p>
                       <ul className="mt-3 space-y-2.5">
                         {categoriasPiorMes.map((item) => (
-                          <li key={item.cat.slug} className="flex items-center gap-2 text-xs">
+                          <li key={item.cat.slug} className="alvo-grafico -mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-xs">
                             <span className="w-28 shrink-0 truncate text-tinta-fraca">
                               {nomeCategoria(item.cat)}
                             </span>
@@ -372,13 +372,13 @@ export function SituacaoFinanceira() {
             </div>
           </Cartao>
 
-          <Cartao>
+          <Cartao className="cartao-grafico">
             <GraficoFluxo serie={serie} competencias={competencias} ativo={ativo} onSelecionar={(mes) => atualizarBusca('mes', mes)} />
             {mostrarTransacoesDoMes && <TransacoesDoMes competencia={ativo} />}
           </Cartao>
 
           {resumo.porCategoria.length > 0 && (
-            <Cartao>
+            <Cartao className="cartao-grafico">
               <GraficoCategorias categorias={resumo.porCategoria} totalCents={resumo.gastoCents} onAbrir={(slug) => {
                 const params = new URLSearchParams(search)
                 params.set("detalhe", "categoria")

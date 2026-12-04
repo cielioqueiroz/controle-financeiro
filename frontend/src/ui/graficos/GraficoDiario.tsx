@@ -99,7 +99,7 @@ export function GraficoDiario({ dias, onSelecionar, destaque, contexto }: Props)
         </p>
       </header>
 
-      <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-1 rounded-xl border border-borda bg-afundado px-3.5 py-2.5">
+      <div className="leitura-grafico mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-1 rounded-xl border border-borda bg-afundado px-3.5 py-2.5">
         <time dateTime={emLeitura.dia} className="rotulo col-span-2">{rotuloDia(emLeitura.dia)}</time>
         <p className="tabular min-w-0 text-base font-medium text-debito [overflow-wrap:anywhere]">
           {formatBRL(-emLeitura.gastoCents)}
@@ -138,14 +138,15 @@ export function GraficoDiario({ dias, onSelecionar, destaque, contexto }: Props)
                       dia: rotuloDia(d.dia),
                       valor: formatBRL(d.gastoCents),
                     })}
-                    className="flex h-full min-w-1.5 flex-1 flex-col justify-end rounded-sm px-px pt-1 transition-colors hover:bg-afundado focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca"
+                    data-em-foco={emFoco === d.dia || undefined}
+                    className="alvo-grafico flex h-full min-w-1.5 flex-1 flex-col justify-end rounded-sm px-px pt-1 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca"
                   >
                     <motion.span
-                      className={`relative w-full rounded-t-sm ${tomDaBarra}`}
+                      className={`relative w-full rounded-t-sm motion-safe:transition-opacity motion-safe:duration-150 ${tomDaBarra}`}
                       initial={semMovimento ? false : { height: 0 }}
                       animate={{ height: `${alturaPct(d.gastoCents, escala)}%` }}
                       transition={{ type: 'spring', stiffness: 140, damping: 22 }}
-                      style={{ opacity: destacada ? 1 : 0.32, transition: 'opacity .2s ease' }}
+                      style={{ opacity: destacada ? 1 : 0.52 }}
                     >
                       {cortada && (
                         <span
@@ -202,7 +203,7 @@ export function GraficoDiario({ dias, onSelecionar, destaque, contexto }: Props)
                   type="button"
                   onClick={() => onSelecionar(d.dia)}
                   aria-current={d.dia === destaque ? 'date' : undefined}
-                  className="flex min-h-11 w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm text-tinta hover:bg-afundado focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca aria-[current=date]:bg-afundado"
+                  className="alvo-grafico flex min-h-11 w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm text-tinta focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca aria-[current=date]:bg-afundado"
                 >
                   <time dateTime={d.dia} className="whitespace-nowrap font-medium">{rotuloDia(d.dia)}</time>{' '}
                   <span className="tabular min-w-0 text-right [overflow-wrap:anywhere]">{formatBRL(d.gastoCents)}</span>

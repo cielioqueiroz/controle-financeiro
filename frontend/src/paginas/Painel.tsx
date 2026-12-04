@@ -660,7 +660,7 @@ export function Painel({ onAprendeu }: Props) {
 
                 <motion.div {...entra(0.28)} className="screen-only grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
                   {resumoDoGrafico.porCategoria.length > 0 && (
-                    <Cartao>
+                    <Cartao className="cartao-grafico">
                       <GraficoCategorias
                         formato="barras"
                         categorias={resumoDoGrafico.porCategoria}
@@ -670,7 +670,7 @@ export function Painel({ onAprendeu }: Props) {
                     </Cartao>
                   )}
 
-                  <Cartao className={resumoDoGrafico.porCategoria.length === 0 ? 'lg:col-span-2' : ''}>
+                  <Cartao className={`cartao-grafico ${resumoDoGrafico.porCategoria.length === 0 ? 'lg:col-span-2' : ''}`}>
                     {diasDoGrafico.some((d) => d.gastoCents > 0) ? (
                       <GraficoDiario
                         dias={diasDoGrafico}
@@ -687,7 +687,7 @@ export function Painel({ onAprendeu }: Props) {
                 {serie.length >= 2 && (
                   <motion.section
                     {...entra(0.32)}
-                    className="cartao screen-only p-5 sm:p-6"
+                    className="cartao cartao-grafico screen-only p-5 sm:p-6"
                   >
                     <GraficoFluxo serie={serie} ativo={compAtiva} onSelecionar={irParaMes} />
                     {serie.some((ponto) => ponto.competencia === compAtiva) && <TransacoesDoMes competencia={compAtiva} />}

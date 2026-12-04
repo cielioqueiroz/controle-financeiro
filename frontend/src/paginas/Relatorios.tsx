@@ -287,7 +287,7 @@ export function Relatorios() {
           <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
             foraDaJanela={relatorio.foraDaJanela} mostrarMensagemComparacao={!avisoComparacao} />
 
-          <Cartao>
+          <Cartao className="cartao-grafico">
             <GraficoFluxo serie={serie} competencias={competencias} ativo={compAtiva} onSelecionar={selecionarMes} />
             {serie.some((ponto) => ponto.competencia === compAtiva) && <TransacoesDoMes competencia={compAtiva} />}
           </Cartao>
@@ -295,7 +295,7 @@ export function Relatorios() {
           {cartoesDosBancos}
 
           {fluxo && (
-            <Cartao>
+            <Cartao className="cartao-grafico">
               <GraficoFluxoPeriodo fluxo={fluxo} onAbrir={(slugs) => abrirDetalhe(slugs.length === 1
                 ? { tipo: 'categoria', chave: slugs[0] } : { tipo: 'categorias', chave: slugs.join(',') })}
                 onAbrirBanco={(banco) => abrirDetalhe({ tipo: 'banco', chave: banco })}
@@ -331,7 +331,7 @@ export function Relatorios() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             {resumoDoDonut && resumoDoDonut.porCategoria.length > 0 && (
-              <Cartao>
+              <Cartao className="cartao-grafico">
                 <GraficoCategorias categorias={resumoDoDonut.porCategoria} totalCents={resumoDoDonut.gastoCents}
                   rotuloTotal={semAtipicos ? t('atipicos.rotina') : undefined}
                   onAbrir={(slug) => abrirDetalhe({ tipo: 'categoria', chave: slug })} />

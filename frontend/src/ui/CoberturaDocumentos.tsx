@@ -9,18 +9,12 @@ import { LogoBanco } from './LogoBanco'
 
 type Props = { documentos: DocParaCobertura[]; onVerDocumento?: (id: string) => void }
 
-/** Símbolo e cor de cada estado. O símbolo carrega o sentido sozinho — cor
- *  nunca é o único sinal — e o texto completo vai no leitor de tela. */
-const MARCA: Record<EstadoCobertura, { simbolo: string; cor: string }> = {
-  importado: { simbolo: '●', cor: 'var(--color-credito)' },
-  faltando: { simbolo: '○', cor: 'var(--color-ressalva)' },
-  // Reticências, e não um círculo pontilhado: a IBM Plex não tem o '◌', e
-  // o substituto do sistema saía como um quadradinho.
-  'em-curso': { simbolo: '…', cor: 'var(--color-tinta-tenue)' },
-  antes: { simbolo: '·', cor: 'var(--color-tinta-tenue)' },
+const COR_ESTADO: Record<EstadoCobertura, string> = {
+  importado: 'bg-confere/10 text-confere',
+  faltando: 'bg-ressalva/10 text-ressalva',
+  'em-curso': 'bg-afundado text-tinta-fraca',
+  antes: 'text-tinta-fraca',
 }
-
-const ESTADOS: EstadoCobertura[] = ['importado', 'faltando', 'em-curso', 'antes']
 
 function rotuloMes(competencia: string): string {
   const [ano, mes] = competencia.split('-').map(Number)
@@ -44,30 +38,38 @@ export function CoberturaDocumentos({ documentos, onVerDocumento }: Props) {
   const resumo = cobertura.faltando === 0
     ? t('cobertura.nadaFalta', { n: cobertura.competencias.length })
     : t(cobertura.faltando === 1 ? 'cobertura.falta1' : 'cobertura.faltaN', { n: cobertura.faltando })
+  const mesesAConferir = new Set(cobertura.linhas.flatMap((linha) => linha.celulas
+    .filter((celula) => celula.dias === 'parcial' || celula.dias === 'nao-declarados')
+    .map((celula) => celula.competencia))).size
 
   return (
-    <details open className="border-b border-carvao-800 px-6 py-3">
+    <details open className="border-b border-borda px-4 py-3 sm:px-6">
       <summary className="min-h-11 py-3 font-display text-lg text-tinta">{t('cobertura.titulo')}</summary>
-      <p className="mb-4 text-sm text-tinta-fraca">{resumo}</p>
+      <p className="text-sm text-tinta-fraca">{resumo}</p>
+      {mesesAConferir > 0 && (
+        <p className="mt-1 text-sm text-ressalva">
+          {t(mesesAConferir === 1 ? 'cobertura.periodoAConferir1' : 'cobertura.periodoAConferirN', { n: mesesAConferir })}
+        </p>
+      )}
+      {cobertura.competencias.length > 2 && (
+        <p className="mt-2 text-xs text-tinta-fraca sm:hidden">{t('cobertura.rolar')}</p>
+      )}
 
-      {/* A grade rola dentro do cartão, nunca a página: doze meses não cabem
-          em 375px, e encolher a coluna até caber tornaria o símbolo ilegível.
-          O `relative` não é enfeite: o texto `sr-only` das células é
-          absoluto, e sem um ancestral posicionado ele escapa do corte do
-          overflow e alarga a PÁGINA. Região com foco e nome porque rola:
-          sem `tabIndex`, quem usa teclado não alcança os meses de fora. */}
+      {/* Mantém a fonte à vista ao rolar as competências no celular. */}
       <div
         role="region"
         aria-label={t('cobertura.titulo')}
         tabIndex={0}
-        className="relative min-w-0 overflow-x-auto"
+        className="relative isolate mt-3 min-w-0 overflow-x-auto rounded-xl border border-borda"
       >
-        <table className="tabular text-xs">
-          <thead>
+        <table className="w-full border-separate border-spacing-0 text-xs">
+          <thead className="bg-afundado">
             <tr>
-              <th scope="col" className="sr-only">{t('cobertura.fonte')}</th>
+              <th scope="col" className="sticky left-0 z-10 min-w-32 border-r border-borda bg-afundado px-2.5 py-2 text-left font-medium text-tinta-fraca sm:min-w-40">
+                {t('cobertura.fonte')}
+              </th>
               {cobertura.competencias.map((c) => (
-                <th key={c} scope="col" className="whitespace-nowrap px-1.5 pb-2 text-center font-normal text-tinta-tenue">
+                <th key={c} scope="col" className="tabular min-w-24 whitespace-nowrap px-1.5 py-2 text-center font-medium text-tinta-fraca">
                   {rotuloMes(c)}
                 </th>
               ))}
@@ -76,22 +78,22 @@ export function CoberturaDocumentos({ documentos, onVerDocumento }: Props) {
           <tbody>
             {cobertura.linhas.map((linha) => (
               <tr key={`${linha.bank}|${linha.docType}|${linha.conta}`}>
-                <th scope="row" className="whitespace-nowrap py-1 pr-3 text-left font-normal text-tinta-fraca">
+                <th scope="row" className="sticky left-0 z-10 w-32 border-t border-r border-borda bg-cartao px-2.5 py-2 text-left font-medium text-tinta sm:w-40">
                   <span className="flex items-center gap-2">
                     <LogoBanco bank={linha.bank} tamanho="xs" />
-                    {rotuloDaLinha(linha, cobertura.linhas, t)}
+                    <span>{rotuloDaLinha(linha, cobertura.linhas, t)}</span>
                   </span>
                 </th>
                 {linha.celulas.map((celula) => {
-                  const marca = celula.dias === 'parcial' ? '∼'
-                    : celula.dias === 'nao-declarados' ? '?' : MARCA[celula.estado].simbolo
-                  const dias = celula.dias && t(`cobertura.dias.${celula.dias}`)
+                  const rotulo = celula.dias ? t(`cobertura.grade.${celula.dias}`)
+                    : celula.estado === 'antes' ? t('cobertura.grade.antes') : t(`cobertura.estado.${celula.estado}`)
+                  const ressalva = celula.dias === 'parcial' || celula.dias === 'nao-declarados'
+                  const cor = COR_ESTADO[ressalva ? 'faltando' : celula.estado]
                   return (
-                    <td key={celula.competencia} className="px-1.5 py-1 text-center" title={dias || undefined}>
-                      <span aria-hidden className="text-base leading-none" style={{ color: MARCA[celula.estado].cor }}>
-                        {marca}
+                    <td key={celula.competencia} className="border-t border-borda px-1.5 py-1.5 text-center">
+                      <span className={`mx-auto flex min-h-9 w-20 items-center justify-center rounded-md px-1.5 py-1 font-medium leading-tight [overflow-wrap:normal] sm:w-24 ${cor}`}>
+                        {rotulo}
                       </span>
-                      <span className="sr-only">{t(`cobertura.estado.${celula.estado}`)}{dias && ` · ${dias}`}</span>
                     </td>
                   )
                 })}
@@ -100,17 +102,6 @@ export function CoberturaDocumentos({ documentos, onVerDocumento }: Props) {
           </tbody>
         </table>
       </div>
-
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-tinta-fraca">
-        {ESTADOS.map((estado) => (
-          <li key={estado} className="flex items-center gap-1.5">
-            <span aria-hidden className="text-base leading-none" style={{ color: MARCA[estado].cor }}>{MARCA[estado].simbolo}</span>
-            {t(`cobertura.estado.${estado}`)}
-          </li>
-        ))}
-        <li className="flex items-center gap-1.5"><span aria-hidden>∼</span>{t('cobertura.dias.parcial')}</li>
-        <li className="flex items-center gap-1.5"><span aria-hidden>?</span>{t('cobertura.dias.nao-declarados')}</li>
-      </ul>
 
       {cobertura.linhas.some((linha) => linha.conferencias.length > 0) && (
         <ConferenciaEntreExtratos linhas={cobertura.linhas} onVerDocumento={onVerDocumento} />
