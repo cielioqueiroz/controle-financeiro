@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { motion } from 'motion/react'
 import { Marca } from '../Marca'
+import { MoedaLogo } from '../MoedaLogo'
 import { FundoAcesso } from './FundoAcesso'
 import { ThemeToggle } from '../ThemeToggle'
 import { Rodape } from '../Rodape'
-import { CarrosselBancos } from '../CarrosselBancos'
+import { BancosAcesso } from './BancosAcesso'
 import { useT } from '../../i18n/IdiomaProvider'
 
 /** Frase de quem ainda não entrou — usada aqui embaixo e também no header
@@ -39,54 +39,25 @@ export function TelaAcesso({ children }: { children: ReactNode }) {
     <div className="relative z-10 flex min-h-dvh flex-col px-4 py-3 sm:px-6 lg:px-10">
       <FundoAcesso />
       <header className="mx-auto flex w-full max-w-[104rem] items-center justify-between gap-4">
-        <motion.p
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          // Só posiciona: a tipografia do logotipo mora na Marca, para as
-          // duas ocorrências (aqui e no header do App) não divergirem.
-          className="flex items-center gap-2.5"
-        >
-          <motion.span
-            className="inline-block h-2 w-2 rounded-full bg-marca"
-            animate={{ opacity: [1, 0.3, 1], scale: [1, 0.8, 1] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-          />
+        <p className="flex items-center gap-2.5">
+          <MoedaLogo size={32} animar={false} />
           <Marca />
-        </motion.p>
-        {/* O <SeletorIdioma/> ficava aqui, ao lado do ThemeToggle. Saiu da
-            interface a pedido do usuário; o mecanismo de i18n continua
-            inteiro em src/i18n/ (dicionários pt/en/es, IdiomaProvider,
-            useT) e o componente segue existindo e testado. Voltar é
-            reinserir a linha e o import. */}
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-        </div>
+        </p>
+        <ThemeToggle />
       </header>
 
-      <div className="mx-auto grid w-full max-w-[104rem] flex-1 items-center gap-10 py-3 lg:grid-cols-2 lg:gap-16">
-        <div>
-          <motion.h1
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 200, damping: 22 }}
-            className="font-display text-3xl leading-[1.1] text-tinta sm:text-4xl lg:text-5xl"
-          >
+      <main className="mx-auto grid w-full max-w-5xl flex-1 content-center items-center gap-6 py-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-16">
+        <div className="surgir">
+          <h1 className="font-display text-2xl leading-[1.12] text-tinta sm:text-4xl lg:text-[2.625rem]">
             <FraseDeslogado />
-          </motion.h1>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.5 }}
-            className="mt-10 hidden lg:block"
-          >
-            <CarrosselBancos />
-          </motion.div>
+          </h1>
+          <div className="mt-8 hidden lg:block">
+            <BancosAcesso />
+          </div>
         </div>
 
-        <div className="w-full">{children}</div>
-      </div>
+        {children}
+      </main>
 
       <Rodape />
     </div>

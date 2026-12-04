@@ -36,15 +36,12 @@ function montar(rota: string) {
 }
 
 describe('Cabecalho — o título é da seção, a saudação é do Painel', () => {
-  it('no Painel, saúda', () => {
+  it('mostra só a saudação como título do Painel', () => {
     montar('/')
-    expect(screen.getByText(/Olá, Ciélio/)).toBeInTheDocument()
-    expect(screen.getByText(/Importe a fatura/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Olá, Ciélio!' })).toBeInTheDocument()
+    expect(screen.queryByText(/Importe a fatura/)).not.toBeInTheDocument()
   })
 
-  // Boas-vindas se dá UMA vez. Repetida em cada seção vira moldura, e o
-  // "Importe a fatura, o resto a gente calcula" fica pedindo importação a
-  // quem está no meio de outra tarefa.
   it('fora do Painel, NÃO saúda', () => {
     montar('/faturas')
     expect(screen.queryByText(/Olá, Ciélio/)).toBeNull()

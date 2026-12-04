@@ -1,13 +1,10 @@
-import { useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { obterNeon } from '../../lib/neon'
 import { salvarApelido } from '../../lib/perfil'
 import { enviarCodigo } from '../../lib/confirmar-email'
 import { limparRetornoGoogle, prepararRetornoGoogle } from '../../lib/sessao-da-aba'
 import { chaveDeErro } from '../../lib/erro-usuario'
-import { Marca } from '../Marca'
-import { MoedaLogo } from '../MoedaLogo'
 import { RecuperarSenha } from './RecuperarSenha'
 import { camposFaltando, emailValido, type CampoAcesso } from './auth-validacao'
 import { juntarCampos } from './mensagem-campos'
@@ -28,9 +25,6 @@ type Props = {
   onRecuperacaoConcluida?: () => void
 }
 
-/** Login e cadastro. E-mail/senha + Google, via Neon Auth (Better Auth).
- *  Mantém a tela grafite/Fraunces; só a engrenagem por baixo mudou de
- *  Supabase para neon-js. */
 export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Props) {
   const [modo, setModo] = useState<'entrar' | 'criar' | 'recuperar'>(
     tokenReset ? 'recuperar' : 'entrar',
@@ -42,6 +36,7 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
   const [ocupado, setOcupado] = useState(false)
   const [verSenha, setVerSenha] = useState(false)
   const { t } = useT()
+  const idSenha = useId()
 
   // Uma ref por campo obrigatório, para focar o primeiro que estiver vazio.
   //
@@ -193,95 +188,76 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
   }
 
   return (
-    <div className="relative mx-auto w-full max-w-sm">
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-        // Hover floresce a sombra e esquenta a borda, mas NÃO levanta o card:
-        // ele não é clicável (os cliques estão nos campos e botões dentro),
-        // e subir prometeria um clique que não existe. Os internos é que sobem.
-        className="rounded-2xl border border-carvao-700 bg-carvao-900/90 px-6 py-5 shadow-2xl shadow-black/30 backdrop-blur-sm transition-all duration-300 hover:border-carvao-600 hover:shadow-black/50"
-      >
-        <motion.div
-          className="mb-2 flex justify-center"
-          initial={{ rotate: -180, scale: 0 }}
-          animate={{ rotate: 0, scale: 1, y: [0, -7, 0] }}
-          transition={{
-            rotate: { type: 'spring', stiffness: 160, damping: 14 },
-            scale: { type: 'spring', stiffness: 160, damping: 14 },
-            y: { duration: 3.5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 },
+    <div className="acesso-cartao surgir mx-auto w-full max-w-[26rem] rounded-2xl border border-carvao-700 bg-carvao-900 p-5 sm:p-7">
+      {modo === 'recuperar' ? (
+        <RecuperarSenha
+          token={tokenReset ?? null}
+          onVoltar={(emailVolta) => {
+            if (emailVolta) setEmail(emailVolta)
+            setModo('entrar')
+            onRecuperacaoConcluida?.()
           }}
-        >
-          <MoedaLogo size={44} />
-        </motion.div>
+        />
+      ) : (
+        <>
+          <h2 className="font-display text-2xl leading-tight text-tinta sm:text-3xl">
+            {modo === 'criar' ? t('auth.criar') : t('auth.entrar')}
+          </h2>
+          <p className="mt-1.5 text-sm text-tinta-fraca">{t('auth.subtitulo')}</p>
 
-        <div className="mb-3 flex justify-center">
-          <Marca variante="destaque" />
-        </div>
-
-        {modo === 'recuperar' ? (
-          <RecuperarSenha
-            token={tokenReset ?? null}
-            onVoltar={(emailVolta) => {
-              if (emailVolta) setEmail(emailVolta)
-              setModo('entrar')
-              onRecuperacaoConcluida?.()
-            }}
-          />
-        ) : (
-          <>
-            <h2 className="text-center font-display text-2xl text-tinta">
-              {modo === 'criar' ? t('auth.criar') : t('auth.entrar')}
-            </h2>
-            <p className="mt-1.5 text-center text-sm text-tinta-fraca">{t('auth.subtitulo')}</p>
-
-            <form onSubmit={submeter} noValidate className="mt-4 space-y-3">
-              {modo === 'criar' && (
-                <>
-                  {/* aria-label, e não <label> visível: o card é enxuto de
-                      propósito. Mas placeholder não é nome acessível — some
-                      ao digitar e leitores de tela o anunciam de forma
-                      inconsistente. */}
+          <form onSubmit={submeter} noValidate className="mt-5 space-y-3">
+            {modo === 'criar' && (
+              <>
+                {/* aria-label, e não <label> visível: o card é enxuto de
+                    propósito. Mas placeholder não é nome acessível — some
+                    ao digitar e leitores de tela o anunciam de forma
+                    inconsistente. */}
+                <input
+                  type="text"
+                  ref={refNome}
+                  required
+                  aria-label={t('campo.rotulo.nome')}
+                  autoComplete="name"
+                  placeholder={t('auth.ph.nome')}
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  className={CAMPO}
+                />
+                <div>
                   <input
                     type="text"
-                    ref={refNome}
-                    required
-                    aria-label={t('campo.rotulo.nome')}
-                    autoComplete="name"
-                    placeholder={t('auth.ph.nome')}
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
+                    aria-label={t('campo.rotulo.apelido')}
+                    autoComplete="nickname"
+                    placeholder={t('auth.ph.apelido')}
+                    value={apelido}
+                    onChange={(e) => setApelido(e.target.value)}
                     className={CAMPO}
                   />
-                  <div>
-                    <input
-                      type="text"
-                      aria-label={t('campo.rotulo.apelido')}
-                      autoComplete="nickname"
-                      placeholder={t('auth.ph.apelido')}
-                      value={apelido}
-                      onChange={(e) => setApelido(e.target.value)}
-                      className={CAMPO}
-                    />
-                    <p className="mt-1 px-1 text-[11px] text-tinta-tenue">
-                      {t('auth.ajuda.apelido')}
-                    </p>
-                  </div>
-                </>
-              )}
+                  <p className="mt-1 px-1 text-[11px] text-tinta-tenue">
+                    {t('auth.ajuda.apelido')}
+                  </p>
+                </div>
+              </>
+            )}
+            <label className="block space-y-1.5">
+              <span className="block text-sm font-medium text-tinta">{t('campo.rotulo.email')}</span>
               <input
                 type="email"
                 ref={refEmail}
                 required
-                aria-label={t('campo.rotulo.email')}
                 autoComplete="email"
                 placeholder={t('auth.ph.email')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className={CAMPO}
               />
+            </label>
+            <div className="space-y-1.5">
+              <label htmlFor={idSenha} className="block text-sm font-medium text-tinta">
+                {t('campo.rotulo.senha')}
+              </label>
               <CampoSenha
+                id={idSenha}
                 refCampo={refSenha}
                 valor={senha}
                 aoMudar={setSenha}
@@ -290,55 +266,57 @@ export function Auth({ onAutenticado, tokenReset, onRecuperacaoConcluida }: Prop
                 placeholder={t('auth.ph.senha')}
                 autoComplete={modo === 'criar' ? 'new-password' : 'current-password'}
               />
-              <button
-                type="submit"
-                disabled={ocupado}
-                className={BOTAO_PRIMARIO}
-              >
-                {ocupado ? '…' : modo === 'criar' ? t('auth.criar') : t('auth.entrar')}
-              </button>
-            </form>
+            </div>
+            <button
+              type="submit"
+              disabled={ocupado}
+              className={BOTAO_PRIMARIO}
+            >
+              {ocupado ? '…' : modo === 'criar' ? t('auth.criar') : t('auth.entrar')}
+            </button>
+          </form>
 
           {modo === 'entrar' && (
             <button
               type="button"
               onClick={() => setModo('recuperar')}
-              className="mt-3 flex min-h-11 w-full items-center justify-center text-center text-xs text-tinta-tenue hover:text-tinta"
+              className="mt-1 flex min-h-11 w-full items-center justify-center rounded-lg px-2 text-center text-sm text-tinta-fraca transition-colors hover:bg-carvao-850 hover:text-tinta"
             >
               {t('auth.esqueceu')}
             </button>
           )}
 
-          <div className="my-3 flex items-center gap-3">
-            <span className="h-px flex-1 bg-carvao-800" />
-            <span className="tabular text-xs uppercase tracking-widest text-tinta-tenue">{t('auth.ou')}</span>
-            <span className="h-px flex-1 bg-carvao-800" />
+          <div className="my-2.5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-carvao-700" />
+            <span className="text-xs text-tinta-tenue">{t('auth.ou')}</span>
+            <span className="h-px flex-1 bg-carvao-700" />
           </div>
 
           <button
+            type="button"
             onClick={comGoogle}
             disabled={ocupado}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-carvao-700 px-4 py-3 text-sm text-tinta transition-all hover:-translate-y-0.5 hover:border-carvao-600 hover:bg-carvao-850 hover:shadow-lg hover:shadow-black/20 active:translate-y-0"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-carvao-700 px-4 py-2.5 text-sm font-medium text-tinta transition-[background-color,border-color,box-shadow,translate] duration-150 enabled:hover:border-carvao-600 enabled:hover:bg-carvao-850 enabled:hover:shadow-sm motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-0 motion-reduce:transition-none disabled:opacity-50"
           >
             <GoogleIcon /> {t('auth.google')}
           </button>
 
           <button
+            type="button"
             onClick={() => setModo(modo === 'entrar' ? 'criar' : 'entrar')}
-            className="mt-5 flex min-h-11 w-full items-center justify-center text-center text-xs text-tinta-tenue hover:text-tinta"
+            className="mt-2 flex min-h-11 w-full items-center justify-center rounded-lg px-2 text-center text-sm font-medium text-marca transition-colors hover:bg-carvao-850"
           >
             {modo === 'entrar' ? t('auth.trocarParaCriar') : t('auth.trocarParaEntrar')}
           </button>
-          </>
-        )}
-      </motion.div>
+        </>
+      )}
     </div>
   )
 }
 
 function GoogleIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4">
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/>
       <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/>

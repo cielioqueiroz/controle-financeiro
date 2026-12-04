@@ -327,7 +327,7 @@ describe('App — aviso de confirmação de e-mail', () => {
 })
 
 describe('App — frase do header por estado', () => {
-  it('deslogado, mostra a frase da tela de acesso; logado, a de importar', async () => {
+  it('mostra a frase de acesso antes do login e a saudação depois', async () => {
     const { unmount } = render(<App />)
     // O nome filtra o heading certo: sem ele, findByRole aceita o primeiro
     // <h1> que existir e resolve antes do checarSessao (assíncrono) trocar
@@ -340,8 +340,8 @@ describe('App — frase do header por estado', () => {
     authMocks.setSessaoAtiva(true)
     render(<App />)
     expect(
-      await screen.findByRole('heading', { level: 1, name: /Importe a fatura/ }),
-    ).toHaveTextContent('Importe a fatura, o resto a gente calcula.')
+      await screen.findByRole('heading', { level: 1, name: 'Olá, Alguem!' }),
+    ).toBeInTheDocument()
   })
 })
 

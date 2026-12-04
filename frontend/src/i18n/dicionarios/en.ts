@@ -497,7 +497,6 @@ export const en: Dicionario = {
   'proximos.verTodos': 'View recurring items',
 
   'header.ola': 'Hi, {nome}!',
-  'header.sub': 'Import the statement, we handle the rest.',
   'header.voltar': '‹ Back to history',
   'header.ateLogo': 'See you, {quem}!',
   'header.sessaoTerminou': 'Your session has ended.',
