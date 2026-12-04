@@ -98,9 +98,7 @@ describe('Lançamentos — os filtros da URL', () => {
   it('escolher categoria no seletor escreve na URL', async () => {
     abrir('/lancamentos?ref=2026-06&q=')
 
-    // Sem cat nem q, a página abre na vista por categoria: vá para "Todos".
-    await userEvent.click(await screen.findByRole('button', { name: 'Todos' }))
-    await userEvent.selectOptions(screen.getByLabelText('Filtrar por categoria'), 'supermercado')
+    await userEvent.selectOptions(await screen.findByLabelText('Filtrar por categoria'), 'supermercado')
 
     await waitFor(() => expect(screen.getByTestId('url')).toHaveTextContent('cat=supermercado'))
     expect(screen.getByText('Carrefour')).toBeInTheDocument()
@@ -108,10 +106,38 @@ describe('Lançamentos — os filtros da URL', () => {
 
   it('sem cat nem q, abre na vista por categoria, como sempre', async () => {
     abrir('/lancamentos?ref=2026-06')
-    // A vista "por categoria" agrupa: o nome da categoria aparece como grupo,
-    // e o campo de busca (que só existe na vista "Todos") não está na tela.
-    expect(await screen.findByText(/Farmácia/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('Procurar lançamento')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Por categoria', pressed: true })).toBeVisible()
+    expect(screen.getByLabelText('Procurar lançamento')).toBeVisible()
+  })
+
+  it('mantém a busca e a categoria ao agrupar por dia e por categoria', async () => {
+    abrir('/lancamentos?ref=2026-06&q=uber&cat=transporte')
+
+    expect(await screen.findByText('Uber Trip')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Por dia' }))
+    expect(screen.getByTestId('url')).toHaveTextContent('vista=dia')
+    expect(screen.getByLabelText('Procurar lançamento')).toHaveValue('uber')
+    expect(screen.getByLabelText('Filtrar por categoria')).toHaveValue('transporte')
+    expect(screen.queryByText('Drogasil')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Por categoria' }))
+    expect(screen.getByTestId('url')).toHaveTextContent('vista=categoria')
+    await waitFor(() => expect(screen.getByText('Uber Trip')).toBeVisible())
+    expect(screen.queryByText('Drogasil')).not.toBeInTheDocument()
+    expect(screen.getByText(/^1 lançamento/)).toBeVisible()
+  })
+
+  it('abre a vista do link e limpa os dois filtros em uma única atualização', async () => {
+    abrir('/lancamentos?ref=2026-06&vista=dia&q=ausente&cat=transporte')
+
+    expect(await screen.findByText('Nada encontrado com esses filtros.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Por dia', pressed: true })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar busca e categoria' }))
+
+    expect(await screen.findByText('Drogasil')).toBeVisible()
+    expect(screen.getByTestId('url')).toHaveTextContent('ref=2026-06&vista=dia')
+    expect(screen.getByTestId('url')).not.toHaveTextContent(/cat=|q=/)
+    expect(screen.getByRole('searchbox', { name: 'Procurar lançamento' })).toHaveFocus()
   })
 
   it('abre a transação exata e pode voltar à lista preservando o recorte', async () => {

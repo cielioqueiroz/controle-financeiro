@@ -54,6 +54,8 @@ export function ListaPorCategoria({ grupos, totalCents, onEditar, onVerDocumento
             transition={{ delay: Math.min(i * 0.04, 0.4), duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
           >
             <button
+              type="button"
+              aria-expanded={aberta}
               onClick={() => alternar(g.slug)}
               className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-carvao-850"
             >
