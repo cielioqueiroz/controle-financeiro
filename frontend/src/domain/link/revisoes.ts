@@ -17,7 +17,8 @@ export function efeitoDoVinculo(transacoes: Transacao[]) {
   const porCompetencia = new Map<string, number>()
   for (const tx of transacoes) {
     if (tx.kind !== 'expense' && tx.kind !== 'income') continue
-    porCompetencia.set(tx.competencia, (porCompetencia.get(tx.competencia) ?? 0) + tx.amount_cents)
+    const efeito = tx.kind === 'income' ? -Math.abs(tx.amount_cents) : tx.amount_cents
+    porCompetencia.set(tx.competencia, (porCompetencia.get(tx.competencia) ?? 0) + efeito)
   }
   return [...porCompetencia]
 }

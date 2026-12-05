@@ -132,15 +132,20 @@ mesmo período é necessário para ampliar a compatibilidade.
 ### Cálculos e persistência
 
 - [ ] Rodar `npm run verificar` em cada entrega. Nos novos cálculos, provar os casos acima com fixtures sintéticos em centavos e confrontar totais com a composição e com o CSV ou PDF correspondente quando houver exportação.
-- [ ] Ensaiar alterações de persistência das tarefas 6, 7 e 8 em branch do Neon quando exigirem migração. Validar RLS, versões anteriores dos registros, repetição da operação e remoção de documentos com provas compartilhadas.
+- [x] Ensaiar alterações de persistência das tarefas 6, 7 e 8 em branch do Neon quando exigirem migração. Validar RLS, versões anteriores dos registros, repetição da operação e remoção de documentos com provas compartilhadas.
 
 ### Visual e acessibilidade
 
-- [ ] Na folha de provas, validar 375 e 1280 px nos temas claro e escuro. Rodar `scripts/medir-overflow.py` e `npm run medir:a11y` com o servidor local. Conferir teclado, modo discreto e movimento reduzido. Ao alterar cores, rodar `scripts/medir-contraste.py` e o medidor de daltonismo para gráficos.
+- [x] Na folha de provas, validar 375 e 1280 px nos temas claro e escuro. Rodar `scripts/medir-overflow.py` e `npm run medir:a11y` com o servidor local. Conferir teclado, modo discreto e movimento reduzido. Ao alterar cores, rodar `scripts/medir-contraste.py` e o medidor de daltonismo para gráficos.
 
 ### Prova com documentos
 
-- [ ] Usar os PDFs já disponibilizados de junho a outubro de 2026 em verificação local autorizada. Selecionar uma conta com extratos contíguos e, quando a cobertura permitir, dois períodos equivalentes. Conferir os números e os atalhos até o documento. Registrar resultados com amostras sintéticas ou anonimizadas no repositório.
+- [x] Usar os PDFs já disponibilizados de junho a outubro de 2026 em verificação local autorizada. Selecionar uma conta com extratos contíguos e, quando a cobertura permitir, dois períodos equivalentes. Conferir os números e os atalhos até o documento. Registrar resultados com amostras sintéticas ou anonimizadas no repositório.
+
+A prova local de 05/12 leu 26 PDFs de junho a outubro. Os extratos de
+setembro e outubro do Mercado Pago passaram nos critérios de comparação
+e continuidade. A variação por categoria fechou em centavos com o total
+do Gasto real. Os dados bancários e os valores do ensaio ficaram locais.
 
 ## Referências de produto
 

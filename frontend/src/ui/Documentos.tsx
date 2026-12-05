@@ -259,10 +259,13 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
 
   const [mesAtual] = useState(() => isoLocal(new Date()).slice(0, 7))
   const conferenciaRef = useRef<HTMLDetailsElement>(null)
-  const competenciasDosBancos = useMemo(() => docs ? competenciasDosDocumentos(docs, mesAtual) : [], [docs, mesAtual])
+  const competenciaInformada = competenciaBancos && /^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaBancos) ? competenciaBancos : null
+  const competenciasDosBancos = useMemo(() => {
+    const meses = docs ? competenciasDosDocumentos(docs, mesAtual) : []
+    return competenciaInformada && !meses.includes(competenciaInformada) ? [...meses, competenciaInformada].sort() : meses
+  }, [docs, mesAtual, competenciaInformada])
   const ultimaComDocumento = useMemo(() => docs ? competenciasDosDocumentos(docs).at(-1) : undefined, [docs])
-  const competenciaDaConferencia = competenciaBancos && competenciasDosBancos.includes(competenciaBancos)
-    ? competenciaBancos : ultimaComDocumento ?? mesAtual
+  const competenciaDaConferencia = competenciaInformada ?? ultimaComDocumento ?? mesAtual
   const fechamento = useMemo(
     () => !erro && docs && transacoes ? fecharCompetencia(docs, transacoes, competenciaDaConferencia, mesAtual) : null,
     [erro, docs, transacoes, competenciaDaConferencia, mesAtual],

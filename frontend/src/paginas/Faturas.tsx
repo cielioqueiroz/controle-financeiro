@@ -25,7 +25,7 @@ export function Faturas({ perfilId }: { perfilId?: string }) {
   const buscaPendente = useRef<{ anterior: URLSearchParams; atual: URLSearchParams } | null>(null)
   const filtros = useMemo(() => lerFiltrosDocumentos(params), [params])
   const competenciaNaUrl = params.get('competencia')
-  const competenciaDoFavorito = competenciaNaUrl && competenciasDosDocumentos(docsSaldo, mesAtual).includes(competenciaNaUrl)
+  const competenciaDoFavorito = competenciaNaUrl && /^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaNaUrl)
     ? competenciaNaUrl : competenciasDosDocumentos(docsSaldo).at(-1) ?? mesAtual
 
   function atualizarBusca(mudar: (busca: URLSearchParams) => void, replace = true) {

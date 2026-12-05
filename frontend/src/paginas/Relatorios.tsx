@@ -144,6 +144,9 @@ export function Relatorios() {
     const ids = new Set(semAtipicos ? [...atipicos, ...atipicosAnteriores].map((tx) => tx.id) : [])
     return variacaoGastoPorCategoria(txs.filter((tx) => !ids.has(tx.id)), relatorio.anterior.transacoes.filter((tx) => !ids.has(tx.id)))
   }, [relatorio, txs, semAtipicos, atipicos, atipicosAnteriores])
+  const rotuloAtipicosFora = variacaoPorCategoria
+    ? atipicos.length === 1 ? 'variacao.atipicoFora' : 'variacao.atipicosFora'
+    : atipicos.length === 1 ? 'atipicos.foraDonut1' : 'atipicos.foraDonutN'
   const nomesDosDocumentos = useMemo(() => new Map(docsDoRecorte.flatMap((doc) => doc.filename ? [[doc.id, doc.filename] as const] : [])), [docsDoRecorte])
   const resumoDoDonut = useMemo(() => {
     if (!semAtipicos) return resumo
@@ -350,7 +353,7 @@ export function Relatorios() {
               <p className="min-w-0 basis-60 flex-1 text-xs leading-relaxed text-tinta-fraca">
                 {atipicos.length > 0 ? t(
                   semAtipicos
-                    ? atipicos.length === 1 ? 'variacao.atipicoFora' : 'variacao.atipicosFora'
+                    ? rotuloAtipicosFora
                     : atipicos.length === 1 ? 'atipicos.dentro1' : 'atipicos.dentroN',
                   {
                     n: atipicos.length,
