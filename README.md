@@ -220,9 +220,11 @@ as mesmas jornadas a 375 e 1280 px.
 [Rotina de verificação](docs/RETOMADA.md#rotina-de-verificação) ·
 [Validação dos serviços reais](docs/VALIDACAO-MANUAL.md)
 
+O retorno do login com Google já foi validado em produção.
+[Registro da validação](docs/validacoes/2026-12-03-login-google-producao.md)
+
 ## Próximos passos
 
-- Validar o retorno do login com Google em uma conta de teste.
 - Ampliar a cobertura dos leitores com pares reais PDF/OFX anonimizados
   da mesma conta e período.
 
