@@ -1,6 +1,8 @@
 """Mede se a pagina rola HORIZONTALMENTE ao longo do tempo.
 
-Uso:  python scripts/medir-overflow.py [url]      # precisa do `npm run dev`
+Uso:  python scripts/medir-overflow.py [url] [--jornadas PREFIXO ...]
+      python scripts/medir-overflow.py --listar-jornadas
+      # A medição precisa do `npm run dev`.
 
 Existe porque o brilho decorativo da tela de login escalava ate 1.25 sem ser
 recortado por ninguem, entrando no scrollWidth da pagina e criando uma barra
@@ -25,10 +27,10 @@ O alvo das jornadas e `/demo.html`, a folha de provas: os mesmos componentes
 com dados ficticios, sem login e sem extrato de ninguem. So a jornada de
 acesso usa `/`, que e o que existe deslogado.
 """
-import sys
+from argparse import ArgumentParser
+
 from playwright.sync_api import sync_playwright, expect, Page
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173").rstrip("/")
 # 375 e nao 390: o celular mais estreito em uso. Em 390 o carimbo girado da
 # conferencia cabia e o defeito de 375 passava verde (2026-11-02).
 VIEWPORTS = [(1280, 800), (375, 812)]
@@ -498,13 +500,40 @@ def medir(pagina: Page, amostras: int) -> tuple[bool, dict]:
     return falhou, d
 
 
+def opcoes_da_medicao(descricao: str):
+    parser = ArgumentParser(description=descricao)
+    parser.add_argument("url", nargs="?", default="http://localhost:5173", help="URL do servidor Vite")
+    modos = parser.add_mutually_exclusive_group()
+    modos.add_argument("--jornadas", nargs="+", action="extend", metavar="PREFIXO",
+                       help="medir as jornadas com os nomes ou prefixos informados")
+    modos.add_argument("--listar-jornadas", action="store_true", help="listar os nomes disponíveis")
+    args = parser.parse_args()
+
+    if args.listar_jornadas:
+        print("\n".join(jornada[0] for jornada in JORNADAS))
+        parser.exit()
+
+    base = args.url.rstrip("/")
+    if args.jornadas is None:
+        return base, JORNADAS
+
+    selecionadas = set()
+    for prefixo in args.jornadas:
+        nomes = {nome for nome, *_ in JORNADAS if nome == prefixo or nome.startswith(prefixo + "-")}
+        if not nomes:
+            parser.error(f"Nenhuma jornada corresponde a {prefixo!r}. Use --listar-jornadas.")
+        selecionadas.update(nomes)
+    return base, [jornada for jornada in JORNADAS if jornada[0] in selecionadas]
+
+
 def main() -> int:
+    base, jornadas = opcoes_da_medicao("Mede a rolagem horizontal no Chromium.")
     falhou = False
     with sync_playwright() as p:
         navegador = p.chromium.launch(headless=True)
         for largura, altura in VIEWPORTS:
             print(f"\n=== viewport {largura}x{altura} ===")
-            for nome, rota, passos, provas, amostras in JORNADAS:
+            for nome, rota, passos, provas, amostras in jornadas:
                 # Flag POR JORNADA. Se usassemos so a global, uma jornada
                 # limpa depois de uma suja nao imprimiria nada — nem ESTOURO
                 # nem OK — e pareceria que ela nem foi medida.
@@ -514,7 +543,7 @@ def main() -> int:
                 pagina = navegador.new_page(
                     viewport={"width": largura, "height": altura}, locale="pt-BR"
                 )
-                pagina.goto(BASE + rota)
+                pagina.goto(base + rota)
                 pagina.wait_for_load_state("networkidle")
                 try:
                     executar(pagina, passos)

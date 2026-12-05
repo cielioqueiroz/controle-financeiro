@@ -35,7 +35,7 @@ O histórico completo, com o porquê de cada decisão, está em
 - Teste de domínio PRIMEIRO, reproduzindo o caso; depois mutação para provar que o
   teste pega o defeito.
 
-## Estado em 04/12/2026
+## Estado em 05/12/2026
 
 - O Painel abre no modo Essencial e permite expandir a análise no modo
   Completo. A escolha é local ao aparelho e ao perfil.
@@ -44,8 +44,9 @@ O histórico completo, com o porquê de cada decisão, está em
 - O Fechamento do mês reúne as pendências por banco e conta. O Painel abre
   a mesma competência, e a importação em lote mostra quanto foi salvo e o
   resultado de cada arquivo, incluindo os que ficaram sem processamento.
-- As próximas entregas estão no
-  [plano de melhorias](superpowers/plans/2026-12-04-melhorias-capital-financeiro.md).
+- As nove melhorias do
+  [plano de implementação](superpowers/plans/2026-12-04-melhorias-capital-financeiro.md)
+  foram entregues. A ampliação do OFX segue na fila de trabalho.
 
 ## Entregas anteriores
 
@@ -164,9 +165,11 @@ configuração.
 - A prévia de regras preserva correções manuais e exige nova confirmação
   quando a versão do histórico muda.
 
-- Os cartões dos bancos mostram as contas a partir da primeira competência
-  documentada. A grade de cobertura mantém as competências anteriores para
-  explicar o histórico.
+- No [PR #108](https://github.com/cielioqueiroz/controle-financeiro/pull/108),
+  publicado no commit `fd45a67`, os cartões dos bancos passaram a mostrar as
+  contas a partir da primeira competência documentada. A grade mantém os
+  meses anteriores para explicar o histórico. A mesma entrega acrescentou
+  o ensaio PDF/OFX local do Banco do Brasil.
 
 ## Fila de trabalho
 
@@ -185,7 +188,11 @@ configuração.
   "pronto". `npm test` sozinho NÃO checa tipos.
 - Mexeu em layout ou marcação: dev server + `medir-overflow.py` e `medir:a11y` em
   1280 e 375px (o CI não roda esses dois); rode um depois do outro, não junto com
-  o `verificar` (disputam CPU). Use a folha de provas `/demo.html`.
+  o `verificar` (disputam CPU). Use a folha de provas `/demo.html`. Para medir
+  só as telas alteradas, passe a URL antes de `--jornadas <prefixo>`. Por
+  exemplo, `--jornadas faturas-contas` seleciona a jornada nos dois temas.
+  Use `--listar-jornadas` para descobrir os nomes. Sem filtro, ambos os
+  medidores continuam rodando todas as jornadas.
 - Mexeu no nome de um botão: `grep` em `scripts/` e `npm run build:login &&
   npm run medir:login`. Mexeu em cor ou em `domain/banks.ts`: `python
   scripts/medir-contraste.py` e `npm run medir:daltonismo`.

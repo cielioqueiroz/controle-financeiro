@@ -1,7 +1,8 @@
 """Mede ACESSIBILIDADE nas mesmas jornadas do medidor de overflow.
 
-Uso:  npm run dev            # e entao, noutro terminal:
-      python scripts/medir-a11y.py [url]
+Uso:  python scripts/medir-a11y.py [url] [--jornadas PREFIXO ...]
+      python scripts/medir-a11y.py --listar-jornadas
+      # A medição precisa do `npm run dev`.
 
 POR QUE ESTE SCRIPT EXISTE. O projeto mede cor (`medir-contraste.py`),
 rolagem lateral (`medir-overflow.py`), politica de seguranca (`medir-csp.py`)
@@ -15,9 +16,8 @@ REAPROVEITA AS JORNADAS, e isso e o ponto. Rodar axe so na primeira tela
 mediria a tela de acesso e ACHARIA que mediu o app — o mesmo engano que o
 medidor de overflow cometeu ate 31/08. A faixa de diagnosticos, o interruptor
 do modo discreto, a dica de busca e o editor de compra so existem depois de um
-clique ou de um foco. Importando `JORNADAS` de `medir-overflow.py`, jornada
-nova entra nos dois medidores de uma vez — e nao existe a chance de as duas
-listas divergirem.
+clique ou de um foco. A lista e o filtro vem de `medir-overflow.py`, entao
+uma jornada nova entra nos dois medidores de uma vez.
 
 O QUE E FALHA AQUI. Só violacoes `critical` e `serious` derrubam. `moderate` e
 `minor` sao impressos e nao reprovam: axe marca como `moderate` coisas que
@@ -49,12 +49,11 @@ _spec = importlib.util.spec_from_file_location('medir_overflow', RAIZ / 'scripts
 _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)  # type: ignore[union-attr]
 
-JORNADAS = _mod.JORNADAS
 executar = _mod.executar
 conferir = _mod.conferir
+opcoes_da_medicao = _mod.opcoes_da_medicao
+VIEWPORTS = _mod.VIEWPORTS
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:5173').rstrip('/')
-VIEWPORTS = [(1280, 800), (375, 812)]  # as mesmas larguras do medir-overflow
 GRAVES = ('critical', 'serious')
 
 
@@ -98,6 +97,7 @@ def rodar_axe(pagina: Page) -> list[dict]:
 
 
 def main() -> int:
+    base, jornadas = opcoes_da_medicao('Mede acessibilidade com axe-core no Chromium.')
     if not AXE.is_file():
         print('axe-core ausente. Rode:  npm install')
         return 1
@@ -122,8 +122,8 @@ def main() -> int:
             pagina = ctx.new_page()
             print('  %dx%d' % (largura, altura))
 
-            for nome, rota, passos, provas, _amostras in JORNADAS:
-                pagina.goto(BASE + rota)
+            for nome, rota, passos, provas, _amostras in jornadas:
+                pagina.goto(base + rota)
                 pagina.wait_for_load_state('networkidle')
                 executar(pagina, passos)
                 # A PROVA vem antes da medicao: sem ela, medir depois de um

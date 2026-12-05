@@ -7,7 +7,7 @@ de uma conta real e, quando indicado, de uma caixa de entrada acessível.
 
 O que **não** está aqui: rolagem lateral, contraste, CSP e as peças que só
 aparecem depois de um clique. Esses viraram medidor
-(`scripts/medir-overflow.py --jornadas`, `medir-contraste.py`, `medir-csp.py`) e
+(`scripts/medir-overflow.py`, `medir-contraste.py`, `medir-csp.py`) e
 não devem voltar para esta lista — lista manual que cresce é lista que ninguém
 roda.
 
