@@ -86,7 +86,7 @@ describe('coberturaDocumentos', () => {
   })
 })
 
-it('separa contas do mesmo banco e confere somente extratos de dias consecutivos', () => {
+it('separa a cobertura das contas do mesmo banco', () => {
   const extrato = (id: string, conta: string, inicio: string, fim: string, abertura: number | null, fechamento: number) =>
     ({ id, bank: 'bb', account_id: conta, doc_type: 'extrato', period_start: inicio, period_end: fim,
       start_balance_cents: abertura, end_balance_cents: fechamento })
@@ -100,11 +100,6 @@ it('separa contas do mesmo banco e confere somente extratos de dias consecutivos
   expect(c.linhas.map((linha) => linha.conta)).toEqual(['a', 'b'])
   expect(c.linhas[0].celulas[2]).toMatchObject({ estado: 'importado', dias: 'parcial' })
   expect(c.linhas[1].celulas[1].estado).toBe('faltando')
-  expect(c.linhas[0].conferencias).toEqual([{
-    data: '2026-07-01', anteriorId: 'a-jun', seguinteId: 'a-jul', fechamentoCents: 10000,
-    aberturaCents: 9500, diferencaCents: -500,
-  }])
-  expect(c.linhas[1].conferencias).toEqual([])
 })
 
 it('considera a cobertura declarada quando um extrato atravessa competências', () => {

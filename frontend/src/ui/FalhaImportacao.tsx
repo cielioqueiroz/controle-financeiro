@@ -12,12 +12,14 @@ export function FalhaImportacao({
   falha,
   restantes,
   onTentarOutro,
+  onCancelarFila,
 }: {
   falha: Falha
   /** Documentos ainda na fila. Muda o rótulo do botão: com fila, sair
    *  daqui é "seguir para o próximo", não "tentar outro". */
   restantes: number
   onTentarOutro: () => void
+  onCancelarFila?: () => void
 }) {
   const { t } = useT()
   const [verDetalhe, setVerDetalhe] = useState(false)
@@ -62,6 +64,9 @@ export function FalhaImportacao({
           >
             {t(restantes > 0 ? 'falha.proximo' : 'falha.tentarOutro')}
           </button>
+          {restantes > 0 && onCancelarFila && (
+            <button type="button" onClick={onCancelarFila} className="acao-painel">{t('fila.cancelar')}</button>
+          )}
           <button
             onClick={() => setVerDetalhe((v) => !v)}
             aria-expanded={verDetalhe}

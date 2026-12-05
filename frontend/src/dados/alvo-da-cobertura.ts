@@ -18,13 +18,18 @@ export function lerAlvoDaCobertura(params: URLSearchParams): AlvoDaCobertura | n
   return { banco, tipo, competencia, conta: Number.isSafeInteger(conta) && conta > 0 ? conta : null }
 }
 
-export function importarPelaCobertura({ banco, tipo, competencia, conta }: AlvoDaCobertura, revisar?: string) {
+export function importarPelaCobertura({ banco, tipo, competencia, conta }: AlvoDaCobertura, revisar?: string, fechamento = false) {
   const params = new URLSearchParams({ cobertura: banco, tipo, competencia })
   if (conta !== null) params.set('conta', String(conta))
   if (revisar) params.set('revisar', revisar)
+  if (fechamento) params.set('fechamento', '1')
   return `/importar?${params}`
 }
 
 export function voltarParaCobertura({ banco, competencia }: AlvoDaCobertura) {
   return `/faturas?${new URLSearchParams({ competencia, bancoAberto: banco })}`
+}
+
+export function enderecoDoFechamento(competencia: string) {
+  return '/faturas?' + new URLSearchParams({ competencia }) + '#fechamento-do-mes'
 }

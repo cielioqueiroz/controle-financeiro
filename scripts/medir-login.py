@@ -50,7 +50,7 @@ import threading
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIST = RAIZ / 'frontend' / 'dist'
@@ -162,6 +162,10 @@ for parcela, comp in enumerate(COMPETENCIAS[-2:], start=1):
     )
 
 TRANSACOES.sort(key=lambda item: item['date'], reverse=True)
+PROVAS = [
+    {'document_id': item['document_id'], 'transaction_id': item['id']}
+    for item in TRANSACOES
+]
 
 
 def total_documento(comp, bank, doc_type):
@@ -300,6 +304,8 @@ def servidor(auth: Auth) -> http.server.ThreadingHTTPServer:
                 # app avisar que o recorte esta incompleto.
                 if '/data/transactions' in self.path:
                     linhas = TRANSACOES
+                elif '/data/document_transactions' in self.path:
+                    linhas = PROVAS
                 elif '/data/documents' in self.path:
                     linhas = DOCUMENTOS
                 elif '/data/categories' in self.path:
@@ -526,7 +532,24 @@ def reiniciar_navegador():
     return True, 'reiniciar navegador: reabre o mesmo perfil na tela de login, inclusive com cookie antigo'
 
 
+def modo_painel_do_perfil(page, auth):
+    login_bom(page, auth)
+    expect(page.get_by_role('button', name='Completo', exact=True)).to_have_attribute('aria-pressed', 'true')
+    essencial = page.get_by_role('button', name='Essencial', exact=True)
+    essencial.click()
+    page.reload()
+    expect(essencial).to_have_attribute('aria-pressed', 'true')
+    return True, 'a visualizacao do perfil vale ao entrar e muda apos recarregar'
+
+
+CHAVE_MODO_PAINEL = 'cf:painel-modo:' + SESSAO['user']['id']
+MODO_PAINEL_SALVO = (
+    f"if (localStorage.getItem('{CHAVE_MODO_PAINEL}') === null) "
+    f"localStorage.setItem('{CHAVE_MODO_PAINEL}', 'completo')"
+)
+
 CENARIOS = [
+    ('modo do Painel por perfil', lambda: Auth(logado=False), modo_painel_do_perfil, MODO_PAINEL_SALVO),
     ('sem sessao', lambda: Auth(logado=False), sem_sessao),
     ('login aceito', lambda: Auth(logado=False), login_bom),
     ('login recusado', lambda: Auth(logado=False, aceita_login=False), login_recusado),

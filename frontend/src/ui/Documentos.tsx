@@ -6,8 +6,10 @@ import { apagarDocumento, apagarTudo } from '../aplicacao/comandos/documentos'
 
 import { mesAbrev } from '../domain/normalize/data'
 import { localeAtual } from '../domain/normalize/locale'
-import { gastoRealPorGrupoDeDocumentos } from '../domain/agrupar'
-import { impactoDeApagarDocumento, type ProvasDeTransacao } from '../domain/provas-documentos'
+import { gastoRealPorGrupoDeDocumentos, isoLocal } from '../domain/agrupar'
+import { impactoDeApagarDocumento } from '../domain/provas-documentos'
+import { fecharCompetencia, type MovimentoDoFechamento } from '../domain/fechamento-do-mes'
+import { FechamentoDoMes } from './FechamentoDoMes'
 import { codigoDoBanco, temaDoBanco } from '../domain/banks'
 import { useT } from '../i18n/IdiomaProvider'
 import { useDinheiro } from '../dados/DiscretoProvider'
@@ -20,6 +22,7 @@ import type { TransacaoParaConferencia } from '../domain/link/conferencia-vincul
 import { FiltrosDoHistorico } from './FiltrosDoHistorico'
 import { correspondeAosFiltros, type FiltrosDocumentos } from './filtros-documentos'
 import { CartoesDosBancos } from './CartoesDosBancos'
+import { competenciasDosDocumentos } from '../domain/documentos-por-banco'
 import { AvisoIntegridadeDocumentos } from './AvisoIntegridadeDocumentos'
 
 type Props = {
@@ -33,7 +36,7 @@ type Props = {
   documentoSelecionado?: string | null
   buscaDeVolta?: string
   onLimparSelecao?: () => void
-  transacoes?: (TransacaoParaConferencia & ProvasDeTransacao)[] | null
+  transacoes?: (TransacaoParaConferencia & MovimentoDoFechamento)[] | null
   onVerDocumento?: (id: string) => void
   revisaoHabilitada?: boolean
   filtro?: { valores: FiltrosDocumentos; alterar: (mudanca: FiltrosDocumentos | null) => void }
@@ -251,8 +254,26 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
         : t('docs.confApagarSemContagem')))
     : undefined
 
-  // Irreversível: mostra o tamanho do estrago (documentos + lançamentos)
-  // para a pessoa parar e ler, em vez de um genérico "apagar tudo?".
+  const [mesAtual] = useState(() => isoLocal(new Date()).slice(0, 7))
+  const conferenciaRef = useRef<HTMLDetailsElement>(null)
+  const competenciasDosBancos = useMemo(() => docs ? competenciasDosDocumentos(docs, mesAtual) : [], [docs, mesAtual])
+  const ultimaComDocumento = useMemo(() => docs ? competenciasDosDocumentos(docs).at(-1) : undefined, [docs])
+  const competenciaDaConferencia = competenciaBancos && competenciasDosBancos.includes(competenciaBancos)
+    ? competenciaBancos : ultimaComDocumento ?? mesAtual
+  const fechamento = useMemo(
+    () => !erro && docs && transacoes ? fecharCompetencia(docs, transacoes, competenciaDaConferencia, mesAtual) : null,
+    [erro, docs, transacoes, competenciaDaConferencia, mesAtual],
+  )
+
+  function abrirConferencia() {
+    const painel = conferenciaRef.current
+    if (!painel) return
+    const cobertura = painel.parentElement?.closest('details')
+    if (cobertura) cobertura.open = true
+    painel.open = true
+    painel.querySelector('summary')?.focus()
+  }
+
   const totalDocs = docs?.length ?? 0
   const descricaoTudo = !transacoes ? t('docs.confTudoSemContagem') : realcarNumeros(
     t('docs.confTudoDesc', {
@@ -293,10 +314,17 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
         <AvisoIntegridadeDocumentos documentos={docs} contagem={contagem} onVerDocumento={onVerDocumento} />
       )}
       {!erro && docs !== null && onVerDocumento && (
-        <CartoesDosBancos documentos={docs} competencia={competenciaBancos} bancoAberto={bancoAberto} onSelecionarCompetencia={onSelecionarCompetenciaBancos}
+        <CartoesDosBancos documentos={docs} competencia={competenciaDaConferencia} competencias={competenciasDosBancos} bancoAberto={bancoAberto} onSelecionarCompetencia={onSelecionarCompetenciaBancos}
           onVerDocumento={onVerDocumento} className="border-b border-borda px-4 py-4 sm:px-6" />
       )}
-      {!erro && docs !== null && <CoberturaDocumentos documentos={docs} onVerDocumento={onVerDocumento} />}
+      {(docs !== null || erro) && onVerDocumento && (
+        <FechamentoDoMes competencia={competenciaDaConferencia} fechamento={fechamento}
+          onVerDocumento={onVerDocumento} onVerConferencia={abrirConferencia} />
+      )}
+      {!erro && docs !== null && (
+        <CoberturaDocumentos documentos={docs} transacoes={transacoes} competencia={competenciaDaConferencia}
+          conferenciasDaCompetencia={fechamento?.conferencias} conferenciaRef={conferenciaRef} onVerDocumento={onVerDocumento} />
+      )}
 
       {!erro && docs !== null && transacoes !== undefined && onVerDocumento && (
         <ConferenciaVinculos transacoes={transacoes} documentos={docs} onVerDocumento={onVerDocumento} />

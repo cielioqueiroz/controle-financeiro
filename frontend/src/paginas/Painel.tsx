@@ -15,6 +15,8 @@ import {
   type NumeroDoResumo,
   type VariacaoDoPeriodo,
 } from '../domain/agrupar'
+import { fecharCompetencia } from '../domain/fechamento-do-mes'
+import { enderecoDoFechamento } from '../dados/alvo-da-cobertura'
 import { gastosAtipicos } from '../domain/atipicos'
 import { taxasFinanceiras } from '../domain/trajetoria'
 import { TransacoesDoMes } from '../ui/TransacoesDoMes'
@@ -64,11 +66,13 @@ import { EditarCompra } from '../ui/EditarCompra'
 // `relatorio-pdf`/`jspdf`, que continuam carregando sob demanda.
 import { podeCompartilharArquivo, baixarArquivo, compartilharArquivo } from '../lib/compartilhar'
 import { ehFalhaDeChunk } from '../lib/chunk'
+import { gravarModoDoPainel, lerModoDoPainel, type ModoDoPainel } from '../lib/preferencias'
 import { useT } from '../i18n/IdiomaProvider'
 import { useDinheiro } from '../dados/DiscretoProvider'
 import type { Dicionario } from '../i18n/dicionarios/pt'
 
 type Props = {
+  perfilId?: string
   onAprendeu?: () => void
 }
 
@@ -87,13 +91,22 @@ function agrupamentoDe(periodo: string): keyof Dicionario {
  *  embaixo inalcançável. Com o conteúdo distribuído, a coluna não alcança
  *  mais esse tamanho — a regra sai sem trazer de volta o bug que ela
  *  consertava. */
-export function Painel({ onAprendeu }: Props) {
+export function Painel({ onAprendeu, perfilId }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const navigate = useNavigate()
-  const { todas, docsSaldo, recarregar, aplicarEdicao } = useDados()
+  const { todas, docsSaldo, recarregar, aplicarEdicao, errosParciais } = useDados()
   const { txs, resumo, variacao, visiveis, filtros, setFiltros, compAtiva, carregando, erro, vazio } =
     useRecorte()
+  const [mesAtual] = useState(() => isoLocal(new Date()).slice(0, 7))
+  const pendenciasDoMes = useMemo(() => {
+    if (filtros.periodo !== 'mes' || !todas || errosParciais?.saldos) return 0
+    const fechamento = fecharCompetencia(docsSaldo, todas, compAtiva, mesAtual)
+    if (filtros.banco === 'geral') return fechamento.total
+    return fechamento.grupos.reduce((total, grupo) => total + (grupo.banco === filtros.banco ? grupo.itens.length : 0), 0)
+  }, [filtros.periodo, filtros.banco, todas, errosParciais?.saldos, docsSaldo, compAtiva, mesAtual])
+  const [modo, setModo] = useState(() => lerModoDoPainel(perfilId))
+  const completo = modo === 'completo'
   const [editando, setEditando] = useState<TransacaoSalva | null>(null)
   const [gerandoPdf, setGerandoPdf] = useState(false)
   // Capacidade do navegador, estável na sessão: decidida uma vez, não a
@@ -459,13 +472,45 @@ export function Painel({ onAprendeu }: Props) {
     }
   }
 
-  const cartoesDosBancos = filtros.periodo === 'mes' && (
+  function escolherModo(proximo: ModoDoPainel) {
+    setModo(proximo)
+    gravarModoDoPainel(perfilId, proximo)
+  }
+
+  const seletorDeModo = (
+    <div role="group" aria-label={t('dash.modoPainel')}
+      className="screen-only inline-flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-carvao-700 bg-carvao-900 p-1">
+      {(['essencial', 'completo'] as const).map((opcao) => (
+        <button
+          key={opcao}
+          type="button"
+          aria-pressed={modo === opcao}
+          onClick={() => escolherModo(opcao)}
+          className={`min-h-11 rounded-lg px-3 text-sm font-medium transition-colors motion-reduce:transition-none ${modo === opcao
+            ? 'bg-tinta text-carvao-950'
+            : 'text-tinta-fraca hover:bg-carvao-850 hover:text-tinta'}`}
+        >
+          {t(`dash.modo.${opcao}`)}
+        </button>
+      ))}
+    </div>
+  )
+  const atalhoDoFechamento = pendenciasDoMes > 0 && (
+    <div className="screen-only">
+      <Link to={enderecoDoFechamento(compAtiva)} className="acao-painel">
+        {t(pendenciasDoMes === 1 ? 'fechamento.atalho1' : 'fechamento.atalhoN', { n: pendenciasDoMes })}
+      </Link>
+    </div>
+  )
+  const documentosDosBancos = filtros.banco === 'geral' ? docsSaldo : docsSaldo.filter((doc) => doc.bank === filtros.banco)
+  const cartoesDosBancos = filtros.periodo === 'mes' && documentosDosBancos.length > 0 && (
     <CartoesDosBancos
-      documentos={filtros.banco === 'geral' ? docsSaldo : docsSaldo.filter((doc) => doc.bank === filtros.banco)}
+      documentos={documentosDosBancos}
       competencia={compAtiva}
-      className="cartao screen-only p-4 sm:p-5"
+      className={vazio ? 'cartao screen-only p-4 sm:p-5' : undefined}
     />
   )
+  const temContasOuCompromissos = saldos.length > 0 || abertos.length > 0 || futuros.length > 0
 
   return (
     <div className="mt-6">
@@ -497,6 +542,8 @@ export function Painel({ onAprendeu }: Props) {
         ) : vazio ? (
           <div className="pilha-paineis">
             <Vazio />
+            {temContasOuCompromissos && seletorDeModo}
+            {atalhoDoFechamento}
             {cartoesDosBancos}
           </div>
         ) : (
@@ -566,28 +613,37 @@ export function Painel({ onAprendeu }: Props) {
                 </div>
               )}
 
-              {cartoesDosBancos}
+              <div className="screen-only flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={{ pathname: '/lancamentos', search: escreverFiltros(filtros) }}
+                    className="acao-painel bg-tinta px-4 text-sm font-medium text-carvao-950"
+                  >
+                    {t('dash.verLancamentos')} →
+                  </Link>
+                  <button
+                    onClick={() => navigate('/importar')}
+                    className="acao-painel border border-carvao-700 px-4 text-sm text-tinta hover:bg-carvao-850"
+                  >
+                    {t('dash.importar')}
+                  </button>
+                </div>
+                {seletorDeModo}
+              </div>
+
+              {atalhoDoFechamento}
 
               <Diagnosticos itens={diagnosticos} onVerSemCategoria={irParaSemCategoria} />
 
               <LeiturasFinanceiras itens={alertas} titulo={t('dash.pontosAtencao')} />
 
-              <div className="screen-only flex flex-wrap gap-2">
-                <Link
-                  to={{ pathname: '/lancamentos', search: escreverFiltros(filtros) }}
-                  className="acao-painel bg-tinta px-4 text-sm font-medium text-carvao-950"
-                >
-                  {t('dash.verLancamentos')} →
-                </Link>
-                <button
-                  onClick={() => navigate('/importar')}
-                  className="acao-painel border border-carvao-700 px-4 text-sm text-tinta hover:bg-carvao-850"
-                >
-                  {t('dash.importar')}
-                </button>
-              </div>
+              {cartoesDosBancos && (
+                <SecaoExpansivel titulo={t('dash.documentosDoPeriodo')} aberta={completo}>
+                  {cartoesDosBancos}
+                </SecaoExpansivel>
+              )}
 
-              <SecaoExpansivel titulo={t('dash.explorarPeriodo')}>
+              <SecaoExpansivel titulo={t('dash.explorarPeriodo')} aberta={completo}>
                 <div className="cartao bg-carvao-900 px-5 py-4">
                   <p className="rotulo">{t('dash.lancamentos')}</p>
                   <p className="tabular mt-1 text-xl text-tinta">
@@ -718,9 +774,9 @@ export function Painel({ onAprendeu }: Props) {
         )}
       </>
 
-      {!carregando && !erro && (saldos.length > 0 || abertos.length > 0 || futuros.length > 0) && (
+      {!carregando && !erro && temContasOuCompromissos && (
         <div className="mt-4">
-          <SecaoExpansivel titulo={t('dash.contasCompromissos')}>
+          <SecaoExpansivel titulo={t('dash.contasCompromissos')} aberta={completo}>
             {/* Saldo e fatura em grupos separados: na mesma fileira, com o
                 mesmo peso, o que é seu e o que você deve se liam como uma
                 coisa só. Uma coluna abaixo de 420px: em 375px o cartão tinha
@@ -782,14 +838,14 @@ function IconeBaixar() {
   )
 }
 
-function SecaoExpansivel({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function SecaoExpansivel({ titulo, aberta, children }: { titulo: string; aberta: boolean; children: React.ReactNode }) {
   return (
-    <details className="cartao group screen-only">
+    <details open={aberta} className="cartao group/secao-painel screen-only">
       <summary className="flex min-h-12 list-none items-center justify-between gap-3 rounded-xl px-5 py-3 text-sm font-medium text-tinta hover:bg-carvao-850 [&::-webkit-details-marker]:hidden">
         <span>{titulo}</span>
         <svg
           viewBox="0 0 24 24"
-          className="h-4 w-4 shrink-0 text-tinta-tenue transition-transform group-open:rotate-180"
+          className="h-4 w-4 shrink-0 text-tinta-tenue motion-safe:transition-transform group-open/secao-painel:rotate-180"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.7"

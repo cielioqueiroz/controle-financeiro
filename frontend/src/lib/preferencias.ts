@@ -140,6 +140,20 @@ export function lerPeriodoPadrao(): Periodo {
   return ehPeriodo(p) ? p : 'mes'
 }
 
+export type ModoDoPainel = 'essencial' | 'completo'
+
+function chaveModoDoPainel(perfilId: string | undefined): string {
+  return perfilId ? `cf:painel-modo:${perfilId}` : 'cf:painel-modo'
+}
+
+export function lerModoDoPainel(perfilId?: string): ModoDoPainel {
+  return ler(chaveModoDoPainel(perfilId)) === 'completo' ? 'completo' : 'essencial'
+}
+
+export function gravarModoDoPainel(perfilId: string | undefined, modo: ModoDoPainel): void {
+  escrever(chaveModoDoPainel(perfilId), modo)
+}
+
 export function lerCorAvatar(): CorAvatar | null {
   const c = ler(CHAVES.corAvatar)
   return ehCor(c) ? c : null

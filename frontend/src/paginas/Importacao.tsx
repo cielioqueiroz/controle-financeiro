@@ -2,12 +2,13 @@ import { useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Dropzone } from '../ui/Dropzone'
 import { FalhaImportacao } from '../ui/FalhaImportacao'
+import { ResumoDaImportacao } from '../ui/ResumoDaImportacao'
 import { ResultadoImport } from '../ui/ResultadoImport'
 import { RevisaoImportacao } from '../ui/RevisaoImportacao'
 import { prepararRevisaoDocumento } from '../aplicacao/comandos/importacao'
 import { lerDocumentoPdf } from '../domain/pdf/ler-documento'
 import { useImportacao } from '../dados/ImportacaoProvider'
-import { lerAlvoDaCobertura, voltarParaCobertura, type AlvoDaCobertura } from '../dados/alvo-da-cobertura'
+import { enderecoDoFechamento, lerAlvoDaCobertura, voltarParaCobertura, type AlvoDaCobertura } from '../dados/alvo-da-cobertura'
 import { rotuloPeriodo } from '../dados/periodo'
 import { temaDoBanco } from '../domain/banks'
 import { useT } from '../i18n/IdiomaProvider'
@@ -22,17 +23,27 @@ export function Importacao() {
   const [params] = useSearchParams()
   const selecionado = params.get('revisar')
   const alvo = lerAlvoDaCobertura(params)
-  const retorno = alvo ? voltarParaCobertura(alvo) : null
+  const { t } = useT()
+  const competencia = params.get('competencia')
+  const voltaAoFechamento = params.get('fechamento') === '1' && competencia && /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia)
+    ? enderecoDoFechamento(competencia) : null
+  const retorno = voltaAoFechamento ?? (alvo ? voltarParaCobertura(alvo) : null)
   return (
     <>
-      {alvo && <OrientacaoDaCobertura alvo={alvo} revisao={selecionado !== null} />}
+      {alvo && retorno
+        ? <OrientacaoDaCobertura alvo={alvo} revisao={selecionado !== null} retorno={retorno} />
+        : voltaAoFechamento && (
+          <div className="mx-auto mt-6 max-w-2xl">
+            <Link to={voltaAoFechamento} className="acao-painel">{t('fechamento.voltar')}</Link>
+          </div>
+        )}
       {selecionado === null ? <ImportacaoNormal retorno={retorno} />
         : <RevisaoDoHistorico key={selecionado} selecionado={selecionado} retorno={retorno} />}
     </>
   )
 }
 
-function OrientacaoDaCobertura({ alvo, revisao }: { alvo: AlvoDaCobertura; revisao: boolean }) {
+function OrientacaoDaCobertura({ alvo, revisao, retorno }: { alvo: AlvoDaCobertura; revisao: boolean; retorno: string }) {
   const { t } = useT()
   const banco = temaDoBanco(alvo.banco).nome
   const conta = alvo.conta === null ? t('cobertura.contaDesconhecida') : t('cobertura.conta', { n: alvo.conta })
@@ -48,7 +59,7 @@ function OrientacaoDaCobertura({ alvo, revisao }: { alvo: AlvoDaCobertura; revis
           {banco} · {conta}{!revisao && <> · <time dateTime={alvo.competencia}>{competencia}</time></>}
         </p>
       </div>
-      <Link to={voltarParaCobertura(alvo)} className="acao-painel">{t('bancos.voltarCobertura')}</Link>
+      <Link to={retorno} className="acao-painel">{t(retorno.endsWith('#fechamento-do-mes') ? 'fechamento.voltar' : 'bancos.voltarCobertura')}</Link>
     </section>
   )
 }
@@ -95,6 +106,7 @@ function ImportacaoNormal({ retorno }: { retorno: string | null }) {
     descartarFalha,
     cancelarFila,
     consumirRecemSalvo,
+    resumoDaImportacao,
   } = useImportacao()
   const { t } = useT()
   const navigate = useNavigate()
@@ -116,7 +128,7 @@ function ImportacaoNormal({ retorno }: { retorno: string | null }) {
     const restantes = progresso ? progresso.total - progresso.atual : 0
     return (
       <div className="mx-auto mt-6 max-w-2xl">
-        <FalhaImportacao falha={estado.falha} restantes={restantes} onTentarOutro={descartarFalha} />
+        <FalhaImportacao falha={estado.falha} restantes={restantes} onTentarOutro={descartarFalha} onCancelarFila={cancelarFila} />
       </div>
     )
   }
@@ -151,6 +163,7 @@ function ImportacaoNormal({ retorno }: { retorno: string | null }) {
 
   return (
     <div className="mx-auto mt-6 max-w-2xl">
+      {estado.fase === 'vazio' && resumoDaImportacao && <ResumoDaImportacao itens={resumoDaImportacao} focar />}
       <Dropzone onArquivos={importar} ocupado={estado.fase === 'lendo'} />
       {/* Enquanto lê o 3º de 5, a pessoa precisa saber que ainda há fila —
           senão a espera parece travamento. */}

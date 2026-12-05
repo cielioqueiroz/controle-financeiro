@@ -76,21 +76,11 @@ export type CelulaCobertura = {
   dias?: 'integral' | 'parcial' | 'nao-declarados'
 }
 
-type ConferenciaEntreExtratos = {
-  data: string
-  anteriorId: string | undefined
-  seguinteId: string | undefined
-  fechamentoCents: number | null
-  aberturaCents: number | null
-  diferencaCents: number | null
-}
-
 export type LinhaCobertura = {
   bank: string
   docType: string
   conta: string | null
   celulas: CelulaCobertura[]
-  conferencias: ConferenciaEntreExtratos[]
 }
 
 export type Cobertura = {
@@ -187,9 +177,7 @@ export function coberturaDocumentos(
       if (estado === 'faltando') faltando += 1
       return { competencia, estado, documentos: documentos.length, ...(dias && { dias }) }
     })
-    const conferencias = id && docType === 'extrato'
-      ? conferirExtratos(docsDaConta, competencias[0]) : []
-    return { bank, docType, conta: id || null, celulas, conferencias }
+    return { bank, docType, conta: id || null, celulas }
   })
 
   linhas.sort((a, b) =>
@@ -198,25 +186,4 @@ export function coberturaDocumentos(
     || (a.conta ?? '').localeCompare(b.conta ?? ''))
 
   return { competencias, linhas, faltando }
-}
-
-function conferirExtratos(docs: DocParaCobertura[], primeiraCompetencia: string): ConferenciaEntreExtratos[] {
-  const declarados = docs.flatMap((doc) => {
-    const intervalo = intervaloDeclarado(doc)
-    return intervalo ? [{ doc, ...intervalo }] : []
-  })
-  return declarados.flatMap((seguinte) => {
-    if (seguinte.inicio.slice(0, 7) < primeiraCompetencia) return []
-    const vespera = deslocarDia(seguinte.inicio, -1)
-    const anteriores = declarados.filter((d) => d.fim === vespera)
-    if (anteriores.length !== 1 || declarados.filter((d) => d.inicio === seguinte.inicio).length !== 1) return []
-    const anterior = anteriores[0].doc
-    const fechamentoCents = anterior.period_end === vespera ? anterior.end_balance_cents ?? null : null
-    const aberturaCents = seguinte.doc.start_balance_cents ?? null
-    const diferenca = fechamentoCents === null || aberturaCents === null ? null : aberturaCents - fechamentoCents
-    return [{
-      data: seguinte.inicio, anteriorId: anterior.id, seguinteId: seguinte.doc.id,
-      fechamentoCents, aberturaCents, diferencaCents: Number.isSafeInteger(diferenca) ? diferenca : null,
-    }]
-  }).sort((a, b) => b.data.localeCompare(a.data))
 }

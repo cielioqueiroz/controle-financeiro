@@ -32,12 +32,12 @@ function tx(over: Partial<Record<string, unknown>> = {}) {
   }
 }
 
-function abrir(lista: ReturnType<typeof tx>[], query: string) {
+function abrir(lista: ReturnType<typeof tx>[], query: string, perfilId?: string) {
   vi.mocked(puxarTudo).mockResolvedValue(lista as never)
-  render(
+  return render(
     <MemoryRouter initialEntries={[query]}>
       <DadosProvider>
-        <Painel />
+        <Painel perfilId={perfilId} />
       </DadosProvider>
     </MemoryRouter>,
   )
@@ -219,4 +219,53 @@ it('abre as transações no mesmo recorte e Voltar recupera o Painel', async () 
   expect(await screen.findByRole('group', { name: 'Resumo financeiro do período' })).toBeVisible()
   expect(screen.getByRole('link', { name: /Ver lançamentos/ })).toHaveAttribute('href', '/lancamentos?ref=2026-06&banco=nubank')
   expect(screen.getByText('Explorar o período').closest('details')).not.toHaveAttribute('open')
+})
+
+describe('Painel — modos de visualização', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  const recorte = '/?ref=2026-06-15&p=mes&banco=nubank'
+
+  it('abre no Essencial e alterna as seções sem trocar o recorte ou a composição aberta', async () => {
+    abrir([...JUNHO, tx({ installment: { current: 1, total: 3 } })], recorte)
+    expect(await screen.findByRole('button', { name: 'Essencial' })).toHaveAttribute('aria-pressed', 'true')
+    const analise = await screen.findByText('Explorar o período')
+    const contas = await screen.findByText('Contas e compromissos')
+    const verGasto = screen.getByRole('button', { name: 'De onde vem Gasto real' })
+    fireEvent.click(verGasto)
+    expect(analise.closest('details')).not.toHaveAttribute('open')
+    expect(contas.closest('details')).not.toHaveAttribute('open')
+
+    const completo = screen.getByRole('button', { name: 'Completo' })
+    fireEvent.click(completo)
+    expect(completo).toHaveAttribute('aria-pressed', 'true')
+    expect(analise.closest('details')).toHaveAttribute('open')
+    expect(contas.closest('details')).toHaveAttribute('open')
+    expect(verGasto).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: /Ver lançamentos/ })).toHaveAttribute('href', '/lancamentos?ref=2026-06&banco=nubank')
+
+    fireEvent.click(analise)
+    expect(analise.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(screen.getByRole('button', { name: 'Essencial' }))
+    expect(contas.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(completo)
+    expect(analise.closest('details')).toHaveAttribute('open')
+  })
+
+  it('restaura a escolha ao remontar e mantém uma preferência por perfil', async () => {
+    const primeiro = abrir(JUNHO, recorte, 'perfil-a')
+    fireEvent.click(await screen.findByRole('button', { name: 'Completo' }))
+    primeiro.unmount()
+
+    const segundo = abrir(JUNHO, recorte, 'perfil-b')
+    expect(await screen.findByRole('button', { name: 'Essencial' })).toHaveAttribute('aria-pressed', 'true')
+    segundo.unmount()
+
+    abrir(JUNHO, recorte, 'perfil-a')
+    expect(await screen.findByRole('button', { name: 'Completo' })).toHaveAttribute('aria-pressed', 'true')
+    expect((await screen.findByText('Explorar o período')).closest('details')).toHaveAttribute('open')
+  })
 })

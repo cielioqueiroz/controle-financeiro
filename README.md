@@ -45,6 +45,16 @@ ficam na URL. A mesma visão aparece no Painel mensal e nos Relatórios.
   </p>
 </details>
 
+### Fechamento do mês
+
+Em **Faturas**, escolha a competência para ver o que precisa de atenção por
+banco e conta. Cada pendência abre a ação correspondente, como importar o
+extrato, revisar o PDF original ou conferir a diferença de saldo entre dois
+extratos. O Painel leva ao fechamento da competência selecionada quando há
+pendências.
+
+![Fechamento do mês com diferença de saldo, dias sem cobertura e atalhos por conta](docs/img/print-fechamento-mensal.png)
+
 ### Gráficos do Painel
 
 As saídas por dia abrem o recorte daquele dia. Em **Ver dados**, também dá
@@ -74,12 +84,12 @@ Resultado do mesmo período.
 
 | Onde | O que ver |
 | --- | --- |
-| **Importação** | Prévia com conferência, indicação de linha suspeita em caso de divergência e revisão de importações antigas pelo PDF original. |
-| **Painel** | Entradas, gasto real, resultado, categorias, rankings e comparação com o período anterior. |
+| **Importação** | Prévia com conferência, indicação de linha suspeita em caso de divergência e revisão de importações antigas pelo PDF original. Ao importar em lote, veja o resultado e os documentos disponíveis por arquivo. |
+| **Painel** | O modo Essencial destaca Entradas, Gasto real e Resultado. O modo Completo abre gráficos, rankings e contas. A escolha fica neste aparelho por perfil. |
 | **Lançamentos e Categorias** | Busca e filtro por categoria nas três vistas do histórico. A vista e os filtros ficam no link. Cada transação dá acesso aos documentos que a comprovam. As correções de categoria ensinam as próximas importações. |
 | **Faturas** | Histórico de faturas e extratos, cobertura por competência, conferência e origem dos valores. Cada documento abre os lançamentos que comprova. A confirmação de exclusão identifica as transações com outro comprovante. |
 | **Recorrências** | Cobranças recorrentes, alertas de mudança de valor, próximas parcelas e calendário do mês seguinte. |
-| **Minha situação financeira** | Saldos e suas datas, gastos por competência, caixa semanal e dias de fôlego quando a cobertura sustenta a estimativa. |
+| **Minha situação financeira** | Saldos e suas datas, gastos por competência, caixa semanal, conferência de saldos entre extratos e dias de fôlego quando a cobertura sustenta a estimativa. |
 | **Relatórios** | Evolução mensal, taxa de economia, fluxo das entradas às categorias e acesso aos documentos de origem. |
 
 Os comparativos mensais exigem contas, tipos de documento e cobertura
