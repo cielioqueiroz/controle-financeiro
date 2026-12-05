@@ -188,7 +188,24 @@ function transacao(no: NoOfx, ids: Set<string>, inicio: string, fim: string): { 
   }
 }
 
-export function lerExtratoOfx(bytes: ArrayBuffer): { kind: DocKind; result: ParseResult } {
+type BancoDoExtratoOfx = 'bradesco' | 'bb'
+
+const perfilDoExtrato = {
+  bradesco: { codigo: /^0*237$/, agencia: /^\d{1,8}$/ },
+  bb: { codigo: /^0*1$/, agencia: /^\d{1,8}-\d$/ },
+} satisfies Record<BancoDoExtratoOfx, { codigo: RegExp; agencia: RegExp }>
+
+export function lerExtratoOfx(bytes: ArrayBuffer) {
+  return lerExtratoDoBanco(bytes, 'bradesco')
+}
+
+/** Uso no ensaio local. A importação do aplicativo abre somente o perfil comprovado. */
+export function lerExtratoOfxDoBBEmEnsaio(bytes: ArrayBuffer) {
+  return lerExtratoDoBanco(bytes, 'bb')
+}
+
+function lerExtratoDoBanco(bytes: ArrayBuffer, bank: BancoDoExtratoOfx): { kind: DocKind; result: ParseResult } {
+  const perfil = perfilDoExtrato[bank]
   const { corpo, sgml } = lerTexto(bytes)
   const raiz = lerArvore(corpo, sgml)
   aceitaveis(raiz, ['SIGNONMSGSRSV1', 'BANKMSGSRSV1'])
@@ -202,11 +219,11 @@ export function lerExtratoOfx(bytes: ArrayBuffer): { kind: DocKind; result: Pars
   aceitaveis(extrato, ['CURDEF', 'BANKACCTFROM', 'BANKTRANLIST', 'LEDGERBAL', 'AVAILBAL'])
   if (campo(filho(extrato, 'CURDEF', true)) !== 'BRL') return naoSuportado('Moeda fora do piloto OFX')
   const conta = filho(extrato, 'BANKACCTFROM', true)
-  if (!/^0*237$/.test(campo(filho(conta, 'BANKID', true)))
+  if (!perfil.codigo.test(campo(filho(conta, 'BANKID', true)))
     || campo(filho(conta, 'ACCTTYPE', true)) !== 'CHECKING') return naoSuportado('Banco ou conta fora do piloto OFX')
   const agency = campo(filho(conta, 'BRANCHID', true))
   const number = campo(filho(conta, 'ACCTID', true))
-  if (!/^\d{1,8}$/.test(agency) || !/^\d{1,16}-\d$/.test(number)) {
+  if (!perfil.agencia.test(agency) || !/^\d{1,16}-\d$/.test(number)) {
     return naoSuportado('OFX sem agência e conta com dígito explícitos')
   }
   const lista = filho(extrato, 'BANKTRANLIST', true)
@@ -230,14 +247,14 @@ export function lerExtratoOfx(bytes: ArrayBuffer): { kind: DocKind; result: Pars
     && (isoLocal(dataSaldo.dia) === isoLocal(ultimoDia) || dataSaldo.instante === fim.instante)
     && movimentos.every(({ instante }) => instante <= dataSaldo.instante)
   return {
-    kind: { bank: 'bradesco', docType: 'extrato' },
+    kind: { bank, docType: 'extrato' },
     result: {
       formato: 'ofx', transactions, declaredTotal: null, declaredIncome: null, declaredExpense: null,
       period: { start: inicio.dia, end: ultimoDia },
       // Data de busca não comprova cobertura integral nem saldo inicial.
       declaredCoverage: null, declaredOpeningBalance: null,
       balance: dataSaldoConfere && valorSaldo != null ? { initial: null, final: valorSaldo } : null,
-      account: { bank: 'bradesco', type: 'checking', last4: null, agency, number, holderName: null },
+      account: { bank, type: 'checking', last4: null, agency, number, holderName: null },
       forward: { nextCloseDate: null, nextInvoiceBalance: null, totalOpenBalance: null, futureInstallmentsTotal: null },
     },
   }

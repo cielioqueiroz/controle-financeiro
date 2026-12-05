@@ -146,8 +146,11 @@ export function CartoesDosBancos({ documentos, competencia, bancoAberto, compete
   const grupos = useMemo(() => documentosPorBanco(documentos, ativa, hoje), [documentos, ativa, hoje])
   const bancos = [...grupos].map(([banco, contas]) => ({
     banco, contas, nome: banco === 'desconhecido' ? t('docs.bancoNaoIdentificado') : temaDoBanco(banco).nome,
-  })).sort((a, b) => a.nome.localeCompare(b.nome, localeAtual()))
-  if (bancos.length === 0) return null
+    contasDaCompetencia: contas.filter(({ cobertura, semCompetencia }) =>
+      cobertura?.estado !== 'antes' || semCompetencia.length > 0),
+  })).filter(({ contasDaCompetencia }) => contasDaCompetencia.length > 0)
+    .sort((a, b) => a.nome.localeCompare(b.nome, localeAtual()))
+  if (grupos.size === 0) return null
 
   return (
     <section aria-labelledby={tituloId} className={className} data-prova="cartoes-bancos">
@@ -163,10 +166,12 @@ export function CartoesDosBancos({ documentos, competencia, bancoAberto, compete
           </label>
         ) : (referencia || ultimaComDocumento) && <time dateTime={ativa} className="tabular text-sm text-tinta-fraca">{mes(ativa)}</time>}
       </header>
-      <ul className="grid items-start gap-3 md:grid-cols-2">
-        {bancos.map(({ banco, contas, nome }) => {
-          const quantidade = contas.reduce((total, conta) => total + conta.documentos.length, 0)
-          const lacunas = contas.filter(({ cobertura }) => cobertura && temLacunaDeCobertura(cobertura)).length
+      {bancos.length === 0 ? <p className="text-sm text-tinta-fraca">{t('bancos.semContasNaCompetencia')}</p>
+        : <ul className="grid items-start gap-3 md:grid-cols-2">
+        {bancos.map(({ banco, contas, contasDaCompetencia, nome }) => {
+          const quantidade = contasDaCompetencia.reduce((total, conta) => total + conta.documentos.length, 0)
+          const lacunas = contasDaCompetencia.filter(({ cobertura }) => cobertura && temLacunaDeCobertura(cobertura)).length
+          // A numeração usa o histórico inteiro para coincidir com a cobertura de documentos.
           const numeracao = {
             fatura: contas.filter(({ tipo, conta }) => tipo === 'fatura' && conta),
             extrato: contas.filter(({ tipo, conta }) => tipo === 'extrato' && conta),
@@ -191,7 +196,7 @@ export function CartoesDosBancos({ documentos, competencia, bancoAberto, compete
                   </svg>
                 </summary>
                 <ul className="divide-y divide-borda border-t border-borda px-3">
-                  {contas.map((grupo) => {
+                  {contasDaCompetencia.map((grupo) => {
                     const { conta, tipo, cobertura, documentos: comprovantes, semCompetencia } = grupo
                     const titulo = t(tipo === 'fatura' ? 'bancos.cartao' : 'bancos.contaCorrente')
                     const numeroConta = conta ? numeracao[tipo].indexOf(grupo) + 1 : null
@@ -233,7 +238,7 @@ export function CartoesDosBancos({ documentos, competencia, bancoAberto, compete
             </li>
           )
         })}
-      </ul>
+      </ul>}
     </section>
   )
 }

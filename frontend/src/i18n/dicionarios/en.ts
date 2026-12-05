@@ -682,6 +682,7 @@ export const en: Dicionario = {
   'bancos.abrirExtrato': 'Open bank statement',
   'bancos.lacuna1': '1 coverage gap',
   'bancos.lacunaN': '{n} coverage gaps',
+  'bancos.semContasNaCompetencia': 'No accounts identified through this reporting month.',
   'bancos.semCompetencia': 'Documents without a reporting month',
   'bancos.fechamentoForaDaCompetencia': 'This statement closes outside the selected month.',
   'bancos.totalFatura': 'Declared total',

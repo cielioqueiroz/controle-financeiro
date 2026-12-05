@@ -48,3 +48,20 @@ integral. Saldos finais comparáveis e divergentes ou uma equivalência
 limitada à sobreposição produzem código de saída um. Um saldo sem gabarito
 fica identificado na saída. Mantenha os extratos reais fora do Git e use
 apenas dados anonimizados em testes versionados.
+
+## Ensaio local do Banco do Brasil
+
+Para comparar um extrato PDF e um OFX da mesma conta e do mesmo período:
+
+```powershell
+npm run --silent conferir:ofx -- --ensaio-bb "<extrato.pdf>" "<extrato.ofx>"
+```
+
+O ensaio usa o código 001, conforme a
+[lista do Banco Central](https://www.bcb.gov.br/content/estabilidadefinanceira/str1/ParticipantesSTR.pdf).
+O perfil experimental usa agência e conta com dígito numérico explícito. A
+prova automatizada gera um OFX sintético a partir da leitura do extrato BB
+anonimizado que já está nos testes. Ela cobre conta, transações, período e
+saldo final. Para habilitar a importação no aplicativo, ainda é necessário
+confrontar um OFX exportado pelo banco com o PDF correspondente e verificar
+o reaproveitamento das transações nas duas ordens de importação.

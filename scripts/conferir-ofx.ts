@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { conferirParOfx } from '../frontend/src/domain/parsers/conferir-ofx'
 import { parse } from '../frontend/src/domain/parsers'
-import { ExtratoOfxError, lerExtratoOfx, MAX_OFX_BYTES } from '../frontend/src/domain/parsers/ofx'
+import { ExtratoOfxError, lerExtratoOfx, lerExtratoOfxDoBBEmEnsaio, MAX_OFX_BYTES } from '../frontend/src/domain/parsers/ofx'
 import { buildLines } from '../frontend/src/domain/pdf/lines'
 import { extractFromDocument } from '../frontend/src/domain/pdf/extract'
 import { MAX_PDF_BYTES, pareceMesmoPdf } from '../frontend/src/domain/pdf/load'
@@ -65,11 +65,14 @@ async function lerPdf(caminho: string) {
 }
 
 async function main(args: string[]): Promise<number> {
-  if (args.length !== 2) {
-    console.error('Uso: npm run --silent conferir:ofx -- <extrato.pdf> <extrato.ofx>')
+  const ensaioBB = args[0] === '--ensaio-bb'
+  const arquivos = ensaioBB ? args.slice(1) : args
+  if (arquivos.length !== 2) {
+    console.error('Uso: npm run --silent conferir:ofx -- [--ensaio-bb] <extrato.pdf> <extrato.ofx>')
     return 2
   }
-  const [caminhoPdf, caminhoOfx] = args
+  const [caminhoPdf, caminhoOfx] = arquivos
+  if (ensaioBB) console.log('Ensaio local do Banco do Brasil. O aplicativo aceita OFX do Bradesco.')
 
   let pdf
   try {
@@ -80,16 +83,19 @@ async function main(args: string[]): Promise<number> {
   }
   let ofx
   try {
-    ofx = lerExtratoOfx(await lerArquivo(caminhoOfx, MAX_OFX_BYTES)).result
+    const lerOfx = ensaioBB ? lerExtratoOfxDoBBEmEnsaio : lerExtratoOfx
+    ofx = lerOfx(await lerArquivo(caminhoOfx, MAX_OFX_BYTES)).result
   } catch (erro) {
     console.error(erro instanceof ExtratoOfxError && erro.motivo === 'naoSuportado'
-      ? 'Este OFX está fora do escopo do piloto.'
+      ? 'Este OFX está fora do perfil selecionado.'
       : 'Falha ao ler o OFX. Use um extrato válido de até 5 MB.')
     return 1
   }
 
-  const resultado = conferirParOfx(pdf, ofx)
-  console.log(mensagens[resultado.status])
+  const resultado = conferirParOfx(pdf, ofx, ensaioBB ? 'bb' : 'bradesco')
+  console.log(ensaioBB && resultado.status === 'fora-do-piloto'
+    ? 'O ensaio exige extratos de conta corrente do Banco do Brasil.'
+    : mensagens[resultado.status])
   if ('recorte' in resultado) {
     console.log(resultado.recorte === 'integral' ? 'Recorte: período integral dos dois extratos.'
       : 'Recorte: somente a sobreposição dos períodos.')

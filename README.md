@@ -124,7 +124,8 @@ O PDF precisa conter texto selecionável e corresponder a um layout reconhecido.
 O piloto compara transações de extratos sobrepostos. Quando PDF e OFX
 comprovam as mesmas transações, cada documento fica disponível no histórico e
 os valores entram uma vez nos cálculos. O utilitário local `conferir:ofx`
-compara documentos da mesma conta e período. [Detalhes do piloto](docs/adr/0033-piloto-de-extratos-ofx.md)
+compara documentos da mesma conta e período. A opção `--ensaio-bb` permite
+avaliar um par do Banco do Brasil localmente. [Detalhes do piloto](docs/adr/0033-piloto-de-extratos-ofx.md)
 
 ## Como funciona
 
