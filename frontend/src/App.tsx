@@ -60,6 +60,7 @@ async function sessaoDoSdk(): Promise<UsuarioRemoto | false | null> {
   if (!resposta.data?.session) return false
   const usuario = resposta.data.user
   return {
+    id: usuario?.id,
     nome: usuario?.name ?? null, email: usuario?.email ?? null, emailVerificado: usuario?.emailVerified,
   }
 }
@@ -422,7 +423,7 @@ export default function App() {
                 <AvisosDoHistorico />
                 <AberturaTutorial onAbrir={() => setMostrarTutorial(true)} />
                 <Routes>
-                  <Route path="/" element={<Painel onAprendeu={recarregarRegras} />} />
+                  <Route path="/" element={<Painel key={usuario?.id} perfilId={usuario?.id} onAprendeu={recarregarRegras} />} />
                   <Route
                     path="/lancamentos"
                     element={<Lancamentos onAprendeu={recarregarRegras} />}

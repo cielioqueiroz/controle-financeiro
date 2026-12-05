@@ -18,13 +18,13 @@ export function DetalheGasto({ consumoCents, dividasCents }: Props) {
   if (dividasCents === 0) return null
   return (
     <dl className="mt-2 space-y-0.5 text-[11px] text-tinta-tenue">
-      <div className="flex justify-between gap-3">
+      <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
         <dt>{t('dash.consumo')}</dt>
-        <dd className="tabular">{dinheiro(consumoCents)}</dd>
+        <dd className="tabular max-w-full wrap-break-word">{dinheiro(consumoCents)}</dd>
       </div>
-      <div className="flex justify-between gap-3">
+      <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
         <dt>{t('dash.dividas')}</dt>
-        <dd className="tabular">{dinheiro(dividasCents)}</dd>
+        <dd className="tabular max-w-full wrap-break-word">{dinheiro(dividasCents)}</dd>
       </div>
     </dl>
   )

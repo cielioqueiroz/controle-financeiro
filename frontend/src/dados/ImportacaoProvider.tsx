@@ -9,6 +9,8 @@ import { lerDocumentoPdf } from '../domain/pdf/ler-documento'
 import { ExtratoOfxError, lerExtratoOfx, MAX_OFX_BYTES } from '../domain/parsers/ofx'
 import { validar } from '../domain/validate/checksum'
 import { dataLongaDe } from '../domain/normalize/data'
+import { isoLocal } from '../domain/normalize/date'
+import type { ItemDaImportacao } from './resumo-da-importacao'
 import { salvarDocumento } from '../aplicacao/comandos/importacao'
 import type { Regra } from '../domain/categorize/regras'
 import type { DocKind } from '../domain/pdf/detect'
@@ -62,6 +64,14 @@ type FluxoImportacao = {
   /** Abandona a leva inteira, incluindo o que está na tela. */
   cancelarFila: () => void
   consumirRecemSalvo: () => void
+  resumoDaImportacao: ItemDaImportacao[] | null
+}
+
+function itemDescartado(
+  pronto: Extract<EstadoImport, { fase: 'pronto' }>, motivoGravacao: ItemDaImportacao['motivo'],
+): ItemDaImportacao {
+  const motivo = motivoGravacao ?? (validar(pronto.result).status === 'diverge' ? 'importar.toastNaoFechou' : undefined)
+  return { nome: pronto.nome, estado: motivo ? 'falhou' : 'ignorado', motivo }
 }
 
 const Ctx = createContext<FluxoImportacao | null>(null)
@@ -121,6 +131,10 @@ export function ImportacaoProvider({
    *  o StrictMode faz). O `ref` guarda a fila; o `progresso` acima é a cópia
    *  que a tela lê. */
   const filaRef = useRef<File[]>([])
+  const itensDaLeva = useRef<ItemDaImportacao[] | null>(null)
+  const falhaAoSalvar = useRef<ItemDaImportacao['motivo']>(undefined)
+  const processando = useRef(false)
+  const [resumoDaImportacao, setResumoDaImportacao] = useState<ItemDaImportacao[] | null>(null)
   const [celebrando, setCelebrando] = useState(false)
   const { t } = useT()
 
@@ -173,106 +187,118 @@ export function ImportacaoProvider({
 
   const importar = useCallback(
     async (entrada: File | File[]) => {
+      if (processando.current || estado.fase !== 'vazio') return
       const todos = Array.isArray(entrada) ? entrada : [entrada]
       const documentos = todos.filter(ehDocumento)
-      // Avisa sobre o que ficou de fora em vez de ignorar em silêncio: quem
-      // arrasta uma pasta inteira precisa saber que o .jpg não entrou.
-      if (documentos.length < todos.length) {
-        toast.error(
-          documentos.length === 0
-            ? t('importar.formatoInvalido')
-            : t('importar.ignorados', { n: todos.length - documentos.length }),
-        )
+      const ignorados = todos.filter((file) => !ehDocumento(file))
+      if (ignorados.length > 0) {
+        toast.error(documentos.length === 0
+          ? t('importar.formatoInvalido')
+          : t('importar.ignorados', { n: ignorados.length }))
       }
-      if (documentos.length === 0) return
+      const itens: ItemDaImportacao[] = ignorados.map(({ name }) => ({ nome: name, estado: 'ignorado' }))
+      if (documentos.length === 0) {
+        if (todos.length > 1) setResumoDaImportacao(itens)
+        return
+      }
 
       const [primeiro, ...resto] = documentos
+      processando.current = true
       filaRef.current = resto
+      itensDaLeva.current = todos.length > 1 ? itens : null
+      falhaAoSalvar.current = undefined
+      setResumoDaImportacao(null)
       setProgresso({ atual: 1, total: documentos.length })
-      await ler(primeiro)
+      try {
+        await ler(primeiro)
+      } finally {
+        processando.current = false
+      }
     },
-    [ler, t],
+    [estado.fase, ler, t],
   )
 
-  /** Resolveu o documento da tela (gravado ou descartado): puxa o próximo.
-   *
-   *  Quando a fila esvazia é que `recemSalvo` liga — é ele que leva ao
-   *  Painel. Navegar a cada documento tiraria a pessoa da fila no meio dela. */
-  const avancar = useCallback(async () => {
+  const concluir = useCallback((navegar: boolean) => {
+    const itens = itensDaLeva.current
+    filaRef.current = []
+    itensDaLeva.current = null
+    falhaAoSalvar.current = undefined
+    setProgresso(null)
+    setEstado({ fase: 'vazio' })
+    if (itens) setResumoDaImportacao(itens)
+    else if (navegar) setRecemSalvo(true)
+  }, [])
+
+  const avancar = useCallback(async (item: ItemDaImportacao, navegar: boolean) => {
+    itensDaLeva.current?.push(item)
+    falhaAoSalvar.current = undefined
     const proximo = filaRef.current.shift()
     if (proximo) {
       setProgresso((p) => (p ? { ...p, atual: p.atual + 1 } : p))
       await ler(proximo)
-      return
+    } else {
+      concluir(navegar)
     }
-    setProgresso(null)
-    setEstado({ fase: 'vazio' })
-    setRecemSalvo(true)
-  }, [ler])
+  }, [concluir, ler])
 
   const salvar = useCallback(async () => {
-    if (estado.fase !== 'pronto') return
+    if (processando.current || estado.fase !== 'pronto') return
+    processando.current = true
     setSalvando(true)
     try {
       const r = await salvarDocumento(estado.result, estado.kind, estado.bytes, estado.nome, regras)
+      const competencia = estado.result.period ? isoLocal(estado.result.period.end).slice(0, 7) : undefined
       if (r.status === 'salvo') {
         toast.success(
           r.jaExistiam > 0
             ? t('salvar.okComExistentes', { n: r.inseridas, ja: r.jaExistiam })
             : t('salvar.okNovos', { n: r.inseridas }),
         )
-        // `salvos` faz o Painel reler o banco. Até 2026-08-31 ele não
-        // existia, e um comentário aqui afirmava que voltar ao Painel
-        // "recarrega e mostra o que acabou de entrar" — não recarregava.
-        // Voltar é navegar, e o DadosProvider fica ACIMA das rotas.
         setSalvos((n) => n + 1)
-        await avancar()
+        await avancar({ estado: 'salvo', nome: estado.nome, documentoId: r.documentId, competencia }, true)
       } else if (r.status === 'documento-duplicado') {
         toast.warning(t('salvar.duplicado', { data: dataLongaDe(new Date(r.importadoEm)) }))
-        // A gravação anterior pode ter concluído e perdido só a resposta,
-        // ou vindo de outra aba. O histórico local ainda precisa reler.
+        // A gravação anterior pode ter concluído e perdido só a resposta.
         setSalvos((n) => n + 1)
-        // Duplicado NÃO trava a fila: é um documento resolvido como outro
-        // qualquer. Quem soltou cinco arquivos de uma vez provavelmente
-        // repetiu algum, e parar ali obrigaria a recomeçar a leva.
-        await avancar()
+        await avancar({ estado: 'existente', nome: estado.nome, competencia }, true)
       }
     } catch (err) {
-      toast.error(t(chaveDeErro(err, 'salvar.falha', 'importacao')))
+      const motivo = chaveDeErro(err, 'salvar.falha', 'importacao')
+      falhaAoSalvar.current = motivo
+      toast.error(t(motivo))
     } finally {
+      processando.current = false
       setSalvando(false)
     }
   }, [estado, regras, t, avancar])
 
-  const limpar = useCallback(() => {
-    void avancar()
+  const resolverSemSalvar = useCallback((item: ItemDaImportacao, navegar: boolean) => {
+    if (processando.current) return
+    processando.current = true
+    void avancar(item, navegar).finally(() => { processando.current = false })
   }, [avancar])
 
-  /** Sair de uma falha. Puxa o próximo da fila se houver; senão volta à
-   *  tela de escolher arquivo.
-   *
-   *  ⚠️ Não é o `limpar`. Aquele passa pelo `avancar`, que com a fila vazia
-   *  liga o `recemSalvo` — e o `recemSalvo` NAVEGA para o Painel. Um botão
-   *  "tentar outro arquivo" que tira a pessoa da tela de importação seria a
-   *  segunda armadilha do mesmo fluxo. */
+  const limpar = useCallback(() => {
+    if (estado.fase === 'pronto') resolverSemSalvar(itemDescartado(estado, falhaAoSalvar.current), true)
+  }, [estado, resolverSemSalvar])
+
   const descartarFalha = useCallback(() => {
-    const proximo = filaRef.current.shift()
-    if (proximo) {
-      setProgresso((p) => (p ? { ...p, atual: p.atual + 1 } : p))
-      void ler(proximo)
-      return
-    }
-    setProgresso(null)
-    setEstado({ fase: 'vazio' })
-  }, [ler])
+    if (estado.fase === 'falhou') resolverSemSalvar({
+      nome: estado.falha.arquivo, estado: 'falhou', motivo: estado.falha.titulo,
+    }, false)
+  }, [estado, resolverSemSalvar])
 
   const cancelarFila = useCallback(() => {
-    const restantes = filaRef.current.length
-    filaRef.current = []
-    setProgresso(null)
-    setEstado({ fase: 'vazio' })
-    if (restantes > 0) toast.warning(t('fila.cancelada', { n: restantes }))
-  }, [t])
+    if (processando.current) return
+    if (estado.fase === 'pronto') itensDaLeva.current?.push(itemDescartado(estado, falhaAoSalvar.current))
+    if (estado.fase === 'falhou') itensDaLeva.current?.push({
+      nome: estado.falha.arquivo, estado: 'falhou', motivo: estado.falha.titulo,
+    })
+    const restantes = filaRef.current.map(({ name }): ItemDaImportacao => ({ nome: name, estado: 'pendente' }))
+    itensDaLeva.current?.push(...restantes)
+    concluir(false)
+    if (restantes.length > 0) toast.warning(t('fila.cancelada', { n: restantes.length }))
+  }, [concluir, estado, t])
   const consumirRecemSalvo = useCallback(() => setRecemSalvo(false), [])
   const avisarRevisaoSalva = useCallback(() => setSalvos((n) => n + 1), [])
 
@@ -292,6 +318,7 @@ export function ImportacaoProvider({
       descartarFalha,
       cancelarFila,
       consumirRecemSalvo,
+      resumoDaImportacao,
     }),
     [
       estado,
@@ -308,6 +335,7 @@ export function ImportacaoProvider({
       descartarFalha,
       cancelarFila,
       consumirRecemSalvo,
+      resumoDaImportacao,
     ],
   )
 

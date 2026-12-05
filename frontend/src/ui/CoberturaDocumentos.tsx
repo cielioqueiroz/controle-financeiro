@@ -1,13 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type Ref } from 'react'
 import { coberturaDocumentos, type DocParaCobertura, type EstadoCobertura, type LinhaCobertura } from '../domain/cobertura'
 import { isoLocal } from '../domain/agrupar'
 import { temaDoBanco } from '../domain/banks'
-import { dataLongaDe, mesAbrev } from '../domain/normalize/data'
+import { mesAbrev } from '../domain/normalize/data'
 import { useT } from '../i18n/IdiomaProvider'
-import { useDinheiro } from '../dados/DiscretoProvider'
+import { conferirSaldosEntreExtratos, type TxDoCaixaSemanal, type ConferenciaDeSaldoDaConta } from '../domain/caixa-semanal'
+import { ConferenciaEntreExtratos } from './ConferenciaEntreExtratos'
 import { LogoBanco } from './LogoBanco'
 
-type Props = { documentos: DocParaCobertura[]; onVerDocumento?: (id: string) => void }
+type Props = {
+  documentos: (DocParaCobertura & { filename?: string | null })[]
+  transacoes?: TxDoCaixaSemanal[] | null
+  competencia?: string | null
+  conferenciasDaCompetencia?: ConferenciaDeSaldoDaConta[]
+  conferenciaRef?: Ref<HTMLDetailsElement>
+  onVerDocumento?: (id: string) => void
+}
 
 const COR_ESTADO: Record<EstadoCobertura, string> = {
   importado: 'bg-confere/10 text-confere',
@@ -27,12 +35,16 @@ function rotuloMes(competencia: string): string {
  *  é a pergunta que a pessoa faz ao chegar aqui — "o que eu ainda não
  *  subi?" — e a resposta precisa estar à vista antes de ela confiar num
  *  número do Painel. */
-export function CoberturaDocumentos({ documentos, onVerDocumento }: Props) {
+export function CoberturaDocumentos({ documentos, transacoes = null, competencia, onVerDocumento, conferenciasDaCompetencia, conferenciaRef }: Props) {
   const { t } = useT()
   // O mês de hoje é lido UMA vez, na montagem: ler a data dentro da pintura
   // (mesmo num useMemo) é impuro, e o oxlint 1.90 recusa.
   const [mesAtual] = useState(() => isoLocal(new Date()).slice(0, 7))
   const cobertura = useMemo(() => coberturaDocumentos(documentos, mesAtual), [documentos, mesAtual])
+  const conferencias = useMemo(
+    () => conferenciasDaCompetencia ?? conferirSaldosEntreExtratos(transacoes, documentos, competencia ?? undefined),
+    [transacoes, documentos, competencia, conferenciasDaCompetencia],
+  )
   if (!cobertura) return null
 
   const resumo = cobertura.faltando === 0
@@ -103,9 +115,8 @@ export function CoberturaDocumentos({ documentos, onVerDocumento }: Props) {
         </table>
       </div>
 
-      {cobertura.linhas.some((linha) => linha.conferencias.length > 0) && (
-        <ConferenciaEntreExtratos linhas={cobertura.linhas} onVerDocumento={onVerDocumento} />
-      )}
+      <ConferenciaEntreExtratos contas={conferencias} onVerDocumento={onVerDocumento} painelRef={conferenciaRef}
+        className="mt-3 border-t border-borda" />
     </details>
   )
 }
@@ -120,52 +131,4 @@ function rotuloDaLinha(linha: LinhaCobertura, linhas: LinhaCobertura[], t: Retur
     ? t('cobertura.conta', { n: identificadas.indexOf(linha) + 1 })
     : t('cobertura.contaDesconhecida')
   return `${banco} · ${tipo} · ${conta}`
-}
-
-function ConferenciaEntreExtratos({ linhas, onVerDocumento }: { linhas: LinhaCobertura[]; onVerDocumento?: Props['onVerDocumento'] }) {
-  const { t } = useT()
-  const dinheiro = useDinheiro()
-  return (
-    <details className="mt-3 border-t border-carvao-800 text-sm">
-      <summary className="min-h-11 py-3 font-medium text-tinta">{t('cobertura.conferenciaTitulo')}</summary>
-      <p data-prova="conferencia-entre-extratos" className="mb-2 text-xs text-tinta-fraca">{t('cobertura.conferenciaDescricao')}</p>
-      {linhas.filter((linha) => linha.conferencias.length > 0).map((linha) => (
-        <div className="mt-3" key={`${linha.bank}|${linha.conta}`}>
-          <p className="font-medium text-tinta">{rotuloDaLinha(linha, linhas, t)}</p>
-          <ul className="divide-y divide-carvao-800">
-            {linha.conferencias.map((c) => (
-              <li key={c.data} className="py-2">
-                <p className="text-tinta">
-                  <time dateTime={c.data}>{dataLongaDe(new Date(`${c.data}T00:00:00`))}</time>
-                  {' · '}
-                  {c.diferencaCents === null ? t('cobertura.conferenciaSemSaldo')
-                    : c.diferencaCents === 0 ? t('cobertura.conferenciaConfere')
-                      : t('cobertura.conferenciaDiferenca', { valor: dinheiro(c.diferencaCents) })}
-                </p>
-                {c.fechamentoCents !== null && c.aberturaCents !== null && (
-                  <p className="text-xs text-tinta-fraca">
-                    {t('cobertura.conferenciaSaldos', { fechamento: dinheiro(c.fechamentoCents), abertura: dinheiro(c.aberturaCents) })}
-                  </p>
-                )}
-                {onVerDocumento && (
-                  <div className="flex flex-wrap gap-x-3">
-                    {c.anteriorId && (
-                      <button type="button" onClick={() => onVerDocumento(c.anteriorId!)} className="min-h-11 text-xs text-credito underline">
-                        {t('cobertura.conferenciaAnterior')}
-                      </button>
-                    )}
-                    {c.seguinteId && (
-                      <button type="button" onClick={() => onVerDocumento(c.seguinteId!)} className="min-h-11 text-xs text-credito underline">
-                        {t('cobertura.conferenciaSeguinte')}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </details>
-  )
 }

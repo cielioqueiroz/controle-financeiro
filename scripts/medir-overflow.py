@@ -78,10 +78,10 @@ JORNADAS = [
      [("focado-campo", "Banco"), ("ver-texto", "Importar extrato para a lacuna"),
       ("ver-texto", "Dias sem extrato com período declarado")], 4),
     ("painel-bancos", "/demo.html?tela=painel&amostra=saldo&p=mes&ref=2026-07",
-     [("ativar-cartao-banco", "Nubank")],
+     [("expandir", "Documentos do período"), ("ativar-cartao-banco", "Nubank")],
      [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
     ("painel-bancos-claro", "/demo.html?tela=painel&amostra=saldo&p=mes&ref=2026-07&tema=claro",
-     [("ativar-cartao-banco", "Nubank")],
+     [("expandir", "Documentos do período"), ("ativar-cartao-banco", "Nubank")],
      [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
     ("relatorios-resultado", "/demo.html?tela=relatorios&janela=3",
      [("clicar", "De onde vem Resultado"), ("expandir-documento", "")],
@@ -219,6 +219,21 @@ JORNADAS = [
      [("ver-secao", "caixa-semanal"), ("ver-texto", "R$ 3.300,00")], 6),
     ("folego-cartao", "/demo.html?tela=painel&amostra=caixa-com-cartao", [("expandir", "Contas e compromissos")],
      [("ver-texto", "O cálculo reserva R$ 320,00 para as faturas fechadas na data do saldo.")], 6),
+    ("continuidade-saldo-faturas", "/demo.html?tela=documentos&amostra=continuidade-saldo&competencia=2026-10",
+     [("ativar-resumo", "Conferência entre extratos")],
+     [("ver-secao", "conferencia-entre-extratos"), ("ver-botao", "Ver extrato anterior")], 4),
+    ("fechamento-do-mes", "/demo.html?tela=documentos&amostra=continuidade-saldo&competencia=2026-10#fechamento-do-mes",
+     [("clicar", "Conferir saldos")],
+     [("ver-secao", "fechamento-do-mes"), ("ver-texto", "Dias sem cobertura nos extratos"),
+      ("focado-resumo", "Conferência entre extratos"), ("ver-botao", "Ver extrato anterior")], 4),
+    ("pendencias-no-painel", "/demo.html?tela=painel&amostra=continuidade-saldo&ref=2026-07-01&p=mes", [],
+     [("ver-link", "Ver 1 pendência do mês")], 4),
+    ("resumo-importacao-lote", "/demo.html?tela=importacao-lote", [],
+     [("ver-secao", "resumo-da-importacao"), ("ver-texto", "Não processados"),
+      ("ver-texto", "extrato-outubro.pdf")], 4),
+    ("continuidade-saldo-caixa", "/demo.html?tela=situacao&amostra=continuidade-saldo&mes=2026-07&tema=claro",
+     [("ativar-resumo", "Conferência entre extratos")],
+     [("ver-secao", "conferencia-entre-extratos"), ("ver-link", "Ver extrato anterior")], 4),
     ("conferencia-entre-extratos", "/demo.html",
      [("ativar-resumo", "Conferência entre extratos")],
      [("ver-secao", "conferencia-entre-extratos")], 6),
@@ -269,7 +284,7 @@ JORNADAS = [
     ("painel-recolhido", "/demo.html?tela=painel", [],
      [("ver-texto", "Explorar o período"), ("oculto-texto", "Fluxo financeiro")], 6),
     ("painel-expandido", "/demo.html?tela=painel",
-     [("expandir", "Contas e compromissos"), ("expandir", "Explorar o período")],
+     [("clicar", "Completo")],
      [("ver-texto", "Fluxo financeiro"), ("ver-texto", "Próximos compromissos")], 6),
     ("painel-contas", "/demo.html?tela=painel&amostra=contas",
      [("expandir", "Contas e compromissos")],
@@ -310,7 +325,7 @@ JORNADAS = [
      [("clicar", "Sem atípicos")],
      [("ver-secao", "atipicos"), ("pressionado", "Sem atípicos")], 6),
     ("painel-claro", "/demo.html?tela=painel&tema=claro",
-     [("expandir", "Contas e compromissos"), ("expandir", "Explorar o período")],
+     [("clicar", "Completo")],
      [("ver-texto", "Fluxo financeiro"), ("ver-texto", "Próximos compromissos")], 6),
     ("acesso", "/", [], [("ver-botao", "Entrar")], 16),
     ("folha-de-provas", "/demo.html", [], [("ver-secao", "compromissos")], 6),
@@ -401,6 +416,8 @@ def conferir(pagina: Page, provas: list[tuple[str, str]]) -> None:
             expect(pagina.get_by_role("combobox", name=alvo, exact=True)).to_be_focused()
         elif acao == "focado-botao-parcial":
             expect(pagina.get_by_role("button").filter(has_text=alvo).first).to_be_focused()
+        elif acao == "ver-link":
+            expect(pagina.get_by_role("link", name=alvo, exact=True).first).to_be_visible()
         elif acao == "ver-botao":
             expect(pagina.get_by_role("button", name=alvo, exact=True).first).to_be_visible()
         elif acao == "pressionado":

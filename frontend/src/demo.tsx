@@ -11,6 +11,7 @@ import { GraficoFluxo } from './ui/graficos/GraficoFluxo'
 import { GraficoCompromissos } from './ui/graficos/GraficoCompromissos'
 import { CompromissosFuturos } from './ui/CompromissosFuturos'
 import { AvisoConfirmarEmail } from './ui/acesso/AvisoConfirmarEmail'
+import { ResumoDaImportacao } from './ui/ResumoDaImportacao'
 import { FalhaImportacao } from './ui/FalhaImportacao'
 import { RankingGastos } from './ui/listas/RankingGastos'
 import { ListaTransacoes } from './ui/listas/ListaTransacoes'
@@ -457,6 +458,16 @@ function Previa() {
         : tela === 'situacao' ? <SituacaoFinanceira />
         : tela === 'recorrencias' ? <Recorrencias />
         : tela === 'conferencia' ? <PreviaConferencia />
+        : tela === 'importacao-lote' ? (
+          <div className="mx-auto max-w-2xl">
+            <ResumoDaImportacao itens={[
+              { nome: 'extrato-outubro.pdf', estado: 'salvo', documentoId: 'out-br', competencia: '2026-10' },
+              { nome: 'extrato-setembro.pdf', estado: 'existente', competencia: '2026-09' },
+              { nome: 'anexo-com-erro.pdf', estado: 'falhou', motivo: 'falha.corrompido' },
+              { nome: 'outro-extrato-ainda-na-fila.pdf', estado: 'pendente' },
+            ]} />
+          </div>
+        )
         : tela === 'documentos' ? <PreviaDocumento />
         : tela === 'lancamentos' ? <Lancamentos />
         : tela === 'perfil' ? (
@@ -511,7 +522,8 @@ function PreviaDocumento() {
   const [params, setParams] = useSearchParams()
   const amostra = params.get('amostra')
   if (amostra === 'vinculos') return <PreviaVinculos />
-  if (amostra === 'meses' || amostra === 'historico-incompleto' || amostra === 'grade-cobertura') return <PreviaMeses />
+  if (amostra === 'meses' || amostra === 'historico-incompleto' || amostra === 'grade-cobertura'
+    || amostra === 'continuidade-saldo') return <PreviaMeses />
   const semTransacoes = amostra === 'sem-transacoes'
   const documentoFicticio: DocumentoSalvo = {
     id: 'documento-ficticio', bank: 'nubank', doc_type: 'extrato',
@@ -595,6 +607,11 @@ function PreviaMeses() {
     doc('set-mp', 'mercadopago', 'fatura', '2026-09-16'), doc('set-br', 'bradesco', 'extrato', '2026-09-30'),
     doc('set-bf', 'bradesco', 'fatura', '2026-09-10'), doc('ago-nu', 'nubank', 'fatura', '2026-08-20'),
   ]
+  const continuidade = params.get('amostra') === 'continuidade-saldo'
+  if (continuidade) {
+    documentos[1] = { ...documentos[1], start_balance_cents: 230000 }
+    documentos[4] = { ...documentos[4], end_balance_cents: 234000 }
+  }
   const historicoIncompleto = params.get('amostra') === 'historico-incompleto'
   if (params.get('amostra') === 'grade-cobertura') documentos[1] = {
     ...documentos[1], coverage_start: undefined, coverage_end: undefined,
@@ -608,7 +625,8 @@ function PreviaMeses() {
   const contagem = new Map(documentos.map((d, i) => [d.id, { qtd: 10 + i, totalCents: 82076 + i * 41500 }]))
   return (
     <div className="mx-auto max-w-3xl">
-      <ConteudoDocumentos onMudou={() => {}} contagem={contagem} carregarDocumentos={async () => documentos}
+      <ConteudoDocumentos onMudou={() => {}} contagem={continuidade ? new Map() : contagem} carregarDocumentos={async () => documentos}
+        transacoes={continuidade ? [] : undefined}
         revisaoHabilitada={historicoIncompleto}
         filtro={{ valores: lerFiltrosDocumentos(params), alterar: (mudanca) => {
           const proximos = new URLSearchParams(params)
@@ -700,7 +718,7 @@ const historicoPrevia = amostraPrevia === 'comprovantes' ? [
         amount_cents: 2000 + (i % 19) * 400, category_slug: 'supermercado',
       })
     })
-  : amostraPrevia === 'caixa-com-cartao' ? [
+  : amostraPrevia === 'caixa-com-cartao' || amostraPrevia === 'continuidade-saldo' ? [
   tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-01',
     bank: 'nubank', doc_type: 'extrato', competencia: '2026-07', kind: 'income', description: 'SALARIO', amount_cents: -300000 }),
   tx({ account_id: caixaExemplo.account_id, document_id: caixaExemplo.id, date: '2026-07-10',
@@ -737,6 +755,12 @@ const historicoPrevia = amostraPrevia === 'comprovantes' ? [
 
 const saldosPrevia = amostraPrevia === 'comprovantes' ? comprovantesExemplo
   : amostraPrevia === 'caixa-com-cartao' ? [caixaExemplo, faturaExemplo]
+  : amostraPrevia === 'continuidade-saldo' ? [
+    { ...caixaExemplo, filename: 'extrato-julho.pdf' },
+    { ...caixaExemplo, id: 'extrato-junho', filename: 'extrato-junho.pdf',
+      period_start: '2026-06-01', period_end: '2026-06-30', start_balance_cents: null, end_balance_cents: 104000 },
+    faturaExemplo,
+  ]
   : amostraPrevia === 'recorrencias-conferencia' ? [caixaExemplo]
   : amostraComparacao ? competenciasPrevia.map((competencia, i) => {
   const [ano, mes] = competencia.split('-').map(Number)
@@ -771,7 +795,7 @@ createRoot(document.getElementById('root')!).render(
     <IdiomaProvider>
       {/* O donut navega para /lancamentos no clique: sem Router ele derruba
           a folha inteira na montagem. */}
-      <MemoryRouter initialEntries={[`/${window.location.search}`]}>
+      <MemoryRouter initialEntries={[`/${window.location.search}${window.location.hash}`]}>
         {/* `EditarCompra` chama `useDados`, que lança fora do provider. As
             sementes existem para isto: o provider de verdade, sem banco. */}
         <DadosProvider sementes={historicoPrevia} sementesSaldo={saldosPrevia}>

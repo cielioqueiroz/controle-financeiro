@@ -53,12 +53,13 @@ vi.mock('../persist/documentos', () => ({ puxarSaldos: vi.fn(() => Promise.resol
 
 import { puxarTudo } from '../persist/puxar'
 import { salvarDocumento } from '../aplicacao/comandos/importacao'
+import { lerBytes, PdfCorrompidoError } from '../domain/pdf/load'
 
 /** A superfície mínima: importa e grava, como a página de importação faz. */
 const pdf = (nome: string) => new File(['x'], nome, { type: 'application/pdf' })
 
 function Gatilho() {
-  const { importar, salvar, limpar, cancelarFila, estado, progresso } = useImportacao()
+  const { importar, salvar, limpar, cancelarFila, descartarFalha, estado, progresso, resumoDaImportacao } = useImportacao()
   const { carregando, todas } = useDados()
   return (
     <div>
@@ -76,6 +77,8 @@ function Gatilho() {
       <button onClick={() => salvar()}>gravar</button>
       <button onClick={() => limpar()}>descartar</button>
       <button onClick={() => cancelarFila()}>cancelar fila</button>
+      <button onClick={() => descartarFalha()}>seguir após falha</button>
+      <span data-testid="resumo">{JSON.stringify(resumoDaImportacao)}</span>
       <span data-testid="fase">{estado.fase}</span>
       <span data-testid="progresso">{progresso ? `${progresso.atual}/${progresso.total}` : '-'}</span>
       <span data-testid="carregando">{String(carregando)}</span>
@@ -229,6 +232,31 @@ describe('a fila: varios arquivos de uma vez', () => {
     await waitFor(() => expect(puxarTudo).toHaveBeenCalledTimes(4))
   })
 
+  it('separa o arquivo salvo, o repetido e a falha no fim da leva', async () => {
+    vi.mocked(salvarDocumento)
+      .mockResolvedValueOnce({ status: 'salvo', documentId: 'doc-a', inseridas: 21, jaExistiam: 0 })
+      .mockResolvedValueOnce({ status: 'documento-duplicado', importadoEm: '2026-10-16T12:00:00Z' })
+    vi.mocked(lerBytes)
+      .mockResolvedValueOnce(new ArrayBuffer(8))
+      .mockResolvedValueOnce(new ArrayBuffer(8))
+      .mockRejectedValueOnce(new PdfCorrompidoError())
+    const user = userEvent.setup()
+    montar()
+    await user.click(screen.getByRole('button', { name: 'importar tres' }))
+    await waitFor(() => expect(screen.getByTestId('fase')).toHaveTextContent('pronto'))
+    await user.click(screen.getByRole('button', { name: 'gravar' }))
+    await waitFor(() => expect(screen.getByTestId('progresso')).toHaveTextContent('2/3'))
+    await user.click(screen.getByRole('button', { name: 'gravar' }))
+    await waitFor(() => expect(screen.getByTestId('fase')).toHaveTextContent('falhou'))
+    await user.click(screen.getByRole('button', { name: 'seguir após falha' }))
+
+    expect(JSON.parse(screen.getByTestId('resumo').textContent ?? 'null')).toMatchObject([
+      { nome: 'a.pdf', estado: 'salvo', documentoId: 'doc-a' },
+      { nome: 'b.pdf', estado: 'existente' },
+      { nome: 'c.pdf', estado: 'falhou' },
+    ])
+  })
+
   // Descartar nao e abandonar: quem viu que o terceiro documento estava
   // errado ainda quer os outros dois.
   it('descartar tambem avanca a fila', async () => {
@@ -251,6 +279,11 @@ describe('a fila: varios arquivos de uma vez', () => {
     await user.click(screen.getByRole('button', { name: 'cancelar fila' }))
     await waitFor(() => expect(screen.getByTestId('progresso')).toHaveTextContent('-'))
     expect(screen.getByTestId('fase')).toHaveTextContent('vazio')
+    expect(JSON.parse(screen.getByTestId('resumo').textContent ?? 'null')).toMatchObject([
+      { nome: 'a.pdf', estado: 'ignorado' },
+      { nome: 'b.pdf', estado: 'pendente' },
+      { nome: 'c.pdf', estado: 'pendente' },
+    ])
     expect(salvarDocumento).not.toHaveBeenCalled()
   })
 

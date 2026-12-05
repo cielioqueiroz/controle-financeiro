@@ -1,7 +1,7 @@
 # Retomada — Capital Financeiro
 
 Roteiro para quem pega o projeto sem o contexto das conversas anteriores (outro
-agente, outro editor, ou o dono daqui a semanas). Atualizado em **03/12/2026**.
+agente, outro editor, ou o dono daqui a semanas). Atualizado em **04/12/2026**.
 O histórico completo, com o porquê de cada decisão, está em
 [`ESTADO-ATUAL.md`](./ESTADO-ATUAL.md); as regras de código, em
 [`../AGENTS.md`](../AGENTS.md); os nomes do domínio, em
@@ -35,7 +35,19 @@ O histórico completo, com o porquê de cada decisão, está em
 - Teste de domínio PRIMEIRO, reproduzindo o caso; depois mutação para provar que o
   teste pega o defeito.
 
-## Estado em 03/12/2026
+## Estado em 04/12/2026
+
+- O Painel abre no modo Essencial e permite expandir a análise no modo
+  Completo. A escolha é local ao aparelho e ao perfil.
+- Faturas e Minha situação financeira mostram a continuidade de saldo entre
+  extratos da mesma conta, com datas e acesso aos documentos usados.
+- O Fechamento do mês reúne as pendências por banco e conta. O Painel abre
+  a mesma competência, e a importação em lote mostra quanto foi salvo e o
+  resultado de cada arquivo, incluindo os que ficaram sem processamento.
+- As próximas entregas estão no
+  [plano de melhorias](superpowers/plans/2026-12-04-melhorias-capital-financeiro.md).
+
+## Entregas anteriores
 
 - O #94 passou a pedir login em novas aberturas do site, inclusive depois
   de fechar e reabrir o navegador no mesmo perfil. A recarga da aba

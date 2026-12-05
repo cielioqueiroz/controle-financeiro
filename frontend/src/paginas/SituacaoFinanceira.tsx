@@ -24,9 +24,10 @@ import { SaldoImportado } from '../ui/SaldoImportado'
 import { TransacoesDoMes } from '../ui/TransacoesDoMes'
 import { Cartao } from '../ui/Cartao'
 import { VariacaoEmReais } from '../ui/VariacaoEmReais'
-import { caixaSemanal } from '../domain/caixa-semanal'
+import { caixaSemanal, conferirSaldosEntreExtratos } from '../domain/caixa-semanal'
 import { intervaloDeclarado } from '../domain/cobertura'
 import { CaixaSemanal } from '../ui/CaixaSemanal'
+import { ConferenciaEntreExtratos } from '../ui/ConferenciaEntreExtratos'
 
 const rotuloComparacao = {
   disponivel: 'situacao.comparacaoDisponivel',
@@ -107,6 +108,11 @@ export function SituacaoFinanceira() {
     () => mesDoCaixa ? caixaSemanal(historico, docsDoRecorte, mesDoCaixa) : [],
     [historico, docsDoRecorte, mesDoCaixa],
   )
+  const conferencias = useMemo(
+    () => mesDoCaixa && !errosParciais.saldos ? conferirSaldosEntreExtratos(visiveis, docsDoRecorte, mesDoCaixa) : [],
+    [visiveis, docsDoRecorte, mesDoCaixa, errosParciais.saldos],
+  )
+  const conferenciaDeSaldo = <ConferenciaEntreExtratos contas={conferencias} className="cartao px-4 sm:px-5" />
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
 
@@ -159,7 +165,12 @@ export function SituacaoFinanceira() {
       ) : erro ? (
         <ErroCarregar mensagem={t(erro)} onTentar={recarregar} />
       ) : !relatorio || !resumo ? (
-        caixa.length ? <CaixaSemanal contas={caixa} competencia={mesDoCaixa} /> : (
+        caixa.length ? (
+          <>
+            <CaixaSemanal contas={caixa} competencia={mesDoCaixa} />
+            {conferenciaDeSaldo}
+          </>
+        ) : (
           <EstadoVazio titulo={t('estado.vazioTitulo')} descricao={t('situacao.semDados')}
             acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>} />
         )
@@ -291,6 +302,7 @@ export function SituacaoFinanceira() {
           </Cartao>
 
           {!errosParciais.saldos && <CaixaSemanal contas={caixa} competencia={mesDoCaixa} />}
+          {conferenciaDeSaldo}
 
           <Cartao className="cartao-grafico">
             <div className="flex flex-wrap items-baseline justify-between gap-3">

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { sessaoAindaVale } from './sessao-remota'
+import { sessaoAindaVale, usuarioDaSessao } from './sessao-remota'
 
 /** A pergunta que o SDK não sabe responder.
  *
@@ -74,5 +74,12 @@ describe('sessaoAindaVale', () => {
       expect.stringContaining('/get-session'),
       expect.objectContaining({ credentials: 'include' }),
     )
+  })
+})
+
+describe('usuarioDaSessao', () => {
+  it('inclui o identificador da conta na resposta lida antes de carregar o SDK', async () => {
+    respondendo({ texto: JSON.stringify({ session: { id: 'sessao' }, user: { id: 'perfil-a', email: 'a@b.c' } }) })
+    expect(await usuarioDaSessao()).toMatchObject({ id: 'perfil-a', email: 'a@b.c' })
   })
 })

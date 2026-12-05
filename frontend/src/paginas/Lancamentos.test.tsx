@@ -147,7 +147,7 @@ describe('Lançamentos — os filtros da URL', () => {
 
     expect(await screen.findByText('Uber Trip')).toBeInTheDocument()
     expect(screen.queryByText('Drogasil')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Transação selecionada' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Transação selecionada' })).toHaveFocus())
     await userEvent.click(screen.getByRole('button', { name: 'Voltar ao recorte' }))
 
     expect(await screen.findByText('Drogasil')).toBeInTheDocument()

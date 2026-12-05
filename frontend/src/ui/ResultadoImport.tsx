@@ -142,6 +142,7 @@ export function ResultadoImport({
           )}
           <button
             onClick={onLimpar}
+            disabled={salvando}
             className="tabular inline-flex min-h-11 items-center px-1 text-xs uppercase tracking-widest text-tinta-tenue transition-colors hover:text-tinta sm:min-h-0 sm:px-0"
           >
             {t('import.limpar')} ✕
@@ -151,6 +152,7 @@ export function ResultadoImport({
           {progresso && progresso.atual < progresso.total && onCancelarFila && (
             <button
               onClick={onCancelarFila}
+              disabled={salvando}
               className="tabular inline-flex min-h-11 items-center px-1 text-xs uppercase tracking-widest text-tinta-tenue transition-colors hover:text-falha sm:min-h-0 sm:px-0"
             >
               {t('fila.cancelar')}

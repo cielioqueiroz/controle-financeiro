@@ -80,7 +80,7 @@ export async function sessaoAindaVale(): Promise<boolean | null> {
  *  A saída é que a pergunta não precisa do SDK: é um `GET /get-session` com o
  *  cookie da sessão, e o `sessaoAindaVale()` acima já a faz por `fetch` puro.
  *  Esta função devolve, do MESMO endpoint, o que a tela precisa para se
- *  desenhar inteira — nome, e-mail e se o e-mail foi confirmado.
+ *  desenhar inteira — id, nome, e-mail e se o e-mail foi confirmado.
  *
  *  ⚠️ **Não substitui o `getSession()` do SDK**, e não é isso que ela faz. O
  *  SDK ainda é quem assina as consultas com o JWT; esta função só adianta a
@@ -91,6 +91,7 @@ export async function sessaoAindaVale(): Promise<boolean | null> {
  *  rede fora não é veredito sobre a sessão, e derrubar quem está sem internet
  *  trocaria um defeito por um pior. */
 export type UsuarioRemoto = {
+  id?: string
   nome: string | null
   email: string | null
   emailVerificado?: boolean
@@ -123,10 +124,11 @@ export async function usuarioDaSessao(): Promise<UsuarioRemoto | false | null> {
 
     const s = corpo as {
       session?: unknown
-      user?: { name?: string; email?: string; emailVerified?: boolean }
+      user?: { id?: unknown; name?: string; email?: string; emailVerified?: boolean }
     }
     if (!(s.session ?? s.user)) return false
     return {
+      id: typeof s.user?.id === 'string' ? s.user.id : undefined,
       nome: s.user?.name ?? null,
       email: s.user?.email ?? null,
       emailVerificado: s.user?.emailVerified,
