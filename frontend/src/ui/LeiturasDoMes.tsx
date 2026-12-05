@@ -33,7 +33,7 @@ export function LeiturasDoMes({ competencia, competencias, transacoes, documento
   })
 
   return (
-    <section className="space-y-3">
+    <section className="space-y-3" data-prova="leituras-do-mes">
       {competencias.length > 0 && (
         <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-tinta">
           {t('leituras.competencia')}

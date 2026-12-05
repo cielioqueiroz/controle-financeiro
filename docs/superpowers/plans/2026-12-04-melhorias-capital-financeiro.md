@@ -129,9 +129,14 @@ mesmo período é necessário para ampliar a compatibilidade.
 
 ## Verificações de entrega
 
+O [PR #106](https://github.com/cielioqueiroz/controle-financeiro/pull/106)
+reuniu os itens 4 a 9. A Vercel confirmou o commit de merge no domínio
+público. As migrações 0020 e 0021 foram aplicadas preservando o histórico
+existente e as configurações da Data API.
+
 ### Cálculos e persistência
 
-- [ ] Rodar `npm run verificar` em cada entrega. Nos novos cálculos, provar os casos acima com fixtures sintéticos em centavos e confrontar totais com a composição e com o CSV ou PDF correspondente quando houver exportação.
+- [x] Rodar `npm run verificar` em cada entrega. Nos novos cálculos, provar os casos acima com fixtures sintéticos em centavos e confrontar totais com a composição e com o CSV ou PDF correspondente quando houver exportação.
 - [x] Ensaiar alterações de persistência das tarefas 6, 7 e 8 em branch do Neon quando exigirem migração. Validar RLS, versões anteriores dos registros, repetição da operação e remoção de documentos com provas compartilhadas.
 
 ### Visual e acessibilidade
