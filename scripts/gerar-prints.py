@@ -84,6 +84,8 @@ ALVOS = [
     ("print-aviso-email.png", "/demo.html", '[data-prova="aviso-email"]', 1100, abrir_confirmacao),
     ("print-bancos-contas.png", ROTA_BANCOS + "&tema=claro", CARTOES_BANCOS, 1280, abrir_bancos_desktop),
     ("print-bancos-mobile.png", ROTA_BANCOS, CARTOES_BANCOS, 375, abrir_banco),
+    ("print-resultado-e-caixa.png", "/demo.html?tela=situacao&amostra=caixa-com-cartao&mes=2026-07&tema=claro",
+     '[data-prova="leituras-do-mes"]', 1280, None),
     ("print-relatorios-evidencias.png", "/demo.html?tela=relatorios&janela=3&amostra=comparavel&tema=claro",
      DETALHE_RELATORIO, 1280, abrir_evidencia),
 ]

@@ -82,6 +82,14 @@ os meses documentados e seus comprovantes.
 
 ![Composição do Resultado em Relatórios, com um documento aberto e o atalho para consultá-lo](docs/img/print-relatorios-evidencias.png)
 
+### Resultado e caixa no mesmo mês
+
+Em **Minha situação financeira**, escolha uma competência para comparar
+o Resultado com a movimentação semanal em conta. Cada coluna abre os
+documentos que sustentam seus valores.
+
+![Resultado por competência ao lado de entradas e saídas semanais de uma conta fictícia](docs/img/print-resultado-e-caixa.png)
+
 ## O que você pode fazer
 
 | Onde | O que ver |

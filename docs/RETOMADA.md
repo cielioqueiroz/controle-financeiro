@@ -1,7 +1,7 @@
 # Retomada — Capital Financeiro
 
 Roteiro para quem pega o projeto sem o contexto das conversas anteriores (outro
-agente, outro editor, ou o dono daqui a semanas). Atualizado em **04/12/2026**.
+agente, outro editor, ou o dono daqui a semanas). Atualizado em **05/12/2026**.
 O histórico completo, com o porquê de cada decisão, está em
 [`ESTADO-ATUAL.md`](./ESTADO-ATUAL.md); as regras de código, em
 [`../AGENTS.md`](../AGENTS.md); os nomes do domínio, em
@@ -139,7 +139,13 @@ O histórico completo, com o porquê de cada decisão, está em
   pelo menu, a recarga continuou no formulário. Ver o
   [registro da validação](validacoes/2026-12-03-login-google-producao.md).
 
-## Explicação dos números e histórico
+## Entrega de 05/12/2026
+
+O PR #106 entrou na `main` no commit `dec1157`. A Vercel confirmou esse
+commit em `capital-financeiro.vercel.app`. No Neon, as migrações 0020 e 0021
+foram aplicadas em uma transação, preservando as 684 transações e as
+11 quitações existentes. O cache da Data API foi atualizado com a mesma
+configuração.
 
 - Relatórios abre a variação do Gasto real em centavos por categoria quando as
   duas janelas são comparáveis. Os dois lados usam o mesmo critério de gastos
@@ -156,15 +162,13 @@ O histórico completo, com o porquê de cada decisão, está em
 - A revisão de estornos mostra cobrado, devolvido e líquido. As datas e
   competências registradas continuam sustentando os Relatórios.
 - A prévia de regras preserva correções manuais e exige nova confirmação
-  quando a versão do histórico muda. As migrações 0020 e 0021 foram
-  ensaiadas em uma branch derivada da produção.
+  quando a versão do histórico muda.
 
 ## Fila de trabalho
 
 - A busca de 05/12/2026 nas pastas locais de extratos de junho a outubro não
   encontrou OFX ou QFX. Ampliar o piloto OFX quando houver pares reais
-  PDF/OFX anonimizados da
-  mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
+  PDF/OFX anonimizados da mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local
   `npm run --silent conferir:ofx` compara um PDF e um OFX sem gravar arquivos
   nem enviar dados bancários.

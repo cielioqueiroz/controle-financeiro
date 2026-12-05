@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import type { DocDoPainel, TransacaoSalva } from '../aplicacao/consultas/historico'
 import { useDinheiro } from '../dados/DiscretoProvider'
 import { rotuloPeriodo } from '../dados/periodo'
-import { temaDoBanco } from '../domain/banks'
+import { codigoDoBanco, temaDoBanco } from '../domain/banks'
 import { categoria, nomeCategoria } from '../domain/categorize/categorias'
-import { competenciasDosDocumentos } from '../domain/documentos-por-banco'
+import { competenciasDosDocumentos, documentosPorBanco } from '../domain/documentos-por-banco'
 import { resumirAno } from '../domain/resumo-anual'
 import { useT } from '../i18n/IdiomaProvider'
 import { Cartao } from './Cartao'
@@ -37,6 +37,7 @@ export function ResumoAnual({ transacoes, documentos, ano, onAno }: Props) {
   const selecionado = ano && anos.includes(ano) ? ano : anos[0]
   const resumo = useMemo(() => selecionado ? resumirAno(transacoes, documentos, Number(selecionado)) : null, [transacoes, documentos, selecionado])
   if (!resumo) return null
+  const contasDosBancos = documentosPorBanco(documentos, resumo.intervalo?.fim ?? `${selecionado}-12`, `${selecionado}-12`)
 
   function provas(ids: string[]) {
     const selecionados = new Set(ids)
@@ -94,12 +95,17 @@ export function ResumoAnual({ transacoes, documentos, ano, onAno }: Props) {
           <section>
             <h4 className="rotulo">{t('anual.cobertura')}</h4>
             <ul className="mt-2 divide-y divide-borda">
-              {resumo.cobertura.map((fonte) => (
-                <li key={JSON.stringify([fonte.bank, fonte.tipo, fonte.conta])} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
-                  <span>{temaDoBanco(fonte.bank).nome} · {t(fonte.tipo === 'fatura' ? 'doc.fatura' : 'doc.extrato')}</span>
-                  <span className="text-tinta-fraca">{t('anual.mesesPorFonte', { n: fonte.meses.filter((item) => item.documentos.length).length })}</span>
-                </li>
-              ))}
+              {resumo.cobertura.map((fonte) => {
+                const contas = contasDosBancos.get(codigoDoBanco(fonte.bank))?.filter((grupo) => grupo.tipo === fonte.tipo && grupo.conta)
+                const indice = contas?.findIndex((grupo) => grupo.conta === fonte.conta) ?? -1
+                const conta = indice >= 0 ? t('cobertura.conta', { n: indice + 1 }) : t('cobertura.contaDesconhecida')
+                return (
+                  <li key={JSON.stringify([fonte.bank, fonte.tipo, fonte.conta])} className="flex flex-wrap justify-between gap-x-3 py-2 text-sm">
+                    <span>{temaDoBanco(fonte.bank).nome} · {t(fonte.tipo === 'fatura' ? 'doc.fatura' : 'doc.extrato')} · {conta}</span>
+                    <span className="text-tinta-fraca">{t('anual.mesesPorFonte', { n: fonte.meses.filter((item) => item.documentos.length).length })}</span>
+                  </li>
+                )
+              })}
             </ul>
             <Link className="acao-painel mt-2" to={`/faturas?competencia=${resumo.intervalo?.fim ?? `${selecionado}-12`}`}>{t('variacao.cobertura')}</Link>
           </section>
