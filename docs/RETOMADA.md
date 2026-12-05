@@ -164,6 +164,10 @@ configuração.
 - A prévia de regras preserva correções manuais e exige nova confirmação
   quando a versão do histórico muda.
 
+- Os cartões dos bancos mostram as contas a partir da primeira competência
+  documentada. A grade de cobertura mantém as competências anteriores para
+  explicar o histórico.
+
 ## Fila de trabalho
 
 - A busca de 05/12/2026 nas pastas locais de extratos de junho a outubro não
@@ -171,7 +175,9 @@ configuração.
   PDF/OFX anonimizados da mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local
   `npm run --silent conferir:ofx` compara um PDF e um OFX sem gravar arquivos
-  nem enviar dados bancários.
+  nem enviar dados bancários. A opção `--ensaio-bb` compara o mesmo recorte
+  para o Banco do Brasil. A prova usa OFX sintético e o PDF anonimizado da
+  suíte. O suporte no aplicativo depende do par real.
 
 ## Rotina de verificação
 

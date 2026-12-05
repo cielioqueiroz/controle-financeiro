@@ -169,17 +169,18 @@ export function parseBBExtrato(lines: Line[]): ParseResult {
   }
 
   const { agency, number, holder } = conta(lines)
+  const periodoDeclarado = periodo(lines)
+  const balance = saldoInicial != null && saldoFinal != null ? { initial: saldoInicial, final: saldoFinal } : null
 
   return {
     transactions,
     declaredTotal: null,
     declaredIncome: null,
     declaredExpense: null,
-    balance:
-      saldoInicial != null && saldoFinal != null
-        ? { initial: saldoInicial, final: saldoFinal }
-        : null,
-    period: periodo(lines),
+    balance,
+    period: periodoDeclarado,
+    declaredCoverage: periodoDeclarado,
+    declaredOpeningBalance: balance?.initial ?? null,
     account: {
       bank: 'bb',
       type: 'checking',

@@ -40,9 +40,9 @@ function ocorrencias(extrato: ParseResult, recorte: Recorte, conta: string) {
 
 /** Compara as ocorrências no recorte comum e os saldos da mesma data.
  *  As chaves e os valores financeiros ficam em memória. */
-export function conferirParOfx(pdf: ParseResult, ofx: ParseResult): Resultado {
+export function conferirParOfx(pdf: ParseResult, ofx: ParseResult, banco: 'bradesco' | 'bb' = 'bradesco'): Resultado {
   if (pdf.formato === 'ofx' || ofx.formato !== 'ofx'
-    || [pdf, ofx].some(({ account }) => account.bank !== 'bradesco' || account.type !== 'checking')) {
+    || [pdf, ofx].some(({ account }) => account.bank !== banco || account.type !== 'checking')) {
     return { status: 'fora-do-piloto' }
   }
   const { number, agency } = pdf.account

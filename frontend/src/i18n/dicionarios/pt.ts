@@ -698,6 +698,7 @@ export const pt = {
   'bancos.abrirExtrato': 'Abrir extrato',
   'bancos.lacuna1': '1 lacuna de cobertura',
   'bancos.lacunaN': '{n} lacunas de cobertura',
+  'bancos.semContasNaCompetencia': 'Nenhuma conta identificada até esta competência.',
   'bancos.semCompetencia': 'Documentos sem competência',
   'bancos.fechamentoForaDaCompetencia': 'O fechamento deste extrato está fora desta competência.',
   'bancos.totalFatura': 'Total declarado',

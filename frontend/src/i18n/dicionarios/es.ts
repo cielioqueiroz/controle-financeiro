@@ -682,6 +682,7 @@ export const es: Dicionario = {
   'bancos.abrirExtrato': 'Abrir extracto',
   'bancos.lacuna1': '1 falta de cobertura',
   'bancos.lacunaN': '{n} faltas de cobertura',
+  'bancos.semContasNaCompetencia': 'Ninguna cuenta identificada hasta este mes.',
   'bancos.semCompetencia': 'Documentos sin mes de referencia',
   'bancos.fechamentoForaDaCompetencia': 'Este extracto cierra fuera del mes seleccionado.',
   'bancos.totalFatura': 'Total declarado',
