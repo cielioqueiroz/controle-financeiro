@@ -139,9 +139,31 @@ O histórico completo, com o porquê de cada decisão, está em
   pelo menu, a recarga continuou no formulário. Ver o
   [registro da validação](validacoes/2026-12-03-login-google-producao.md).
 
+## Explicação dos números e histórico
+
+- Relatórios abre a variação do Gasto real em centavos por categoria quando as
+  duas janelas são comparáveis. Os dois lados usam o mesmo critério de gastos
+  atípicos e mostram as transações e os comprovantes.
+- Minha situação financeira mostra Resultado por competência e movimentação por
+  conta na mesma seleção mensal. O caixa segue a data do extrato.
+- Faturas e Lançamentos guardam favoritos no perfil local. A URL recebe os
+  filtros ao abrir um favorito de período fixo ou atual.
+- O resumo anual em Relatórios distingue ausência, cobertura parcial e meses
+  documentados sem movimentação. O ano selecionado fica na URL.
+
+- No fechamento, a revisão de vínculos mostra as opções comprovadas e o
+  efeito no Resultado. Desfazer ou perder uma prova atualiza o vínculo.
+- A revisão de estornos mostra cobrado, devolvido e líquido. As datas e
+  competências registradas continuam sustentando os Relatórios.
+- A prévia de regras preserva correções manuais e exige nova confirmação
+  quando a versão do histórico muda. As migrações 0020 e 0021 foram
+  ensaiadas em uma branch derivada da produção.
+
 ## Fila de trabalho
 
-- Ampliar o piloto OFX quando houver pares reais PDF/OFX anonimizados da
+- A busca de 05/12/2026 nas pastas locais de extratos de junho a outubro não
+  encontrou OFX ou QFX. Ampliar o piloto OFX quando houver pares reais
+  PDF/OFX anonimizados da
   mesma conta e período. A prova inicial de equivalência OFX/PDF usa um
   par sintético e cobre as duas ordens de importação. O comando local
   `npm run --silent conferir:ofx` compara um PDF e um OFX sem gravar arquivos

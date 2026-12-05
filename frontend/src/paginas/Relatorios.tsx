@@ -27,6 +27,9 @@ import { MesesRelatorio } from '../ui/MesesRelatorio'
 import { DetalheRelatorio } from '../ui/DetalheRelatorio'
 import { DetalheGasto } from '../ui/DetalheGasto'
 import { VariacaoEmReais } from '../ui/VariacaoEmReais'
+import { ResumoAnual } from '../ui/ResumoAnual'
+import { VariacaoGastoPorCategoria } from '../ui/VariacaoGastoPorCategoria'
+import { variacaoGastoPorCategoria } from '../domain/variacao-gasto'
 import { categoria, nomeCategoria } from '../domain/categorize/categorias'
 import { normalizeMerchant } from '../domain/normalize/merchant'
 import { caixaDeTitulo, nomeExibido } from '../domain/normalize/descricao'
@@ -130,12 +133,18 @@ export function Relatorios() {
   const maiores = useMemo(() => maioresSaidas(txs, 6), [txs])
   const estabelecimentos = useMemo(() => porEstabelecimento(txs, 5), [txs])
   const fluxo = useMemo(() => fluxoDoPeriodo(txs), [txs])
-  /** O mesmo `?atipicos=fora` do Painel, mas aqui só o donut obedece. O
-   *  fluxo do período promete que o "Sobrou" é o Resultado, e a compra
-   *  atípica é dinheiro que saiu de verdade; despesas e maiores saídas
-   *  também continuam com ela. */
+  // O donut e a variação por categoria usam o mesmo critério de gastos atípicos.
   const atipicos = useMemo(() => gastosAtipicos(txs, todas ?? []), [txs, todas])
-  const semAtipicos = search.get('atipicos') === 'fora' && atipicos.length > 0
+  const atipicosAnteriores = useMemo(() => relatorio?.comparavel
+    ? gastosAtipicos(relatorio.anterior.transacoes, todas ?? []) : [], [relatorio, todas])
+  const podeFiltrarAtipicos = atipicos.length > 0 || atipicosAnteriores.length > 0
+  const semAtipicos = search.get('atipicos') === 'fora' && podeFiltrarAtipicos
+  const variacaoPorCategoria = useMemo(() => {
+    if (!relatorio?.comparavel) return null
+    const ids = new Set(semAtipicos ? [...atipicos, ...atipicosAnteriores].map((tx) => tx.id) : [])
+    return variacaoGastoPorCategoria(txs.filter((tx) => !ids.has(tx.id)), relatorio.anterior.transacoes.filter((tx) => !ids.has(tx.id)))
+  }, [relatorio, txs, semAtipicos, atipicos, atipicosAnteriores])
+  const nomesDosDocumentos = useMemo(() => new Map(docsDoRecorte.flatMap((doc) => doc.filename ? [[doc.id, doc.filename] as const] : [])), [docsDoRecorte])
   const resumoDoDonut = useMemo(() => {
     if (!semAtipicos) return resumo
     const ids = new Set(atipicos.map((tx) => tx.id))
@@ -189,6 +198,12 @@ export function Relatorios() {
     setFiltros({ periodo: 'mes', ref: new Date(ano, (mes ?? 1) - 1, 1) })
   }
 
+  const resumoAnual = <ResumoAnual transacoes={historico} documentos={docsDoRecorte} ano={search.get('ano')}
+    onAno={(ano) => {
+      const proxima = semDetalhe()
+      proxima.set('ano', ano)
+      setSearch(proxima, { replace: true })
+    }} />
   const cartoesDosBancos = <CartoesDosBancos documentos={docsDoRecorte} competencia={compAtiva} competencias={competencias}
     onSelecionarCompetencia={selecionarMes} className="cartao screen-only p-4 sm:p-5" />
 
@@ -233,6 +248,7 @@ export function Relatorios() {
             acao={<Link to="/importar" className="acao-painel">{t('dash.importar')}</Link>}
           />
           {cartoesDosBancos}
+          {resumoAnual}
         </>
       ) : (
         <>
@@ -240,7 +256,10 @@ export function Relatorios() {
             <Procedencia txs={txs} periodo={intervalo} />
             {avisoComparacao && (
               <p role="note" className="-mt-2 rounded-md border-s-2 border-ressalva bg-afundado px-3 py-2 text-sm text-tinta-fraca">
-                {avisoComparacao}
+                {avisoComparacao}{' '}
+                <Link to={`/faturas?competencia=${encodeURIComponent(relatorio.atual.fim)}`} className="inline-flex min-h-11 items-center text-marca underline">
+                  {t('variacao.cobertura')}
+                </Link>
               </p>
             )}
           </div>
@@ -269,6 +288,9 @@ export function Relatorios() {
               </p>
               <DetalheGasto consumoCents={resumo.consumoCents} dividasCents={resumo.dividasCents} />
               {botaoComposicao('gasto')}
+              {variacaoPorCategoria && (
+                <a href="#variacao-gasto" className="acao-painel">{t('variacao.titulo')}</a>
+              )}
             </Cartao>
             <Cartao as="article" className="col-span-2 xl:col-span-1">
               <h3 className="rotulo">{t('relatorios.taxaEconomia')}</h3>
@@ -284,6 +306,16 @@ export function Relatorios() {
             descricao={numeroSelecionado ? t(NUMEROS[numeroSelecionado].descricao) : detalhe.tipo === 'banco' ? t('dash.composicaoEntradas') : undefined}
             onFechar={fecharDetalhe} onVerDocumento={abrirDocumento} />}
 
+          {variacaoPorCategoria && (
+            <Cartao>
+              <details id="variacao-gasto" open>
+                <summary className="min-h-11 cursor-pointer py-2 font-semibold">{t('variacao.titulo')}</summary>
+                <VariacaoGastoPorCategoria variacao={variacaoPorCategoria} atual={intervalo}
+                  anterior={`${rotuloMes(relatorio.anterior.inicio)} — ${rotuloMes(relatorio.anterior.fim)}`}
+                  semAtipicos={semAtipicos} documentos={nomesDosDocumentos} />
+              </details>
+            </Cartao>
+          )}
           <MesesRelatorio atual={relatorio.atual} anterior={relatorio.anterior} comparacao={relatorio.comparacao}
             foraDaJanela={relatorio.foraDaJanela} mostrarMensagemComparacao={!avisoComparacao} />
 
@@ -293,6 +325,7 @@ export function Relatorios() {
           </Cartao>
 
           {cartoesDosBancos}
+          {resumoAnual}
 
           {fluxo && (
             <Cartao className="cartao-grafico">
@@ -303,7 +336,7 @@ export function Relatorios() {
             </Cartao>
           )}
 
-          {atipicos.length > 0 && (
+          {podeFiltrarAtipicos && (
             <div className="screen-only flex flex-wrap items-center gap-x-4 gap-y-2" data-prova="atipicos">
               <button
                 type="button"
@@ -315,15 +348,15 @@ export function Relatorios() {
                 {t('atipicos.sem')}
               </button>
               <p className="min-w-0 basis-60 flex-1 text-xs leading-relaxed text-tinta-fraca">
-                {t(
+                {atipicos.length > 0 ? t(
                   semAtipicos
-                    ? atipicos.length === 1 ? 'atipicos.foraDonut1' : 'atipicos.foraDonutN'
+                    ? atipicos.length === 1 ? 'variacao.atipicoFora' : 'variacao.atipicosFora'
                     : atipicos.length === 1 ? 'atipicos.dentro1' : 'atipicos.dentroN',
                   {
                     n: atipicos.length,
                     valor: dinheiro(atipicos.reduce((soma, tx) => soma + tx.amount_cents, 0)),
                   },
-                )}{' '}
+                ) : t('variacao.atipicosAnteriores')}{' '}
                 {t('atipicos.criterio')}
               </p>
             </div>

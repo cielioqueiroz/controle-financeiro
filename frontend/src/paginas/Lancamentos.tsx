@@ -6,21 +6,25 @@ import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { useRecorte } from '../dados/useRecorte'
 import { useDados } from '../dados/DadosProvider'
 import { BarraFiltros } from '../ui/BarraFiltros'
+import { FiltrosFavoritos } from '../ui/FiltrosFavoritos'
+import { escreverFiltros } from '../dados/filtros'
 import { ListaTransacoes, type VistaTransacoes } from '../ui/listas/ListaTransacoes'
 import { LinhaTransacao } from '../ui/listas/LinhaTransacao'
 import { ComprovantesTransacao } from '../ui/listas/ComprovantesTransacao'
 import { EditarCompra } from '../ui/EditarCompra'
+import { RevisaoDeVinculos } from '../ui/RevisaoDeVinculos'
 import { ErroCarregar } from '../ui/ErroCarregar'
 import { useT } from '../i18n/IdiomaProvider'
 
 type Props = {
+  perfilId?: string
   onAprendeu?: () => void
 }
 
 /** As três vistas do histórico, que antes dividiam a tela do painel com os
  *  gráficos. Aqui elas têm a largura inteira — que é o que uma tabela de
  *  lançamentos precisa e o que a coluna estreita do painel não dava. */
-export function Lancamentos({ onAprendeu }: Props) {
+export function Lancamentos({ onAprendeu, perfilId }: Props) {
   const { t } = useT()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -35,7 +39,7 @@ export function Lancamentos({ onAprendeu }: Props) {
     ? vistaNaUrl
     : documentoId || filtros.categoria || filtros.busca ? 'todos' : 'categoria'
   const [editando, setEditando] = useState<TransacaoSalva | null>(null)
-  const { todas, recarregar, aplicarEdicao } = useDados()
+  const { todas, docsSaldo, recarregar, aplicarEdicao } = useDados()
   const selecionada = transacaoId ? todas?.find((tx) => tx.id === transacaoId) : undefined
   const transacoesDoDocumento = useMemo(
     () => documentoId ? (todas ?? []).filter((tx) => provasDaTransacao(tx).includes(documentoId)) : null,
@@ -94,7 +98,11 @@ export function Lancamentos({ onAprendeu }: Props) {
 
   return (
     <div className="mt-6">
-      {!transacaoId && !documentoId && <BarraFiltros />}
+      {!transacaoId && !documentoId && <>
+        <BarraFiltros />
+        <FiltrosFavoritos key={perfilId} rota="/lancamentos" perfilId={perfilId}
+          referencia={new URLSearchParams(escreverFiltros(filtros)).get('ref')} />
+      </>}
 
       <div className="cartao">
         {carregando ? (
@@ -117,6 +125,9 @@ export function Lancamentos({ onAprendeu }: Props) {
                   <LinhaTransacao t={selecionada} onEditar={setEditando} mostrarCategoria />
                 </ul>
                 <ComprovantesTransacao transacao={selecionada} enderecoDocumento={enderecoDocumento} />
+                {todas && <div className="px-4 pb-4">
+                  <RevisaoDeVinculos transacaoId={selecionada.id} transacoes={todas} documentos={docsSaldo} onMudou={recarregar} />
+                </div>}
               </>
             ) : (
               <p role="status" className="px-6 py-10 text-center text-sm text-tinta-fraca">

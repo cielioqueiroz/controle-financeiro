@@ -133,6 +133,9 @@ fica como `compra` com valor negativo (`expense` depois de salvo), abate o gasto
 da categoria e entra no "Total a pagar" com o sinal dele. Como `entrada`, inflaria
 o gasto real e as entradas ao mesmo tempo — foi o defeito do Bradesco e do
 Mercado Pago até 2026-10-30, corrigido no histórico pela migração `0012`.
+No extrato, uma descrição explícita de estorno pode sustentar a associação
+à transação original da mesma conta. A associação conserva a natureza e a
+competência importadas, e mostra o líquido da compra na revisão.
 _Evitar_: reembolso, devolução, crédito (sozinho)
 
 **Vínculo**:

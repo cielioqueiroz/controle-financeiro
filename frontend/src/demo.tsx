@@ -39,6 +39,10 @@ import { Cartao } from './ui/Cartao'
 import { ResultadoImport } from './ui/ResultadoImport'
 import { DocumentoImportado } from './ui/DocumentoImportado'
 import { ConferenciaVinculos } from './ui/ConferenciaVinculos'
+import { RevisaoDeVinculos } from './ui/RevisaoDeVinculos'
+import { FormularioRegra } from './ui/FormularioRegra'
+import { categoria } from './domain/categorize/categorias'
+import type { RevisoesVinculosLidas } from './aplicacao/consultas/revisoes-vinculos'
 import { ConteudoDocumentos, DocumentoNaoEncontrado } from './ui/Documentos'
 import { aplicarFiltrosDocumentos, lerFiltrosDocumentos } from './ui/filtros-documentos'
 import { AvisoDadosParciais } from './ui/AvisoDadosParciais'
@@ -468,6 +472,8 @@ function Previa() {
             ]} />
           </div>
         )
+        : tela === 'revisao-vinculos' ? <PreviaRevisaoVinculos />
+        : tela === 'previa-regra' ? <PreviaRegra />
         : tela === 'documentos' ? <PreviaDocumento />
         : tela === 'lancamentos' ? <Lancamentos />
         : tela === 'perfil' ? (
@@ -484,6 +490,41 @@ function Previa() {
       )}
     </main>
   )
+}
+
+const documentosDaRevisao = [
+  { id: 'pix-saida', bank: 'nubank', doc_type: 'extrato', account_id: 'conta-a',
+    period_end: '2026-07-31', filename: 'extrato-julho-nubank-exemplo.pdf' },
+  { id: 'pix-entrada', bank: 'bradesco', doc_type: 'extrato', account_id: 'conta-b',
+    period_end: '2026-07-31', filename: 'extrato-julho-bradesco-exemplo.pdf' },
+]
+const transacoesDaRevisao = [
+  tx({ id: 'pix', account_id: 'conta-a', document_id: 'pix-saida', description: 'PIX ENVIADO EXEMPLO', amount_cents: 2300 }),
+  tx({ id: 'recebido-1', account_id: 'conta-b', document_id: 'pix-entrada', description: 'PIX RECEBIDO EXEMPLO A',
+    amount_cents: -2300, kind: 'income', date: '2026-07-10' }),
+  tx({ id: 'recebido-2', account_id: 'conta-b', document_id: 'pix-entrada', description: 'PIX RECEBIDO EXEMPLO B',
+    amount_cents: -2300, kind: 'income', date: '2026-07-11' }),
+]
+const carregarRevisaoExemplo = async (): Promise<RevisoesVinculosLidas> => ({
+  candidatos: ['recebido-1', 'recebido-2'].map((destino) => ({ tipo: 'transferencia', origem: 'pix', destino, cabe: true })),
+  escolhas: [],
+})
+
+function PreviaRevisaoVinculos() {
+  return <RevisaoDeVinculos transacoes={transacoesDaRevisao} documentos={documentosDaRevisao}
+    competencia="2026-07" carregarRevisoes={carregarRevisaoExemplo} onMudou={() => {}} />
+}
+
+const carregarRegraExemplo = async () => ({
+  versao: '1', regras: [], transacoes: [
+    { ...transacoesDaRevisao[0], description: 'AUTO POSTO EXEMPLO', category_slug: 'combustivel', categoria_manual: false },
+    { ...transacoesDaRevisao[1], description: 'AUTO POSTO EXEMPLO', category_slug: 'servicos', categoria_manual: true },
+  ],
+})
+
+function PreviaRegra() {
+  return <FormularioRegra categorias={[categoria('viagem')]} ocupado={false} onCancelar={() => {}}
+    onSalvar={async () => false} onHistoricoSalvo={async () => {}} carregarRecorte={carregarRegraExemplo} />
 }
 
 function PreviaConferencia() {

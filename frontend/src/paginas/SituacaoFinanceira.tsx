@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { variacaoDoPeriodo } from '../domain/agrupar'
+import { filtrar, variacaoDoPeriodo } from '../domain/agrupar'
 import { analisarTrajetoria, resultadoMensal as resultado, taxasFinanceiras } from '../domain/trajetoria'
 import { analisarRelatorio, type JanelaRelatorio } from '../domain/relatorios'
 import { nomeCategoria } from '../domain/categorize/categorias'
@@ -26,7 +26,8 @@ import { Cartao } from '../ui/Cartao'
 import { VariacaoEmReais } from '../ui/VariacaoEmReais'
 import { caixaSemanal, conferirSaldosEntreExtratos } from '../domain/caixa-semanal'
 import { intervaloDeclarado } from '../domain/cobertura'
-import { CaixaSemanal } from '../ui/CaixaSemanal'
+import { competenciasDosDocumentos } from '../domain/documentos-por-banco'
+import { LeiturasDoMes } from '../ui/LeiturasDoMes'
 import { ConferenciaEntreExtratos } from '../ui/ConferenciaEntreExtratos'
 
 const rotuloComparacao = {
@@ -88,21 +89,19 @@ export function SituacaoFinanceira() {
   const resumo = relatorio?.atual.resumo
   const resumoAnterior = relatorio?.anterior.resumo
   const saldos = useMemo(() => saldosPorConta(docsDoRecorte), [docsDoRecorte])
+  const mesesDasLeituras = useMemo(() => [...new Set([
+    ...competenciasDosDocumentos(docsDoRecorte),
+    ...historico.map((tx) => tx.competencia),
+  ])].sort(), [docsDoRecorte, historico])
+  const periodosDeExtrato = useMemo(() => docsDoRecorte.flatMap((doc) => {
+    const periodo = doc.doc_type === 'extrato' ? intervaloDeclarado(doc) : null
+    return periodo ? [periodo] : []
+  }), [docsDoRecorte])
   const mesAtivo = search.get('mes')
-  const mesSelecionado = mesAtivo && competencias.includes(mesAtivo) ? mesAtivo : null
-  const ativo = mesSelecionado ?? serie.at(-1)?.competencia ?? ''
-  const periodosDeExtrato = useMemo(
-    () => docsDoRecorte.flatMap((doc) => {
-      const periodo = doc.doc_type === 'extrato' ? intervaloDeclarado(doc) : null
-      return periodo ? [periodo] : []
-    }),
-    [docsDoRecorte],
-  )
-  const ultimoExtrato = useMemo(
-    () => periodosDeExtrato.reduce((ultimo, periodo) => periodo.fim > ultimo ? periodo.fim : ultimo, '').slice(0, 7),
-    [periodosDeExtrato],
-  )
-  const mesDoCaixa = ativo || ultimoExtrato
+  const ativo = mesAtivo && mesesDasLeituras.includes(mesAtivo)
+    ? mesAtivo : serie.at(-1)?.competencia ?? mesesDasLeituras.at(-1) ?? ''
+  const mesDoCaixa = ativo
+  const transacoesDoMes = useMemo(() => ativo ? filtrar(historico, 'mes', new Date(`${ativo}-01T12:00:00`)) : [], [historico, ativo])
   const mostrarTransacoesDoMes = serie.some((p) => p.competencia === ativo)
   const caixa = useMemo(
     () => mesDoCaixa ? caixaSemanal(historico, docsDoRecorte, mesDoCaixa) : [],
@@ -113,6 +112,8 @@ export function SituacaoFinanceira() {
     [visiveis, docsDoRecorte, mesDoCaixa, errosParciais.saldos],
   )
   const conferenciaDeSaldo = <ConferenciaEntreExtratos contas={conferencias} className="cartao px-4 sm:px-5" />
+  const leituras = <LeiturasDoMes competencia={ativo} competencias={mesesDasLeituras} transacoes={transacoesDoMes}
+    documentos={docsDoRecorte} contas={errosParciais.saldos ? [] : caixa} onSelecionar={(mes) => atualizarBusca('mes', mes)} />
   const taxaAtual = relatorio?.taxaEconomiaAtualPct ?? null
   const taxaAnterior = relatorio?.taxaEconomiaAnteriorPct ?? null
 
@@ -167,7 +168,7 @@ export function SituacaoFinanceira() {
       ) : !relatorio || !resumo ? (
         caixa.length ? (
           <>
-            <CaixaSemanal contas={caixa} competencia={mesDoCaixa} />
+            {leituras}
             {conferenciaDeSaldo}
           </>
         ) : (
@@ -301,7 +302,7 @@ export function SituacaoFinanceira() {
             {mostrarTransacoesDoMes && <TransacoesDoMes competencia={ativo} />}
           </Cartao>
 
-          {!errosParciais.saldos && <CaixaSemanal contas={caixa} competencia={mesDoCaixa} />}
+          {leituras}
           {conferenciaDeSaldo}
 
           <Cartao className="cartao-grafico">

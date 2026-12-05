@@ -107,7 +107,7 @@ describe('Minha situação financeira — histórico por competência', () => {
     }])
     abrir('?janela=3')
 
-    const caixa = await screen.findByRole('region', { name: 'Caixa semanal observado' })
+    const caixa = await screen.findByRole('region', { name: 'Movimentação em conta' })
     expect(within(caixa).queryByText('Abertura')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^jun 2026/ }))
 
@@ -118,6 +118,51 @@ describe('Minha situação financeira — histórico por competência', () => {
     expect(within(semana).getByText('Fechamento').nextElementSibling).toHaveTextContent('R$ 130,00')
     expect(within(caixa).getAllByText('Sem cobertura para a semana')).toHaveLength(4)
     expect(screen.getByLabelText('Endereço')).toHaveTextContent('mes=2026-06')
+  })
+
+  it('abre a fatura na competência da compra e os extratos na data da quitação', async () => {
+    const extrato = {
+      bank: 'nubank', account_id: 'cc', doc_type: 'extrato',
+      period_start: '2026-10-01', period_end: '2026-11-01', end_balance_cents: null,
+      declared_total: null, total_open_balance: null, next_invoice_balance: null,
+      next_close_date: null, future_installments_total: null,
+    }
+    vi.mocked(puxarSaldos).mockResolvedValueOnce([
+      { ...extrato, id: 'outubro', filename: 'extrato-outubro.pdf' },
+      { ...extrato, id: 'sobreposto', filename: 'extrato-sobreposto.pdf' },
+      { ...extrato, id: 'segunda-conta', filename: 'segunda-conta.pdf', account_id: 'cc-2' },
+      { ...extrato, id: 'fatura', filename: 'fatura-setembro.pdf', account_id: 'cartao', doc_type: 'fatura', period_end: '2026-09-14' },
+    ])
+    const pagamento = { ...tx('2026-11', 'pagamento'), date: '2026-10-01', account_id: 'cc', doc_type: 'extrato' as const,
+      document_id: 'outubro', kind: 'card_payment', amount_cents: 12000 }
+    vi.mocked(puxarTudo).mockResolvedValue([
+      { ...tx('2026-09', 'compra'), date: '2026-08-20', account_id: 'cartao', document_id: 'fatura', amount_cents: 12000 },
+      { ...pagamento, document_ids: ['outubro', 'sobreposto'] },
+      { ...pagamento, id: 'transferencia-saida', kind: 'internal_transfer', amount_cents: 3500 },
+      { ...pagamento, id: 'transferencia-entrada', account_id: 'cc-2', document_id: 'segunda-conta',
+        kind: 'internal_transfer', amount_cents: -3500 },
+    ])
+    abrir('?janela=3&mes=2026-09')
+
+    const resultado = await screen.findByRole('region', { name: 'Resultado por competência' })
+    const caixa = screen.getByRole('region', { name: 'Movimentação em conta' })
+    expect(within(resultado).getByText(/-R\$\s?120,00/)).toBeVisible()
+    await userEvent.click(within(resultado).getByText('Ver comprovantes'))
+    expect(within(resultado).getByRole('link', { name: 'fatura-setembro.pdf' })).toHaveAttribute('href', '/faturas?documento=fatura&competencia=2026-09')
+    expect(within(caixa).queryByText('Saídas')).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Competência' }), '2026-10')
+    expect(within(resultado).getByText('Nenhuma transação importada para esta competência.')).toBeVisible()
+    const saidas = within(caixa).getAllByText('Saídas').map((rotulo) => rotulo.nextElementSibling)
+    expect(saidas[0]).toHaveTextContent('R$ 155,00')
+    expect(saidas[0]).not.toHaveTextContent('R$ 275,00')
+    const entradas = within(caixa).getAllByText('Entradas').map((rotulo) => rotulo.nextElementSibling)
+    expect(entradas.some((valor) => valor?.textContent?.includes('35,00'))).toBe(true)
+    await userEvent.click(within(caixa).getAllByText('Ver comprovantes')[0])
+    expect(within(caixa).getByRole('link', { name: 'extrato-outubro.pdf' })).toHaveAttribute('href', '/faturas?documento=outubro&competencia=2026-11')
+    expect(within(caixa).getByRole('link', { name: 'extrato-sobreposto.pdf' })).toBeVisible()
+    expect(within(caixa).queryByRole('link', { name: 'fatura-setembro.pdf' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Endereço')).toHaveTextContent('mes=2026-10')
   })
 
   it('compara gastos em reais quando o intervalo anterior teve estorno líquido', async () => {

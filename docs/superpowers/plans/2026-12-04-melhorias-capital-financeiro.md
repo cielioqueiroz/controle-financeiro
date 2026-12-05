@@ -71,17 +71,17 @@ A validação direcionada cobriu a competência na URL, a correção do período
 
 **Arquivos de partida.** `domain/relatorios.ts`, `domain/agrupar.ts`, `paginas/Relatorios.tsx`, `ui/DetalheRelatorio.tsx` e testes de composição.
 
-- [ ] Usar a comparação existente de fontes e cobertura. Para cada categoria, calcular gasto atual menos gasto anterior a partir da composição de Gasto real. Considerar estornos, dívidas e a categoria residual segundo o mesmo indicador. A soma das contribuições deve igualar a diferença no total.
-- [ ] A partir do indicador de variação, abrir barras com sinal e valor, acompanhadas de lista legível no celular. Cada categoria abre os dois recortes e suas provas. Aplicar a opção de gastos atípicos igualmente aos dois lados quando essa leitura estiver ativa.
-- [ ] Aceite. Mercado +R$ 180 e Transporte −R$ 60 explicam exatamente +R$ 120. Uma categoria presente em apenas um período compõe a diferença quando ambos os períodos têm cobertura comparável. Se as fontes divergirem, o detalhamento fica indisponível com o motivo e acesso à cobertura.
+- [x] Usar a comparação existente de fontes e cobertura. Para cada categoria, calcular gasto atual menos gasto anterior a partir da composição de Gasto real. Considerar estornos, dívidas e a categoria residual segundo o mesmo indicador. A soma das contribuições deve igualar a diferença no total.
+- [x] A partir do indicador de variação, abrir barras com sinal e valor, acompanhadas de lista legível no celular. Cada categoria abre os dois recortes e suas provas. Aplicar a opção de gastos atípicos igualmente aos dois lados quando essa leitura estiver ativa.
+- [x] Aceite. Mercado +R$ 180 e Transporte −R$ 60 explicam exatamente +R$ 120. Uma categoria presente em apenas um período compõe a diferença quando ambos os períodos têm cobertura comparável. Se as fontes divergirem, o detalhamento fica indisponível com o motivo e acesso à cobertura.
 
 ### 5. Caixa e Resultado lado a lado
 
 **Arquivos de partida.** `paginas/SituacaoFinanceira.tsx`, `paginas/Relatorios.tsx`, `domain/caixa-semanal.ts` e `domain/agrupar.ts`.
 
-- [ ] Mostrar **Resultado por competência** e **Movimentação em conta** no mesmo recorte com rótulos diferentes. O primeiro usa a regra de competência e o segundo usa datas e transações comprovadas pelos extratos. Usar o escopo por conta na coluna de caixa e indicar a abrangência da coluna de Resultado.
-- [ ] Ligar os casos já identificados de compra/fatura e quitação à explicação. Marcar semanas indisponíveis no gráfico ou tabela e abrir os documentos usados em cada coluna.
-- [ ] Aceite. Uma compra de setembro com quitação em outubro aparece na competência correta do Resultado e a quitação aparece no caixa de outubro. Uma transferência comprovada impacta as movimentações das contas correspondentes e fica fora do gasto real. O mesmo pagamento aparece uma vez em cada visão aplicável.
+- [x] Mostrar **Resultado por competência** e **Movimentação em conta** no mesmo recorte com rótulos diferentes. O primeiro usa a regra de competência e o segundo usa datas e transações comprovadas pelos extratos. Usar o escopo por conta na coluna de caixa e indicar a abrangência da coluna de Resultado.
+- [x] Ligar os casos já identificados de compra/fatura e quitação à explicação. Marcar semanas indisponíveis no gráfico ou tabela e abrir os documentos usados em cada coluna.
+- [x] Aceite. Uma compra de setembro com quitação em outubro aparece na competência correta do Resultado e a quitação aparece no caixa de outubro. Uma transferência comprovada impacta as movimentações das contas correspondentes e fica fora do gasto real. O mesmo pagamento aparece uma vez em cada visão aplicável.
 
 ## Entrega C · Revisão dos vínculos
 
@@ -89,17 +89,17 @@ A validação direcionada cobriu a competência na URL, a correção do período
 
 **Arquivos de partida.** `domain/link/`, `ui/ConferenciaVinculos.tsx`, `ui/EditarCompra.tsx` e `aplicacao/comandos/transacoes.ts`.
 
-- [ ] Usar os critérios atuais para localizar uma transação com mais de um candidato plausível. Mostrar conta, data, descrição, valor, documento e efeito sobre o Resultado de cada opção. Abrir a revisão do caso a partir do fechamento.
-- [ ] Reaproveitar o ajuste atual em EditarCompra quando ele representar a operação inteira. Onde um par de transferências ou uma quitação precisar de persistência própria, validar os documentos e as transações do mesmo usuário na escrita, registrar a escolha e permitir desfazê-la. Aplicar a alteração de todas as pontas em uma transação.
-- [ ] Aceite. Duas entradas PIX iguais ficam pendentes até haver uma escolha apoiada nos comprovantes. Ao confirmar, recarregar ou reimportar, o vínculo válido permanece. Ao desfazer, voltam os valores coerentes com as transações. Se uma prova for removida, avisar se o vínculo perder sustentação.
+- [x] Usar os critérios atuais para localizar uma transação com mais de um candidato plausível. Mostrar conta, data, descrição, valor, documento e efeito sobre o Resultado de cada opção. Abrir a revisão do caso a partir do fechamento.
+- [x] Reaproveitar o ajuste atual em EditarCompra quando ele representar a operação inteira. Onde um par de transferências ou uma quitação precisar de persistência própria, validar os documentos e as transações do mesmo usuário na escrita, registrar a escolha e permitir desfazê-la. Aplicar a alteração de todas as pontas em uma transação.
+- [x] Aceite. Duas entradas PIX iguais ficam pendentes até haver uma escolha apoiada nos comprovantes. Ao confirmar, recarregar ou reimportar, o vínculo válido permanece. Ao desfazer, voltam os valores coerentes com as transações. Se uma prova for removida, avisar se o vínculo perder sustentação.
 
 ### 7. Estorno ligado à compra
 
 **Arquivos de partida.** `domain/link/`, `domain/agrupar.ts`, `ui/EditarCompra.tsx` e a fronteira de comandos de transações.
 
-- [ ] Encontrar candidatos a partir dos registros importados, usando conta ou cartão, valor, data e evidência disponível da descrição. Levar ambiguidades à revisão. Permitir confirmar a associação após visualizar a compra e o crédito.
-- [ ] Na transação, exibir **cobrado**, **devolvido** e **líquido**, com todas as datas e provas. Sustentar devoluções parciais distribuídas em mais de um documento e manter cada transação na competência original.
-- [ ] Aceite. Uma compra de R$ 120 com estornos de R$ 30 e R$ 10 mostra R$ 40 devolvidos e R$ 80 líquidos. O total do relatório mantém cada compra e cada crédito uma única vez. Estornos concorrentes, crédito acima do valor cobrado ou prova excluída entram em revisão.
+- [x] Encontrar candidatos a partir dos registros importados, usando conta ou cartão, valor, data e evidência disponível da descrição. Levar ambiguidades à revisão. Permitir confirmar a associação após visualizar a compra e o crédito.
+- [x] Na transação, exibir **cobrado**, **devolvido** e **líquido**, com todas as datas e provas. Sustentar devoluções parciais distribuídas em mais de um documento e manter cada transação na competência original.
+- [x] Aceite. Uma compra de R$ 120 com estornos de R$ 30 e R$ 10 mostra R$ 40 devolvidos e R$ 80 líquidos. O total do relatório mantém cada compra e cada crédito uma única vez. Estornos concorrentes, crédito acima do valor cobrado ou prova excluída entram em revisão.
 
 ## Entrega D · Opções e histórico
 
@@ -107,17 +107,25 @@ A validação direcionada cobriu a competência na URL, a correção do período
 
 **Arquivos de partida.** `dados/filtros.ts`, `ui/filtros-documentos.ts`, `ui/FiltrosDoHistorico.tsx`, `ui/FormularioRegra.tsx`, `domain/categorize/regras.ts` e `persist/editar.ts`.
 
-- [ ] **Filtros favoritos.** Salvar nome, rota e filtros válidos de Faturas ou Lançamentos no perfil local. Restaurar o favorito via URL. Permitir renomear e remover. Distinguir uma competência fixa, como outubro de 2026, de um filtro que acompanha o período atual.
-- [ ] **Prévia de regras.** Usar o próprio motor de categorização para calcular a quantidade de transações afetadas, uma amostra do antes e depois e as exceções manuais que seriam preservadas. Guardar a regra para novas importações pelo fluxo atual. Oferecer aplicação ao histórico com confirmação explícita.
-- [ ] Aceite. Abrir **Só extratos do Bradesco** restaura os filtros. Usar Voltar recupera o recorte anterior. A prévia de uma regra para duas transações exibe o mesmo resultado da aplicação. Se os candidatos mudarem durante a revisão, recalcular e pedir confirmação da nova prévia. Uma regra vazia ou inválida não produz alterações.
+- [x] **Filtros favoritos.** Salvar nome, rota e filtros válidos de Faturas ou Lançamentos no perfil local. Restaurar o favorito via URL. Permitir renomear e remover. Distinguir uma competência fixa, como outubro de 2026, de um filtro que acompanha o período atual.
+- [x] **Prévia de regras.** Usar o próprio motor de categorização para calcular a quantidade de transações afetadas, uma amostra do antes e depois e as exceções manuais que seriam preservadas. Guardar a regra para novas importações pelo fluxo atual. Oferecer aplicação ao histórico com confirmação explícita.
+- [x] Aceite. Abrir **Só extratos do Bradesco** restaura os filtros. Usar Voltar recupera o recorte anterior. A prévia de uma regra para duas transações exibe o mesmo resultado da aplicação. Se os candidatos mudarem durante a revisão, recalcular e pedir confirmação da nova prévia. Uma regra vazia ou inválida não produz alterações.
 
 ### 9. Resumo anual do histórico
 
 **Arquivos de partida.** `paginas/Relatorios.tsx`, `domain/relatorios.ts`, `domain/agrupar.ts` e `domain/cobertura.ts`.
 
-- [ ] Adicionar **Resumo anual** aos Relatórios. Para o ano escolhido, mostrar meses com dados, cobertura por fonte, evolução do Resultado e maiores categorias do intervalo documentado.
-- [ ] Identificar visualmente a diferença entre um mês sem dados e um mês comprovadamente sem movimentação. Rotular totais do histórico parcial com o intervalo observado. Usar como base das comparações apenas meses com cobertura e fontes equivalentes.
-- [ ] Aceite. Para um histórico com junho a outubro, a tela explicita o intervalo observado e abre as provas ao selecionar um mês ou categoria. Meses ausentes aparecem como indisponíveis. Uma média mensal, se apresentada, indica quantos meses entram no cálculo.
+- [x] Adicionar **Resumo anual** aos Relatórios. Para o ano escolhido, mostrar meses com dados, cobertura por fonte, evolução do Resultado e maiores categorias do intervalo documentado.
+- [x] Identificar visualmente a diferença entre um mês sem dados e um mês comprovadamente sem movimentação. Rotular totais do histórico parcial com o intervalo observado. Usar como base das comparações apenas meses com cobertura e fontes equivalentes.
+- [x] Aceite. Para um histórico com junho a outubro, a tela explicita o intervalo observado e abre as provas ao selecionar um mês ou categoria. Meses ausentes aparecem como indisponíveis. Uma média mensal, se apresentada, indica quantos meses entram no cálculo.
+
+## Ampliação do piloto OFX
+
+A busca de 05/12/2026 em `D:/extratos` achou PDFs de junho a outubro e nenhum
+OFX ou QFX. A compatibilidade anunciada continua limitada à conta corrente
+Bradesco em reais. O teste de equivalência do piloto usa um par sintético
+nas duas ordens de importação. Um par real anonimizado da mesma conta e do
+mesmo período é necessário para ampliar a compatibilidade.
 
 ## Verificações de entrega
 
