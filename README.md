@@ -76,7 +76,9 @@ destaque ficam ao lado dos valores da competência em leitura.
 Em **Relatórios**, escolha uma janela de 3, 6 ou 12 meses. A composição de um
 indicador abre as transações agrupadas por documento. No gráfico **Para onde
 foram as entradas**, os itens **Sobrou** e **Faltou** levam à composição do
-Resultado do mesmo período.
+Resultado do mesmo período. Em **O que mudou nos gastos**, cada categoria
+abre os dois recortes quando há cobertura comparável. O **Resumo anual** mostra
+os meses documentados e seus comprovantes.
 
 ![Composição do Resultado em Relatórios, com um documento aberto e o atalho para consultá-lo](docs/img/print-relatorios-evidencias.png)
 
@@ -86,10 +88,10 @@ Resultado do mesmo período.
 | --- | --- |
 | **Importação** | Prévia com conferência, indicação de linha suspeita em caso de divergência e revisão de importações antigas pelo PDF original. Ao importar em lote, veja o resultado e os documentos disponíveis por arquivo. |
 | **Painel** | O modo Essencial destaca Entradas, Gasto real e Resultado. O modo Completo abre gráficos, rankings e contas. A escolha fica neste aparelho por perfil. |
-| **Lançamentos e Categorias** | Busca e filtro por categoria nas três vistas do histórico. A vista e os filtros ficam no link. Cada transação dá acesso aos documentos que a comprovam. As correções de categoria ensinam as próximas importações. |
-| **Faturas** | Histórico de faturas e extratos, cobertura por competência, conferência e origem dos valores. Cada documento abre os lançamentos que comprova. A confirmação de exclusão identifica as transações com outro comprovante. |
+| **Lançamentos e Categorias** | Busca e filtro por categoria nas três vistas do histórico. A vista e os filtros ficam no link. Os favoritos guardam os filtros no perfil deste aparelho. Cada transação dá acesso aos documentos que a comprovam. As correções ensinam as próximas importações. Uma regra nova pode ser conferida em prévia antes de aplicar ao histórico. |
+| **Faturas** | Histórico de faturas e extratos, cobertura por competência, conferência, origem dos valores e filtros favoritos. Cada documento abre os lançamentos que comprova. O fechamento abre a revisão de transferências, quitações e estornos com os comprovantes. A exclusão identifica quais transações têm outro comprovante. |
 | **Recorrências** | Cobranças recorrentes, alertas de mudança de valor, próximas parcelas e calendário do mês seguinte. |
-| **Minha situação financeira** | Saldos e suas datas, gastos por competência, caixa semanal, conferência de saldos entre extratos e dias de fôlego quando a cobertura sustenta a estimativa. |
+| **Minha situação financeira** | Resultado por competência ao lado da movimentação semanal por conta, com comprovantes em ambas as leituras. Inclui saldos datados, conferência de saldos entre extratos e dias de fôlego quando há cobertura. |
 | **Relatórios** | Evolução mensal, taxa de economia, fluxo das entradas às categorias e acesso aos documentos de origem. |
 
 Os comparativos mensais exigem contas, tipos de documento e cobertura

@@ -128,7 +128,7 @@ describe('Relatórios — estados e navegação', () => {
         doc_type: 'extrato', kind: 'income', amount_cents: -entrada },
     ])
     abrir('?janela=3')
-    const resumo = await screen.findByRole('region', { name: /resumo/i })
+    const resumo = await screen.findByRole('region', { name: 'Resumo financeiro do período' })
     const titulo = within(resumo).getByRole('heading', { name: 'Resultado' })
     expect(titulo.closest('article')).toHaveTextContent(resultado)
     await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${rotulo}`) }))

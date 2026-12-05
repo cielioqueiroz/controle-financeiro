@@ -83,6 +83,36 @@ JORNADAS = [
     ("painel-bancos-claro", "/demo.html?tela=painel&amostra=saldo&p=mes&ref=2026-07&tema=claro",
      [("expandir", "Documentos do período"), ("ativar-cartao-banco", "Nubank")],
      [("ver-secao", "cartoes-bancos"), ("ver-texto", "Cobertura parcial do extrato")], 4),
+    ("variacao-gasto", "/demo.html?tela=relatorios&amostra=comparavel&janela=3",
+     [("expandir", "Outros")], [("ver-texto", "Período atual · mai 2026 — jul 2026"),
+      ("ver-texto", "Período anterior · fev 2026 — abr 2026")], 4),
+    ("variacao-gasto-claro", "/demo.html?tela=relatorios&amostra=comparavel&janela=3&tema=claro",
+     [("expandir", "Outros")], [("ver-texto", "Período atual · mai 2026 — jul 2026"),
+      ("ver-texto", "Período anterior · fev 2026 — abr 2026")], 4),
+    ("resumo-anual", "/demo.html?tela=relatorios&amostra=comparavel&janela=3",
+     [], [("ver-texto", "Resumo anual"), ("ver-texto", "Intervalo documentado · fev 2026 a jul 2026")], 4),
+    ("resumo-anual-claro", "/demo.html?tela=relatorios&amostra=comparavel&janela=3&tema=claro",
+     [], [("ver-texto", "Resumo anual"), ("ver-texto", "Intervalo documentado · fev 2026 a jul 2026")], 4),
+    ("resultado-e-conta", "/demo.html?tela=situacao&amostra=caixa-com-cartao&mes=2026-07",
+     [], [("ver-texto", "Resultado por competência"), ("ver-texto", "Movimentação em conta"), ("ver-texto", "Saídas")], 4),
+    ("resultado-e-conta-claro", "/demo.html?tela=situacao&amostra=caixa-com-cartao&mes=2026-07&tema=claro",
+     [], [("ver-texto", "Resultado por competência"), ("ver-texto", "Movimentação em conta"), ("ver-texto", "Saídas")], 4),
+    ("favoritos-lancamentos", "/demo.html?tela=lancamentos&amostra=comparavel",
+     [("expandir", "Filtros favoritos"), ("clicar", "Salvar os filtros atuais")], [("ver-texto", "Nome do favorito")], 4),
+    ("favoritos-lancamentos-claro", "/demo.html?tela=lancamentos&amostra=comparavel&tema=claro",
+     [("expandir", "Filtros favoritos"), ("clicar", "Salvar os filtros atuais")], [("ver-texto", "Nome do favorito")], 4),
+    ("revisao-vinculos", "/demo.html?tela=revisao-vinculos",
+     [("ativar-resumo", "Revisar vínculos e estornos"), ("ativar-resumo", "Transferência entre contas")],
+     [("ver-texto", "PIX RECEBIDO EXEMPLO A"), ("ver-texto", "Efeito no Resultado por competência ao confirmar")], 4),
+    ("revisao-vinculos-claro", "/demo.html?tela=revisao-vinculos&tema=claro",
+     [("ativar-resumo", "Revisar vínculos e estornos"), ("ativar-resumo", "Transferência entre contas")],
+     [("ver-texto", "PIX RECEBIDO EXEMPLO B")], 4),
+    ("previa-regra", "/demo.html?tela=previa-regra",
+     [("preencher-regra", "posto"), ("clicar", "Ver prévia do histórico")],
+     [("ver-texto", "Transações que mudariam de categoria · 1"), ("ver-texto", "Exceções preservadas · 1")], 4),
+    ("previa-regra-claro", "/demo.html?tela=previa-regra&tema=claro",
+     [("preencher-regra", "posto"), ("clicar", "Ver prévia do histórico")],
+     [("ver-botao", "Confirmar e aplicar ao histórico")], 4),
     ("relatorios-resultado", "/demo.html?tela=relatorios&janela=3",
      [("clicar", "De onde vem Resultado"), ("expandir-documento", "")],
      [("ver-secao", "detalhe-relatorio"), ("ver-botao", "Ver documento importado")], 4),
@@ -383,6 +413,9 @@ def executar(pagina: Page, passos: list[tuple[str, str]]) -> None:
             pagina.get_by_role("button").filter(has_text=alvo).first.focus()
         elif acao == "clicar-link":
             pagina.get_by_role("link", name=alvo, exact=True).first.click()
+        elif acao == "preencher-regra":
+            pagina.get_by_role("textbox").fill(alvo)
+            pagina.get_by_role("combobox").select_option("viagem")
         elif acao == "buscar-emoji":
             pagina.get_by_role("searchbox").filter(visible=True).last.fill(alvo)
         elif acao == "clicar":

@@ -277,7 +277,11 @@ export function ConteudoCategorias({ onMudou, usoPorSlug }: Props) {
             <p className="px-3 pb-2 text-[11px] text-tinta-tenue">{t('regrasOp.descricao')}</p>
             <p className="px-3 pb-2 text-xs text-tinta-fraca">{t('regrasOp.futuras')}</p>
             {criandoRegra ? <FormularioRegra categorias={editaveis} ocupado={ocupado}
-              onSalvar={criarRegra} onCancelar={() => setCriandoRegra(false)} />
+              onSalvar={criarRegra} onCancelar={() => setCriandoRegra(false)} onHistoricoSalvo={async () => {
+                setCriandoRegra(false)
+                await carregar()
+                onMudou()
+              }} />
               : <button onClick={() => setCriandoRegra(true)} disabled={ocupado || cats === null}
                 className="acao-painel mx-3 mb-3 disabled:opacity-50">{t('regrasOp.nova')}</button>}
             {regras === null ? (

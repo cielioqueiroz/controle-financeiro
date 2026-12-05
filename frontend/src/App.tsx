@@ -426,9 +426,9 @@ export default function App() {
                   <Route path="/" element={<Painel key={usuario?.id} perfilId={usuario?.id} onAprendeu={recarregarRegras} />} />
                   <Route
                     path="/lancamentos"
-                    element={<Lancamentos onAprendeu={recarregarRegras} />}
+                    element={<Lancamentos perfilId={usuario?.id} onAprendeu={recarregarRegras} />}
                   />
-                  <Route path="/faturas" element={<Faturas />} />
+                  <Route path="/faturas" element={<Faturas perfilId={usuario?.id} />} />
                   <Route
                     path="/categorias"
                     element={<Categorias onAprendeu={recarregarRegras} />}

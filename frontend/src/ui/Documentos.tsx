@@ -10,6 +10,8 @@ import { gastoRealPorGrupoDeDocumentos, isoLocal } from '../domain/agrupar'
 import { impactoDeApagarDocumento } from '../domain/provas-documentos'
 import { fecharCompetencia, type MovimentoDoFechamento } from '../domain/fechamento-do-mes'
 import { FechamentoDoMes } from './FechamentoDoMes'
+import { RevisaoDeVinculos } from './RevisaoDeVinculos'
+import type { TransacaoSalva } from '../aplicacao/consultas/historico'
 import { codigoDoBanco, temaDoBanco } from '../domain/banks'
 import { useT } from '../i18n/IdiomaProvider'
 import { useDinheiro } from '../dados/DiscretoProvider'
@@ -31,6 +33,7 @@ type Props = {
   onSelecionarCompetenciaBancos?: (competencia: string) => void
   /** Chamado quando algo é apagado, para o histórico recarregar. */
   onMudou: () => void
+  transacoesParaRevisao?: TransacaoSalva[] | null
   /** Contagem/soma por documento, vinda do provider (já em memória). */
   contagem: Map<string, { qtd: number; totalCents: number }> | null
   documentoSelecionado?: string | null
@@ -113,7 +116,7 @@ export function DocumentoNaoEncontrado({ onLimpar }: { onLimpar?: () => void }) 
 }
 
 export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, onLimparSelecao, transacoes, onVerDocumento, revisaoHabilitada, filtro,
-  competenciaBancos, bancoAberto, buscaDeVolta, onSelecionarCompetenciaBancos, carregarDocumentos = puxarDocumentos }: Props) {
+  competenciaBancos, bancoAberto, buscaDeVolta, onSelecionarCompetenciaBancos, transacoesParaRevisao, carregarDocumentos = puxarDocumentos }: Props) {
   const { t } = useT()
   const dinheiro = useDinheiro()
   const [docs, setDocs] = useState<DocumentoSalvo[] | null>(null)
@@ -256,10 +259,13 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
 
   const [mesAtual] = useState(() => isoLocal(new Date()).slice(0, 7))
   const conferenciaRef = useRef<HTMLDetailsElement>(null)
-  const competenciasDosBancos = useMemo(() => docs ? competenciasDosDocumentos(docs, mesAtual) : [], [docs, mesAtual])
+  const competenciaInformada = competenciaBancos && /^\d{4}-(0[1-9]|1[0-2])$/.test(competenciaBancos) ? competenciaBancos : null
+  const competenciasDosBancos = useMemo(() => {
+    const meses = docs ? competenciasDosDocumentos(docs, mesAtual) : []
+    return competenciaInformada && !meses.includes(competenciaInformada) ? [...meses, competenciaInformada].sort() : meses
+  }, [docs, mesAtual, competenciaInformada])
   const ultimaComDocumento = useMemo(() => docs ? competenciasDosDocumentos(docs).at(-1) : undefined, [docs])
-  const competenciaDaConferencia = competenciaBancos && competenciasDosBancos.includes(competenciaBancos)
-    ? competenciaBancos : ultimaComDocumento ?? mesAtual
+  const competenciaDaConferencia = competenciaInformada ?? ultimaComDocumento ?? mesAtual
   const fechamento = useMemo(
     () => !erro && docs && transacoes ? fecharCompetencia(docs, transacoes, competenciaDaConferencia, mesAtual) : null,
     [erro, docs, transacoes, competenciaDaConferencia, mesAtual],
@@ -319,7 +325,11 @@ export function ConteudoDocumentos({ onMudou, contagem, documentoSelecionado, on
       )}
       {(docs !== null || erro) && onVerDocumento && (
         <FechamentoDoMes competencia={competenciaDaConferencia} fechamento={fechamento}
-          onVerDocumento={onVerDocumento} onVerConferencia={abrirConferencia} />
+          onVerDocumento={onVerDocumento} onVerConferencia={abrirConferencia}
+          revisao={docs && transacoesParaRevisao && !erro ? (
+            <RevisaoDeVinculos competencia={competenciaDaConferencia} transacoes={transacoesParaRevisao}
+              documentos={docs} onMudou={onMudou} onVerDocumento={onVerDocumento} />
+          ) : undefined} />
       )}
       {!erro && docs !== null && (
         <CoberturaDocumentos documentos={docs} transacoes={transacoes} competencia={competenciaDaConferencia}

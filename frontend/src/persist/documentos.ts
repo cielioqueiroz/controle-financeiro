@@ -53,7 +53,7 @@ export async function puxarDocumentos(): Promise<DocumentoSalvo[]> {
 /** Uma linha de `documents` com tudo que o painel deriva dela: o saldo final
  *  do extrato (`saldos.ts`), o saldo em aberto da fatura (`aberto.ts`) e o
  *  total que a quitação precisa alcançar (`quitacao-parcial.ts`). */
-export type DocDoPainel = DocParaSaldo & DocParaAberto & DocParaQuitacao & Pick<Partial<DocumentoSalvo>, 'filename'>
+export type DocDoPainel = DocParaSaldo & DocParaAberto & DocParaQuitacao & Pick<Partial<DocumentoSalvo>, 'filename' | 'conferencia'>
 
 /** Documentos que sustentam saldos e valores em aberto. Falhas sobem ao
  * provider, que pode mostrar o histórico e avisar que esta parte falhou. */
@@ -68,7 +68,10 @@ export async function puxarSaldos(): Promise<DocDoPainel[]> {
       )
   if (error) throw error
   const documentos = exigirRespostaCompleta(data, count) as (DocDoPainel & { conferencia?: unknown })[]
-  return documentos.map(({ conferencia, ...d }) => ({ ...d, ...lerConferenciaSalva(conferencia)?.evidencia }))
+  return documentos.map(({ conferencia, ...d }) => {
+    const original = lerConferenciaSalva(conferencia)
+    return { ...d, ...original?.evidencia, ...(original && { conferencia: original }) }
+  })
 }
 
 /** Apaga um documento. As transações caem junto por ON DELETE CASCADE

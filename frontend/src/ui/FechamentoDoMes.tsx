@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { importarPelaCobertura } from '../dados/alvo-da-cobertura'
 import { rotuloPeriodo } from '../dados/periodo'
@@ -13,6 +13,7 @@ type Props = {
   fechamento: ReturnType<typeof fecharCompetencia> | null
   onVerDocumento: (id: string) => void
   onVerConferencia: () => void
+  revisao?: ReactNode
 }
 
 const data = (iso: string) => dataLongaDe(new Date(`${iso}T12:00:00`))
@@ -52,7 +53,7 @@ function PendenciaDoMes({ item, grupo, competencia, onVerDocumento, onVerConfere
   )
 }
 
-export function FechamentoDoMes({ competencia, fechamento, onVerDocumento, onVerConferencia }: Props) {
+export function FechamentoDoMes({ competencia, fechamento, onVerDocumento, onVerConferencia, revisao }: Props) {
   const { t } = useT()
   const titulo = useRef<HTMLHeadingElement>(null)
   const { hash, key } = useLocation()
@@ -70,7 +71,7 @@ export function FechamentoDoMes({ competencia, fechamento, onVerDocumento, onVer
       </div>
       {!fechamento || fechamento.total === 0 ? (
         <p role="status" className="mt-1 text-sm text-tinta-fraca">{t(!fechamento ? 'fechamento.indisponivel'
-          : fechamento.comBase ? 'fechamento.semPendencias' : 'fechamento.semBase')}</p>
+          : fechamento.comBase ? revisao ? 'reverVinculo.documentosEmDia' : 'fechamento.semPendencias' : 'fechamento.semBase')}</p>
       ) : (
         <div className="mt-3 space-y-4">
           {fechamento.grupos.map((grupo) => (
@@ -90,6 +91,7 @@ export function FechamentoDoMes({ competencia, fechamento, onVerDocumento, onVer
           ))}
         </div>
       )}
+      {revisao}
     </section>
   )
 }
